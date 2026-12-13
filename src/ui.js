@@ -16,14 +16,15 @@
   const inFrame = window.top !== window;
 
   // -- Diagnostics log ------------------------------------------------------
-  // Kept in sessionStorage (not in iframes, which share it) so it survives a
-  // reload, e.g. Safari reloading an evicted tab.
+  // Kept in localStorage (not in iframes, which share it) so it survives a
+  // reload AND an app restart: in the APK, sessionStorage dies with the
+  // WebView, and the lines that matter (the time away) were lost in F0 tests.
 
   const LOG_KEY = 'xadrez-diag-log';
   const LOG_MAX = 300;
   let logLines = [];
   if (!inFrame) {
-    try { logLines = JSON.parse(sessionStorage.getItem(LOG_KEY) || '[]') || []; } catch (e) { logLines = []; }
+    try { logLines = JSON.parse(localStorage.getItem(LOG_KEY) || '[]') || []; } catch (e) { logLines = []; }
     if (!Array.isArray(logLines)) logLines = [];
   }
   let logDirty = true;
@@ -37,7 +38,7 @@
     if (logLines.length > LOG_MAX) logLines.splice(0, logLines.length - LOG_MAX);
     logDirty = true;
     if (!inFrame) {
-      try { sessionStorage.setItem(LOG_KEY, JSON.stringify(logLines)); } catch (e) { /* ignore */ }
+      try { localStorage.setItem(LOG_KEY, JSON.stringify(logLines)); } catch (e) { /* ignore */ }
     }
   }
 
