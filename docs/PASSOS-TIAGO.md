@@ -149,9 +149,49 @@ Se algo falhar, abra com `?dev&diag`, vá em ⋯ → DIAGNÓSTICO → **COPIAR L
 
 ---
 
-## Bloco F4: polimento
+## Bloco F4 + F4b: polimento (versão `0.5-f4b`, app 0.5)
 
-Em construção.
+**Já feito por você (13/12):** tabela `partidas` criada; partida inteira jogada; histórico subindo ao servidor.
+
+**O que mudou:**
+- **APK 0.5** com ícone novo (cavalo dourado). Mesma assinatura do 0.1, então instala **por cima** sem perder nada.
+- **⋯ → AJUSTES:** animação NORMAL/RÁPIDA, MOVIMENTO REDUZIDO (automático, ligado, desligado), SOM, VIBRAÇÃO (Poco) e QUALIDADE GRÁFICA com REDEFINIR.
+- **Peças capturadas** e vantagem de material (+N) nas barras dos jogadores.
+- **Servidor dormindo:** se o Supabase pausar, aparece um aviso com TENTAR DE NOVO, em vez de ficar conectando para sempre.
+- **Primeira cerimônia sem travar:** o jogo prepara os gráficos antes, enquanto você está no menu.
+- **Chip EFEITO 3D no lobby** (antes só existia no ⋯ da partida).
+- **"Gire o celular"** no iPhone deitado (só no navegador).
+- **CRÉDITOS** no rodapé do menu, com as licenças.
+
+**Teste (≈20 min). O roteiro completo e numerado está em `TESTE-DUPLA.md`, seções 7 e 7b:**
+1. **Atualizar o app:** no Chrome do Poco, abra `https://tiagosalviatto.github.io/xadrez/android/apk/xadrez.apk` e instale. Tem que aparecer **"atualizar"**, e não "instalar". O rodapé do menu deve mostrar `v0.5-f4b · app 0.5`, e o HISTÓRICO tem que continuar lá.
+2. **Trava ao abrir:** abra o app e toque em JOGAR COM ALGUÉM logo em seguida. O toque demora para responder? Quanto tempo, mais ou menos?
+3. **NFC com o tempo:** fique uns 10 s na SALA antes de encostar. O convite ainda funciona? Se falhar: 5 toques na versão → DIAGNÓSTICO → procure "tick parado por X s" e me mande o log.
+4. **Cerimônia:** os dois celulares montam o tabuleiro juntos? Algum deles fica parado mais de 1 s antes?
+5. **AJUSTES:** ligue RÁPIDA e jogue uns lances. O som continua batendo com o pouso? Depois desligue a VIBRAÇÃO no Poco e faça uma captura: não pode vibrar.
+6. **iPhone:**
+   - Gire o celular deitado: aparece "gire o celular". Abrir o teclado no NOME não pode mostrar esse aviso.
+   - O chip EFEITO 3D no lobby pede a permissão do giroscópio.
+   - Com Reduzir Movimento ligado nos Ajustes do iOS, o efeito 3D desliga sozinho e volta quando você desligar.
+7. **Peças capturadas:** aparecem como símbolos de uma cor só, e não como emoji colorido? O +N é igual nos dois celulares?
+8. **Voltar do Android:** abra CRÉDITOS e use o voltar: ele volta ao menu. No menu, o voltar fecha o app.
+
+**Decisões que tomei sem você (revise):**
+- **Trava de preparo dos gráficos:** ela saiu da cerimônia e foi para o menu do anfitrião. No PC, o menu pode travar até ~2 s logo ao abrir o app. Na SALA ficou abaixo de 0,2 s.
+- **Qualidade gráfica:** só fica mais baixa se a lentidão se confirmar duas vezes, e REDEFINIR volta ao automático. No iPhone em Modo de Pouco Consumo, ela pode cair por ~1 s uma vez por sessão.
+- **Efeito 3D com movimento reduzido:** desliga sozinho, e a câmera volta ao centro.
+- **Ícone:** troquei o cavalo de fonte da Microsoft por um desenhado no próprio script, então o APK não leva arte de terceiros.
+- **Chave do APK:** é a de debug e só existe no OneDrive (`android/keystore`). Se ela se perder, o próximo APK não instala por cima: seria preciso desinstalar e perder o histórico local.
+- **Versões:** a 0.4 e a 0.5 jogam juntas. Só um protocolo de rede diferente bloqueia.
+
+**Problemas conhecidos (serão resolvidos na próxima rodada, antes do design):**
+- **HISTÓRICO:**
+  - num aparelho novo, mostra partidas de outras execuções do servidor (inclusive dos meus testes automáticos);
+  - soma o placar só pelo nome;
+  - "venceu" aparece em verde até para quem perdeu.
+- **Fim da partida:** o cartão não cobre a barra de baixo.
+- **Enquadramento:** o espaço vazio acima do tabuleiro ficou para depois do redesenho.
+- **Nunca testado em celular:** DPR adaptativo, Modo de Pouco Consumo, Supabase pausado de verdade.
 
 ---
 
