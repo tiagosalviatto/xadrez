@@ -35,11 +35,54 @@ O que só você pode fazer: contas, celulares e decisões. Cada bloco é publica
 
 ---
 
-## Bloco F2: retomada e placar
+## Bloco F2: retomada e placar (versão `0.3-f2`)
 
-Em construção. Será publicado nesta noite e os passos entram aqui.
+**Antes de tudo (≈2 min):** crie a tabela do histórico.
+1. No Supabase, abra **SQL Editor → New query**.
+2. Cole o conteúdo de `supabase/partidas.sql`. O arquivo está no repositório e no seu OneDrive.
+3. Clique em **Run**. Deve aparecer "Success. No rows returned".
 
-**Já pode fazer (≈2 min), placar/histórico:** no Supabase → **SQL Editor → New query** → cole o conteúdo de `supabase/partidas.sql` (está no repositório e no seu OneDrive) → **Run**. Deve aparecer "Success. No rows returned". Até você rodar, as partidas ficam guardadas no celular e sobem sozinhas depois.
+Até você rodar, as partidas ficam guardadas no celular com o selo PENDENTE e sobem sozinhas depois.
+
+**O que mudou:**
+- **A partida sobrevive ao app morto.** O anfitrião grava cada lance antes de enviar. Ao reabrir o app, o menu mostra **CONTINUAR COM \<nome\>**: ele reabre a mesma sala e o outro celular volta sozinho.
+- **O convidado volta sozinho** em três casos: Safari recarregado, link aberto em aba nova, ou aba privada com o **mesmo nome**.
+- **Terceiro aparelho** durante a partida: recebe "sala ocupada".
+- **ENCERRAR SEM RESULTADO:** aparece depois de 10 min sem o outro jogador. A partida vai ao histórico como "sem resultado".
+- **HISTÓRICO:** fica no menu, na tela CONECTADO e no ⋯ da partida. Mostra data, quem jogou de cada cor, vencedor, motivo, lances e duração.
+- **Placar entre os dois:** fica no topo do histórico e no cartão de fim (ex.: "TI 3 × 1 OI · 1 empate").
+- **JOGAR COM ALGUÉM com partida salva** pergunta antes de descartar. A partida descartada entra no histórico como "sem resultado".
+
+**Teste (≈15 min, Poco + iPhone):**
+1. Rode o SQL acima. Abra **HISTÓRICO** no Poco: deve dizer que ainda não há partidas, sem erro.
+2. Jogue uns 6 lances. No Poco, abra os **Recentes**, arraste o Xadrez para fora e reabra.
+   - O menu deve mostrar **CONTINUAR COM \<nome\>**. Toque nele.
+   - O iPhone deve voltar sozinho, e os dois celulares mostram a mesma posição.
+3. **Segundo plano:** mande o app do Poco para a tela inicial por 1 min e volte. A partida continua.
+4. **Safari:** recarregue a aba do iPhone no meio da partida. Ela deve voltar direto ao jogo, sem ENTRAR.
+5. **Aba nova:** feche a aba do iPhone e abra o link de novo numa aba nova. Ela deve voltar sozinha.
+6. **Aba privada:** abra o QR numa aba privada do Safari e toque em ENTRAR com o **mesmo nome**. Ela deve voltar à partida.
+7. **Modo avião:** ponha o iPhone em modo avião por 1 min, **faça um lance durante esse tempo** e desligue o modo avião. O lance deve aparecer no Poco **uma vez só**.
+8. Termine a partida (mate ou desistência). Confira:
+   - o cartão de fim mostra **PLACAR**;
+   - o HISTÓRICO, nos dois celulares, tem a partida com vencedor, lances e duração.
+9. Abra o HISTÓRICO no dia seguinte. Nenhuma linha pode continuar PENDENTE.
+
+Se algo falhar, abra com `?dev&diag`, vá em ⋯ → DIAGNÓSTICO → **COPIAR LOG** e me mande.
+
+**Decisões que tomei sem você (revise):**
+- **O lugar do convidado volta pelo nome.** Se o convidado sumiu há 8 s ou mais, quem entrar com o código da sala **e** o mesmo nome pega o lugar. Foi isso que resolveu a aba privada.
+  - *Risco:* alguém que saiba o código e o nome pode "roubar" a vaga enquanto o convidado está fora. Entre amigos, aceitei.
+  - Se preferir, troco para "só o mesmo navegador volta". Aí a aba privada só sai por ENCERRAR depois de 10 min.
+- **O histórico grava "sem resultado" em três casos:** abandono, partida descartada em JOGAR COM ALGUÉM e partida parada há mais de 24 h. Isso não conta no placar, nem como empate.
+- **Quem envia o histórico ao servidor é só o anfitrião.** O convidado guarda uma cópia local e lê o servidor.
+- **CONTINUAR vale por 24 h.** Depois disso a partida vira "sem resultado".
+- **Nomes no placar** são comparados exatamente. "Ti" e "TI" contam como pessoas diferentes no placar, mas não na volta à sala.
+
+**Lacunas conhecidas (raras, deixei para depois):**
+- O convidado desiste ou aceita empate e recarrega no mesmo instante: o anfitrião pode não receber a desistência, e a partida reabre.
+- O convidado dá mate, e o app do anfitrião morre e perde essa última gravação: a partida acaba como "sem resultado" depois de 10 min.
+- **Ponto fraco:** os testes simularam "app morto" no PC, matando só a aba. O Android mata o processo inteiro, e não sei com quanto atraso a WebView grava no disco. Se o passo 2 voltar com 2 ou mais lances de diferença entre os celulares, esse é o motivo.
 
 ---
 
