@@ -453,6 +453,10 @@ body.in-game #app { pointer-events: none; }
 }
 .overlay.sheet h2 { color: var(--text); }
 .overlay.end { background: rgba(8, 9, 12, 0.2); }
+/* F4c: the bottom bar's text showed under the end card's lower edge: while
+   the card is up the bar is hidden (kept in the layout: the 3D framing and
+   the view's insets don't move). */
+body.g-ended #g-bottom { visibility: hidden; }
 .overlay.end h2 { color: var(--accent); }
 .overlay.lost { background: rgba(8, 9, 12, 0.3); -webkit-backdrop-filter: none; backdrop-filter: none; }
 #dlg { z-index: 15; }
@@ -579,8 +583,27 @@ body.in-game #app { pointer-events: none; }
 .hrow .h2 { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hrow .h2 b { font-weight: 800; }
 .hrow .h3 { font-weight: 700; color: var(--muted); }
+/* F4c: from this phone's side (history.js marks my colour). */
 .hrow .h3.win { color: var(--ok); }
+.hrow .h3.loss { color: var(--bad); }
+.hrow .h3.win-other { color: var(--text); }
 .hrow .h3.draw { color: var(--warn); }
+.hrow.win { border-left: 3px solid var(--ok); }
+.hrow.loss { border-left: 3px solid var(--bad); }
+.hrow.draw { border-left: 3px solid var(--warn); }
+/* F4c: empty history. */
+.hempty {
+  margin: 10vh auto 0;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.hempty-ico { font-size: 56px; line-height: 1; color: var(--accent); opacity: 0.85; margin-bottom: 6px; }
+.hempty-t { color: var(--text); font-size: 18px; font-weight: 800; letter-spacing: 0.02em; }
+.hempty-s { color: var(--muted); font-size: 14px; }
 .hrow .h4 { color: var(--faint); font-size: 12px; }
 .hpend {
   margin-left: auto;

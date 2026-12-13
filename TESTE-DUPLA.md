@@ -17,7 +17,7 @@ Site: **https://tiagosalviatto.github.io/xadrez/**. Se algo falhar, veja
    fundo escuro quadriculado (o antigo era um cavalo branco).
 3. Poco: **NFC ligado**. iPhone: desbloqueado, fora da Câmera e da Wallet.
 4. Feche o app do Poco nos recentes e abra de novo; recarregue o Safari do iPhone.
-5. No rodapé do menu, os **dois** mostram **v0.5-f4b** (o Poco mostra também **· app 0.5**).
+5. No rodapé do menu, os **dois** mostram **v0.5-f4c** (o Poco mostra também **· app 0.5**).
    Se um ainda mostrar a versão antiga, espere uns minutos e repita o passo 4: o site guarda
    cache por até 10 min.
 

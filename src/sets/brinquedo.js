@@ -2,7 +2,7 @@
 // primitives (no asset files). ES module that does NOT import 'three': the
 // caller passes the THREE namespace in.
 //
-//   import { createBrinquedoSet } from './sets/brinquedo.js?v=f4b';
+//   import { createBrinquedoSet } from './sets/brinquedo.js?v=f4c';
 //   const set = createBrinquedoSet(THREE);   // same object on every call
 //   const wn = set.makePiece('n', 'w');       // new Object3D, base at y=0
 //
@@ -417,7 +417,11 @@ function buildSet(THREE) {
     material.dispose();
   }
 
+  // No `motion` here (F5): the animation profile, particles, voice and name
+  // shown in the lobby come from src/sets/manifest.js (the registry adds
+  // them). Used without the registry (view3d's own fallback, the benches),
+  // the set gets 'elastico' from the caller.
   return {
-    id: 'brinquedo', name: 'BRINQUEDO', motion: 'elastico', makePiece, accentOf, dispose, info: BRINQUEDO_INFO,
+    id: 'brinquedo', name: 'BRINQUEDO', makePiece, accentOf, dispose, info: BRINQUEDO_INFO,
   };
 }

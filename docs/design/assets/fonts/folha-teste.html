@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xadrez 3D · folha de teste das fontes candidatas</title>
+<!-- Fontes OFL auto-hospedadas (subset latin + latin-ext, woff2). Licenças em ./<familia>/OFL.txt.
+     Nenhuma CDN: abre offline. Abra por um servidor HTTP (file:// também funciona no Chrome). -->
+<style>
+  @font-face { font-family: 'Fraunces'; src: url('fraunces/Fraunces-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+  @font-face { font-family: 'Fraunces'; src: url('fraunces/Fraunces-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Young Serif'; src: url('youngserif/YoungSerif-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Hanken Grotesk'; src: url('hankengrotesk/HankenGrotesk-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Hanken Grotesk'; src: url('hankengrotesk/HankenGrotesk-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+  @font-face { font-family: 'Baloo 2'; src: url('baloo2/Baloo2-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+  @font-face { font-family: 'Fredoka'; src: url('fredoka/Fredoka-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+  @font-face { font-family: 'Nunito'; src: url('nunito/Nunito-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Nunito'; src: url('nunito/Nunito-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+  @font-face { font-family: 'Bricolage Grotesque Cond'; src: url('bricolagegrotesque/BricolageGrotesque-800-Condensed.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+  @font-face { font-family: 'Figtree'; src: url('figtree/Figtree-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Figtree'; src: url('figtree/Figtree-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; width: 1100px; background: #ece7de; color: #1d1b18; font: 14px/1.4 'Hanken Grotesk', sans-serif; }
+  h1 { font: 600 15px 'Hanken Grotesk', sans-serif; margin: 0 0 18px; color: #6b6458; }
+  .dir { border-radius: 14px; padding: 22px 26px 18px; margin-bottom: 18px; }
+  .dir .tag { font: 600 12px 'Hanken Grotesk', sans-serif; opacity: .7; margin-bottom: 10px; }
+  .row { display: grid; grid-template-columns: 210px 1fr; gap: 14px; align-items: baseline; padding: 6px 0; border-top: 1px solid rgba(0,0,0,.08); }
+  .dir.dark .row { border-top-color: rgba(255,255,255,.12); }
+  .meta { font: 400 12px 'Hanken Grotesk', sans-serif; opacity: .72; }
+  .big { font-size: 44px; line-height: 1.1; }
+  .mid { font-size: 22px; }
+  .small { font-size: 15px; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .mesa .y.tnum { font-variant-numeric: lining-nums tabular-nums; }   /* Young Serif: algarismos de texto (oldstyle) por padrão */
+  .score { display: inline-grid; grid-template-columns: auto; }
+  .score span { display: block; }
+  /* Mesa de clube */
+  .mesa { background: #f6f1e7; }
+  .mesa .d { font-family: 'Fraunces', serif; font-weight: 600; }
+  .mesa .d4 { font-family: 'Fraunces', serif; font-weight: 400; }
+  .mesa .y { font-family: 'Young Serif', serif; }
+  .mesa .t { font-family: 'Hanken Grotesk', sans-serif; }
+  /* Caixa de brinquedos */
+  .caixa { background: #ffe9b8; }
+  .caixa .d { font-family: 'Baloo 2', sans-serif; font-weight: 700; }
+  .caixa .f { font-family: 'Fredoka', sans-serif; font-weight: 600; }
+  .caixa .t { font-family: 'Nunito', sans-serif; }
+  /* Palco */
+  .palco { background: #15151a; color: #f3efe6; }
+  .palco .d { font-family: 'Bricolage Grotesque Cond', sans-serif; font-weight: 800; letter-spacing: -.01em; }
+  .palco .t { font-family: 'Figtree', sans-serif; }
+  .w6 { font-weight: 600; } .w7 { font-weight: 700; }
+  .nums { display: flex; gap: 22px; }
+  .nums div { text-align: right; }
+</style>
+</head>
+<body>
+<h1>Xadrez 3D · fontes candidatas (OFL, auto-hospedadas) · texto de teste: "Xeque-mate! Tiago 7–5 Ana · 0123456789 · ção ã é ü"</h1>
+
+<section class="dir mesa">
+  <div class="tag">MESA DE CLUBE · serifa display + sans neutra</div>
+  <div class="row"><div class="meta">Fraunces 600 (opsz 72)<br>display</div><div class="d big">Xeque-mate! Tiago 7–5 Ana</div></div>
+  <div class="row"><div class="meta">Fraunces 400 (opsz 36)</div><div class="d4 mid">0123456789 · ção ã é ü · Jogar de novo</div></div>
+  <div class="row"><div class="meta">Young Serif 400<br>alternativa (tnum + lnum)</div><div class="y mid tnum">Xeque-mate! Tiago 7–5 Ana · 0123456789 · ção ã é ü</div></div>
+  <div class="row"><div class="meta">Hanken Grotesk 400 / 600<br>texto</div><div class="t small">Xeque-mate! Tiago 7–5 Ana · 0123456789 · ção ã é ü — <span class="w6">Histórico · Ajustes · Créditos</span></div></div>
+  <div class="row"><div class="meta">placar: números<br>(Fraunces sem tnum · Young Serif tnum · Hanken)</div>
+    <div class="nums mid"><div class="d">11<br>7</div><div class="y tnum">11<br>7</div><div class="t w6">11<br>7</div></div></div>
+</section>
+
+<section class="dir caixa">
+  <div class="tag">CAIXA DE BRINQUEDOS · arredondada</div>
+  <div class="row"><div class="meta">Baloo 2 700<br>display (tem tnum)</div><div class="d big">Xeque-mate! Tiago 7–5 Ana</div></div>
+  <div class="row"><div class="meta">Fredoka 600<br>alternativa (sem tnum)</div><div class="f big">Xeque-mate! Tiago 7–5 Ana</div></div>
+  <div class="row"><div class="meta">Nunito 400 / 700<br>texto (dígitos já tabulares)</div><div class="t small">Xeque-mate! Tiago 7–5 Ana · 0123456789 · ção ã é ü — <span class="w7">Jogar de novo · Pronto</span></div></div>
+  <div class="row"><div class="meta">números</div><div class="mid"><span class="d tnum">0123456789</span> · <span class="f">0123456789</span> · <span class="t w7">0123456789 · ção ã é ü</span></div></div>
+  <div class="row"><div class="meta">placar (Baloo tnum · Fredoka · Nunito)</div>
+    <div class="nums mid"><div class="d tnum">11<br>7</div><div class="f">11<br>7</div><div class="t w7">11<br>7</div></div></div>
+</section>
+
+<section class="dir palco dark">
+  <div class="tag">PALCO · display condensada + sans pequena</div>
+  <div class="row"><div class="meta">Bricolage Grotesque 800<br>condensada (wdth 75, opsz 96)</div><div class="d big">XEQUE-MATE! Tiago 7–5 Ana</div></div>
+  <div class="row"><div class="meta">Bricolage (cont.)</div><div class="d mid tnum">0123456789 · ção ã é ü · ROQUE! PROMOÇÃO!</div></div>
+  <div class="row"><div class="meta">Figtree 400 / 600<br>texto (tem tnum)</div><div class="t small">Xeque-mate! Tiago 7–5 Ana · 0123456789 · ção ã é ü — <span class="w6">Jogar de novo · Sair</span></div></div>
+  <div class="row"><div class="meta">placar (Bricolage tnum · Figtree tnum)</div>
+    <div class="nums mid"><div class="d tnum">11<br>7</div><div class="t w6 tnum">11<br>7</div></div></div>
+</section>
+</body>
+</html>

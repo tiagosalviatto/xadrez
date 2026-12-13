@@ -1232,6 +1232,17 @@
         srv.lastOrVals = vals;
         rows = rows.filter(r => (r.white_name === vals[0] && r.black_name === vals[1]) || (r.white_name === vals[2] && r.black_name === vals[3]));
       }
+      // F4c: gid=in.("a","b") (PostgREST list, values double-quoted)
+      const gin = q.get('gid');
+      if (gin) {
+        srv.lastIn = gin;
+        const m = /^in\.\((.*)\)$/.exec(gin);
+        const vals = [];
+        if (m) m[1].replace(/"((?:[^"\\]|\\.)*)"/g, (m0, v) => { vals.push(v.replace(/\\(.)/g, '$1')); return m0; });
+        srv.inCalls = (srv.inCalls || 0) + 1;
+        srv.inSizes = (srv.inSizes || []).concat([vals.length]);
+        rows = rows.filter(r => vals.indexOf(r.gid) >= 0);
+      }
       rows.sort((a, b) => Date.parse(b.ended_at) - Date.parse(a.ended_at));
       return fakeResponse(200, rows.slice(0, +(q.get('limit') || 1000)));
     };
@@ -1328,19 +1339,24 @@
     eq(r3.total, 0, 'confronto inexistente');
     const l = await h.list({ limit: 3 });
     expect(l.source === 'cache' && l.length === 3 && l[0].gid === '7.g' && l[0].pendente, 'list offline: ' + JSON.stringify(l.map(x => x.gid)));
-    // Server up, with names that break a naive PostgREST filter.
+    // Server up, with names that break a naive PostgREST filter. F4c: only
+    // games this phone marked count; 9.z (same names, not played here) doesn't.
     srv.mode = 'ok';
     srv.rows = Object.create(null); // only the server's games below (the queued 7.g is sent on the next flush)
     const odd = 'Zé, o (Bom)';
     const at = new Date(BASE_DATE).toISOString();
     srv.rows['9.x'] = Object.assign(hrow('9.x', odd, 'Ana "A"', 'w', 'mate', 1), { started_at: at, ended_at: at });
     srv.rows['9.y'] = Object.assign(hrow('9.y', 'Ana "A"', odd, null, 'threefold', 1), { started_at: at, ended_at: at });
+    srv.rows['9.z'] = Object.assign(hrow('9.z', odd, 'Ana "A"', 'w', 'mate', 1), { started_at: at, ended_at: at });
+    h.mark('9.x', { room: 'ABCDEF' });
+    h.mark('9.y', { room: 'ABCDEF' });
     const r4 = await h.headToHead(odd, 'Ana "A"');
     eq([r4.a, r4.b, r4.empates, r4.source], [1, 0, 1, 'server'], 'confronto com nomes difíceis no servidor');
-    eq(srv.lastOrVals, [odd, 'Ana "A"', 'Ana "A"', odd], 'valores do filtro or=');
-    const get = srv.calls.filter(c => c.method === 'GET' && /[?&]or=/.test(c.url)).pop();
-    // encodeURIComponent leaves ( ) as they are (legal in a query, and PostgREST's syntax).
-    expect(get && !/[ ",&=\\]/.test(get.url.split('or=')[1].split('&')[0]), 'filtro or= não está url-encoded: ' + (get && get.url));
+    const get = srv.calls.filter(c => c.method === 'GET' && /[?&]gid=/.test(c.url)).pop();
+    // encodeURIComponent: no raw quote, comma or space in the gid list (it leaves ( ) as they are: PostgREST's syntax).
+    expect(get && !/[ ",&=\\]/.test(get.url.split('gid=')[1].split('&')[0]), 'filtro gid= não está url-encoded: ' + (get && get.url));
+    eq(srv.lastIn, 'in.("9.y","9.x")', 'valores do filtro gid=in');
+    expect(!srv.calls.some(c => /[?&]or=/.test(c.url)), 'ainda pede por nome (or=)');
     const r5 = await h.headToHead('Ana', 'Bia');
     eq([r5.a, r5.b, r5.empates, r5.source], [2, 1, 2, 'server'], 'Ana x Bia com o servidor (sem as partidas dele): cache local + fila');
     return 'cache: Ana ' + r.a + ' x ' + r.b + ' Bia, ' + r.empates + ' empates; servidor: ' + r4.a + 'x' + r4.b + ' +' + r4.empates;
@@ -1728,6 +1744,134 @@
   // another room (the server was woken meanwhile) must not show "dormindo"
   // while the new socket is still on its way, and a probe still running when
   // the room is left must not land on the next one.
+  // -- F4c: the history lists only this phone's games ------------------------------------
+
+  scenario('41 F4c: histórico só com as partidas deste aparelho (gid=in em lotes, sala, perspectiva)', async (env) => {
+    const B = histBench(env, 41, { mode: 'ok' });
+    const { srv, h } = B;
+    const room = (r, code) => Object.assign(r, { room: code });
+    // Other people's games (and the automated tests') already on the server.
+    srv.rows['1.s1'] = hrow('1.s1', 'TIAGO', 'BIA', 'w', 'mate', 300);
+    srv.rows['2.s2'] = hrow('2.s2', 'BIA', 'TIAGO', 'w', 'mate', 200);
+    srv.rows['1.s3'] = hrow('1.s3', 'Ti', 'Bibs', 'b', 'mate', 100);
+    // A new phone: nothing listed, nothing asked.
+    const l0 = await h.list({ limit: 30 });
+    expect(l0.length === 0 && l0.source === 'none' && !l0.offline, 'aparelho novo listou: ' + JSON.stringify(l0.map(r => r.gid)) + ' ' + l0.source);
+    const s0 = await h.headToHead('TIAGO', 'BIA');
+    eq([s0.a, s0.b, s0.empates, s0.total], [0, 0, 0, 0], 'placar num aparelho novo');
+    expect(!srv.calls.some(c => c.method === 'GET'), 'aparelho novo consultou o servidor');
+    // This phone plays one (the UI marks it at the start, with my colour), as black.
+    B.page.ns.store.name = 'TIAGO';
+    expect(h.mark('1.m1', { room: 'ROOMAA', color: 'b', white_name: 'BIA', black_name: 'TIAGO' }), 'mark');
+    expect(h.record(room(hrow('1.m1', 'BIA', 'TIAGO', 'b', 'mate', 10), 'ROOMAA')), 'record');
+    await drain();
+    expect(!h.pending().length && srv.rows['1.m1'], 'não subiu');
+    const l1 = await h.list({ limit: 30 });
+    eq(l1.map(r => r.gid), ['1.m1'], 'lista com partidas de outros');
+    expect(l1.source === 'server' && l1[0].minha === 'b', 'perspectiva: ' + JSON.stringify(l1[0]));
+    const s1 = await h.headToHead('TIAGO', 'BIA');
+    eq([s1.a, s1.b, s1.empates, s1.total, s1.source], [1, 0, 0, 1, 'server'], 'placar somou partidas de outros pelos nomes');
+    // Same gid, other room on the server (a stranger's game): not mine; my
+    // own copy (remembered here, never uploaded) shows, pending.
+    srv.rows['3.zz'] = room(hrow('3.zz', 'TIAGO', 'BIA', 'w', 'mate', 5), 'OUTRA1');
+    h.remember(room(hrow('3.zz', 'TIAGO', 'BIA', 'b', 'resign', 5), 'ROOMAA'));
+    const l2 = await h.list({ limit: 30 });
+    const z = l2.find(r => r.gid === '3.zz');
+    expect(z && z.room === 'ROOMAA' && z.winner === 'b' && z.pendente && z.minha === 'w', 'gid repetido de outra sala: ' + JSON.stringify(z));
+    const s2 = await h.headToHead('TIAGO', 'BIA');
+    eq([s2.a, s2.b, s2.total], [1, 1, 2], 'placar com o gid repetido');
+    // Guest side: no colour marked, the phone's name tells it.
+    h.remember(room(hrow('4.g1', 'TIAGO', 'BIA', 'w', 'resign', 4), 'ROOMBB'));
+    expect(h.colorOf({ gid: '4.g1', room: 'ROOMBB', white_name: 'TIAGO', black_name: 'BIA' }) === 'w', 'cor pelo nome do aparelho');
+    // Many games: batches of at most 60 gids.
+    for (let i = 0; i < 130; i++) {
+      const g = (10 + i) + '.b' + i;
+      h.mark(g, { room: 'ROOMCC', color: 'w', white_name: 'TIAGO', black_name: 'BIA' });
+      srv.rows[g] = room(hrow(g, 'TIAGO', 'BIA', i % 3 ? 'w' : 'b', 'mate', 400 + i), 'ROOMCC');
+    }
+    srv.inCalls = 0; srv.inSizes = [];
+    const l3 = await h.list({ limit: 200 });
+    expect(srv.inCalls === 3 && Math.max.apply(null, srv.inSizes) <= 60, 'lotes: ' + srv.inCalls + ' ' + JSON.stringify(srv.inSizes));
+    expect(l3.length === 133 && !l3.some(r => /^\d\.s\d$/.test(r.gid)), 'lista grande: ' + l3.length);
+    srv.inCalls = 0; srv.inSizes = [];
+    const s3 = await h.headToHead('TIAGO', 'BIA');
+    const wins = 130 - Math.ceil(130 / 3); // i % 3 != 0 -> white (TIAGO) won
+    eq([s3.a, s3.b, s3.total], [1 + wins + 1, 1 + Math.ceil(130 / 3), 2 + 130 + 1], 'placar com 130 partidas');
+    expect(srv.inCalls === 3, 'lotes do placar: ' + srv.inCalls);
+    return 'novo: 0 linhas/0 GET; depois: ' + l1.length + ' e ' + l3.length + ' linhas, placar ' + s3.a + '×' + s3.b + ' (' + srv.calls.length + ' chamadas)';
+  });
+
+  scenario('42 F4c: partidas de antes desta versão (fila + cache local) viram "minhas" uma vez', async (env) => {
+    const B = histBench(env, 42, { mode: 'down' });
+    const { h } = B;
+    const st = B.page.ns.store;
+    st.name = 'Tiago';
+    // The old version's storage: queue + cache (the cache also holds rows read
+    // from the server, strangers' included).
+    st.setJSON('historico-fila', [hrow('5.q', 'TIAGO', 'BIA', 'w', 'mate', 5)]);
+    st.setJSON('historico-cache', [
+      hrow('1.st', 'Ti', 'Bibs', 'b', 'mate', 50),                                  // stranger (old list())
+      Object.assign(hrow('2.lo', 'ANA', 'BIA', 'w', 'resign', 40), { local: true }), // the guest remembered it
+      hrow('3.nm', 'BIA', 'TIAGO', 'b', 'mate', 30),                                // has this phone's name
+      Object.assign(hrow('4.rj', 'X', 'Y', 'w', 'mate', 20), { rejeitada: true })    // refused by the database
+    ]);
+    const mine = h.mine().map(m => m.gid).sort();
+    eq(mine, ['2.lo', '3.nm', '4.rj', '5.q'], 'migração');
+    const m3 = h.mine().find(m => m.gid === '3.nm');
+    expect(m3 && m3.c === 'b', 'cor pelo nome na migração: ' + JSON.stringify(m3));
+    const l = await h.list({ limit: 30 });
+    eq(l.map(r => r.gid).sort(), ['2.lo', '3.nm', '4.rj', '5.q'], 'lista offline depois da migração');
+    expect(l.source === 'cache' && l.find(r => r.gid === '5.q').pendente, 'fila pendente');
+    // Once: a stranger's row that lands in the cache later is not adopted.
+    st.setJSON('historico-cache', st.getJSON('historico-cache', []).concat([hrow('6.st', 'TIAGO', 'Outro', 'w', 'mate', 1)]));
+    eq(h.mine().length, 4, 'migrou de novo');
+    const s = await h.headToHead('TIAGO', 'BIA');
+    eq([s.a, s.b, s.total], [2, 0, 2], 'placar TIAGO x BIA depois da migração');
+    return 'minhas: ' + mine.join(' ') + ' · placar ' + s.a + '×' + s.b;
+  });
+
+  scenario('43 F4c: partida real marca o gid nos dois aparelhos (anfitrião grava, convidado lembra)', async (env) => {
+    const W = makeWorld(env, 43);
+    const S = pairFS(W, env);
+    expect(startFS(W, S.H, S.G), 'partida não começou');
+    const gid = S.H.match.state.gid;
+    expect(playFS(W, () => [S.H, S.G], SCHOLAR), 'partida: ' + sumFS(W, S.H, S.G));
+    await drain();
+    const mh = S.H.hist.mine().find(m => m.gid === gid), mg = S.G.hist.mine().find(m => m.gid === gid);
+    expect(mh && mh.room === S.code && mg && mg.room === S.code, 'gid não marcado: ' + JSON.stringify([mh, mg]));
+    const lg = await S.G.hist.list({ limit: 30 });
+    expect(lg.length === 1 && lg[0].gid === gid, 'lista do convidado: ' + JSON.stringify(lg.map(r => r.gid)));
+    return 'gid ' + gid + ' em ' + S.code + ' · ' + sumFS(W, S.H, S.G);
+  });
+
+  // Verifier F4c: the migration marks hundreds of games in one go; they must
+  // keep their own dates (ended_at), or list() (which asks the server for the
+  // newest limit*3 marked gids) picks an arbitrary slice of them: before the
+  // fix all got t = now and the OLDEST cached rows came first.
+  scenario('44 F4c: migração grande lista as partidas mais recentes (datas da partida, não da migração)', async (env) => {
+    const B = histBench(env, 44, { mode: 'ok' });
+    const { srv, h } = B;
+    const st = B.page.ns.store;
+    st.name = 'TIAGO';
+    const cache = [];
+    for (let i = 0; i < 150; i++) {
+      const g = (i + 1) + '.mg' + i;
+      const r = hrow(g, 'TIAGO', 'BIA', 'w', 'mate', 10 + i);   // i = 0 is the newest
+      cache.push(r);
+      srv.rows[g] = r;
+    }
+    st.setJSON('historico-cache', cache);
+    const mine = h.mine();
+    eq(mine.length, 150, 'migradas');
+    eq(mine.slice(0, 3).map(m => m.gid), ['1.mg0', '2.mg1', '3.mg2'], 'ordem das migradas (mais recente primeiro)');
+    const l = await h.list({ limit: 30 });
+    eq([l.source, l.length, l[0].gid, l[29].gid], ['server', 30, '1.mg0', '30.mg29'], 'lista depois de migração grande');
+    // A game played now comes before all of them.
+    h.mark('9.now', { room: 'ROOMNW', color: 'b', white_name: 'BIA', black_name: 'TIAGO' });
+    eq(h.mine()[0].gid, '9.now', 'partida nova no topo');
+    return 'migradas 150 · lista ' + l[0].gid + '…' + l[29].gid;
+  });
+
   scenario('40 F4: veredito do servidor não vaza para a próxima sala', async (env) => {
     const out = [];
     {

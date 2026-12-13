@@ -5,7 +5,7 @@
 // animation goes through ONE function (rebuildPieces): setPosition, setSets,
 // the WebGL context restore and dispose/mount all use it.
 //
-//   import { view3d } from './view/view3d.js?v=f4b';   // also default export
+//   import { view3d } from './view/view3d.js?v=f4c';   // also default export
 //   await view3d.mount(canvas);
 //   view3d.setSets({ w: setObj, b: setObj });           // ns.sets.load(...) results
 //   view3d.setBoard(boardDef);                          // ns.boards.load(...) result
@@ -68,16 +68,16 @@
 // - setSpeed(0.5) also shortens the turn pulse and the selection lift.
 
 import * as THREE from 'three';
-import { createBrinquedoSet } from '../sets/brinquedo.js?v=f4b';
-import { createStage, CAMERA } from './scene.js?v=f4b';
-import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=f4b';
-import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=f4b';
-import { createAnimator, ease } from './anim.js?v=f4b';
-import { createTilt } from './tilt.js?v=f4b';
-import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=f4b';
-import { createGestures } from './gestures.js?v=f4b';
-import { profileOf, setTip } from './motion.js?v=f4b';
-import { createFx } from './fx.js?v=f4b';
+import { createBrinquedoSet } from '../sets/brinquedo.js?v=f4c';
+import { createStage, CAMERA } from './scene.js?v=f4c';
+import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=f4c';
+import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=f4c';
+import { createAnimator, ease } from './anim.js?v=f4c';
+import { createTilt } from './tilt.js?v=f4c';
+import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=f4c';
+import { createGestures } from './gestures.js?v=f4c';
+import { profileOf, setTip } from './motion.js?v=f4c';
+import { createFx } from './fx.js?v=f4c';
 
 const LIFT = 0.12;             // selected piece rises this much
 const LIFT_MS = 120;
@@ -135,6 +135,11 @@ const WARM_DELAY_MS = 150;     // after the event that asked for it, then idle t
 const WARM_RETRY_MS = 400;     // something is animating: try again this much later
 const WARM_READY_MAX_MS = 1500;   // KHR_parallel_shader_compile: wait for the programs this long at most
 const WARM_GIVEUP_MS = 12000;  // prewarmAll() resolves false after this
+// F4c: gentle prewarm while the host's NFC invite is up (see warmGentle()).
+const WARM_SLICE_GAP_MS = 150; // between two slices: the 250 ms tick (setInvite) gets its turn
+const WARM_SLICE_COLD_MS = 2;  // a getUniforms() that took longer did the link wait: end of the slice
+const WARM_FENCE_POLL_MS = 100; // the GPU process still busy: look again this much later
+const WARM_FENCE_MAX_MS = 6000; // a fence that never signals stops gating after this
 
 // Reduced motion: the system setting, live, unless the app overrides it.
 const reducedMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -503,6 +508,9 @@ let warmPending = null;            // {units: [...], t0} between phase 1 and the
 const warmWaiters = new Set();     // resolve fns of prewarmAll()
 const warmLog = [];                // {phase, ms, unit, why} (debug)
 let warmFrames = 0;                // renders done by the prewarm (outside stage.stats.frames)
+let warmSlices = 0;                // F4c: gentle slices done (debug)
+let linkedPrograms = new WeakSet(); // F4c: WebGLPrograms whose first use (link wait) is done
+let warmFence = null;              // F4c: {sync, t0}: GL work queued by the gentle prewarm (WebGL2 fence)
 let regOff = [];                   // registry onChange unsubscribers
 
 function registry(kind) {
@@ -585,6 +593,7 @@ function cancelWarm() {
   warmIdle = 0;
   if (warmPending) for (const u of warmPending.units) disposeUnit(u);
   warmPending = null;
+  dropFence();
 }
 
 // Small, inside the view (a draw outside the frustum may skip the fragment
@@ -723,31 +732,150 @@ function logWarm(phase, t0, what, why) {
   if (warmLog.length > 60) warmLog.shift();
 }
 
+// F4c: the host's SALA in the app. The NFC invite lives on a 250 ms tick
+// (setInvite about once a second; the app drops it 3 s after the last one),
+// so a main-thread task longer than ~1 s there risks the invite. Measured on
+// the headless bench (CPU 4x, 1.5 Mbps, cold cache, COMEÇAR before the 3D had
+// loaded): the 'scene' unit's draw was ONE ~2 s task in the SALA (tick
+// stopped 1.9-2.6 s, up to 3.06 s between two setInvite calls). Nearly all of
+// it is the first use of the new programs (three's getUniforms(): a
+// synchronous wait for the GPU process to compile and link). compile() itself
+// only queues that work (~50 ms), and GL work runs in order: the first
+// synchronous call waits for EVERYTHING queued before it (measured: 1.9-4.1 s
+// for the first getUniforms(), 30-80 ms each after that, the mount's
+// environment map included). So while the invite is up the prewarm goes
+// gentle: the same bulk compile(), then a WebGL2 fence, polled without
+// waiting; only when it signalled are the programs' first uses taken, in
+// slices (one that had to wait ends its slice), and then the units drawn, one
+// per slice, WARM_SLICE_GAP_MS apart. Not deferred to the lobby: the first
+// ceremony would come cold (warmNow before its first frame = the same 2 s).
+function warmGentle() {
+  try {
+    const X = window.Xadrez;
+    if (!X || !X.native || !X.native.available) return false;   // no app bridge: no NFC invite to keep
+    return !!(X.ui && typeof X.ui.inviteUrl === 'function' && X.ui.inviteUrl());
+  } catch (err) { return false; }
+}
+
+function programList() {
+  try { return stage.renderer.info.programs || []; } catch (err) { return []; }
+}
+
+// The GPU process runs GL work in order, so any synchronous GL call waits for
+// everything queued before it (the mount's environment map, uploads, other
+// compiles). A WebGL2 fence tells, without waiting, when that work is done:
+// the gentle prewarm makes its next synchronous call (a program's first use)
+// only after its fence signalled (or WARM_FENCE_MAX_MS passed).
+function fenceNow() {
+  dropFence();
+  try {
+    const gl = stage.renderer.getContext();
+    if (typeof gl.fenceSync !== 'function') return;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    if (sync) warmFence = { sync, t0: performance.now() };
+  } catch (err) { warmFence = null; }
+}
+
+function dropFence() {
+  if (!warmFence) return;
+  try { stage.renderer.getContext().deleteSync(warmFence.sync); } catch (err) { /* context gone */ }
+  warmFence = null;
+}
+
+// Still busy with what was queued before the fence? (non-blocking: the
+// status only changes between tasks)
+function gpuBusy() {
+  if (!warmFence) return false;
+  let done = true;
+  try {
+    const gl = stage.renderer.getContext();
+    done = gl.getSyncParameter(warmFence.sync, gl.SYNC_STATUS) === gl.SIGNALED;
+  } catch (err) { done = true; }
+  if (!done && performance.now() - warmFence.t0 < WARM_FENCE_MAX_MS) return true;
+  if (!done) logWarm('cerca', warmFence.t0, 'não sinalizou', 'desisti de esperar');
+  dropFence();
+  return false;
+}
+
+// First use of the programs not used yet. Cheap ones (already linked, or
+// used by a render) are only marked; stops after the first that had to wait
+// (WARM_SLICE_COLD_MS). With KHR_parallel_shader_compile a program the
+// driver is still building is left for later (until WARM_READY_MAX_MS after
+// phase 1). Returns 'spent' (a slice went to a wait), 'waiting' or 'done'.
+function warmLinkSome(why) {
+  const parallel = (() => { try { return stage.renderer.extensions.has('KHR_parallel_shader_compile'); } catch (err) { return false; } })();
+  const waitedOut = !warmPending || performance.now() - warmPending.t0 >= WARM_READY_MAX_MS;
+  let waiting = false;
+  for (const p of programList().slice()) {
+    if (!p || linkedPrograms.has(p) || typeof p.getUniforms !== 'function') continue;
+    if (parallel && !waitedOut && typeof p.isReady === 'function') {
+      let ready = true;
+      try { ready = p.isReady(); } catch (err) { ready = true; }
+      if (!ready) { waiting = true; continue; }
+    }
+    const t0 = performance.now();
+    try { p.getUniforms(); } catch (err) { console.warn('[view3d] prewarm (programa):', err); }
+    linkedPrograms.add(p);
+    if (performance.now() - t0 >= WARM_SLICE_COLD_MS) {
+      warmSlices++;
+      logWarm('ligar', t0, 'programa ' + (p.name || p.id || '?'), why);
+      return 'spent';
+    }
+  }
+  return waiting ? 'waiting' : 'done';
+}
+
+// One gentle step (warmPending exists, its bulk compile() issued with a
+// fence behind it). true = this step did something (or waits) and the next
+// one is scheduled; false = every program is in: the caller draws a unit.
+function warmGentleStep(why) {
+  if (!warmPending.fenced) {
+    // the bulk compile may predate the invite (MENU): fence it before any first use
+    warmPending.fenced = true;
+    fenceNow();
+    scheduleWarm(WARM_FENCE_POLL_MS);
+    return true;
+  }
+  if (gpuBusy()) { scheduleWarm(WARM_FENCE_POLL_MS); return true; }
+  const link = warmLinkSome(why);
+  if (link === 'spent') { scheduleWarm(WARM_SLICE_GAP_MS); return true; }
+  if (link === 'waiting') { scheduleWarm(50); return true; }
+  return false;
+}
+
 // One step of the idle prewarm: phase 1 for everything not warm, then one
-// unit per step (after the programs are ready or WARM_READY_MAX_MS).
+// unit per step (after the programs are ready or WARM_READY_MAX_MS). F4c:
+// while warmGentle(), phase 1 is the program pipeline above instead.
 function warmStep() {
   if (!stage || !world || stage.lost || warmRunning) return;
   if (warmBusy()) { scheduleWarm(WARM_RETRY_MS); return; }
   warmRunning = true;
   try {
+    const gentle = warmGentle();
+    const why = gentle ? 'ocioso (convite NFC)' : 'ocioso';
     if (!warmPending || !warmPending.units.length) {
       const todo = warmTodo();
       if (todoEmpty(todo)) { warmPending = null; settleWarmWaiters(); return; }
       const t0 = performance.now();
       warmPending = { units: buildUnits(todo), t0 };
       warmCompile(warmPending.units);
-      logWarm('compilar', t0, warmPending.units.map(unitName).join(' '), 'ocioso');
+      logWarm('compilar', t0, warmPending.units.map(unitName).join(' '), why);
+      if (gentle) { warmPending.fenced = true; fenceNow(); scheduleWarm(WARM_FENCE_POLL_MS); return; }
       scheduleWarm(programsReady() ? 0 : 50);
       return;
     }
-    if (!programsReady() && performance.now() - warmPending.t0 < WARM_READY_MAX_MS) { scheduleWarm(50); return; }
+    if (gentle) {
+      if (warmGentleStep(why)) return;
+    } else if (!programsReady() && performance.now() - warmPending.t0 < WARM_READY_MAX_MS) { scheduleWarm(50); return; }
     const u = warmPending.units.shift();
     const t0 = performance.now();
     warmDraw(u);
-    logWarm('desenhar', t0, unitName(u), 'ocioso');
+    logWarm('desenhar', t0, unitName(u), why);
     if (!warmPending.units.length) warmPending = null;
+    if (gentle) fenceNow();
     if (isWarm()) settleWarmWaiters();
-    else scheduleWarm(0);
+    else scheduleWarm(gentle ? WARM_SLICE_GAP_MS : 0);
   } finally {
     warmRunning = false;
   }
@@ -798,6 +926,7 @@ function resetWarm() {
   warmedSets = new WeakSet();
   warmedBoards = new WeakSet();
   warmedExtras = false;
+  linkedPrograms = new WeakSet();
 }
 
 // Phase 1 right away for whatever is not warm yet (what the F3 prewarm did
@@ -812,6 +941,7 @@ function warmFirstCompile() {
   warmPending = { units: buildUnits(todo), t0 };
   warmCompile(warmPending.units);
   logWarm('compilar', t0, warmPending.units.map(unitName).join(' '), 'montagem/troca');
+  if (warmGentle()) { warmPending.fenced = true; fenceNow(); scheduleWarm(WARM_FENCE_POLL_MS); return; }   // F4c
   scheduleWarm();
 }
 
@@ -899,8 +1029,9 @@ function buildBoard() {
   return b;
 }
 
-function buildWorld() {
-  const scene = stage.buildScene();
+// prebuilt: a scene stage.buildScene() made in an earlier mount step (F4c).
+function buildWorld(prebuilt) {
+  const scene = prebuilt || stage.buildScene();
   const board = buildBoard();
   const hl = createHighlights();
   hl.set(highlights);
@@ -1913,69 +2044,144 @@ const tilt = {
 
 // ---------------------------------------------------------------- public API
 
+// F4c (verification): the mount was ONE main-thread task (WebGL context
+// ~30%, the PMREM environment map ~50%, world + pieces + first compile the
+// rest): 1.6-4.6 s on the headless bench at CPU 4x with the machine loaded,
+// i.e. up to 4.7 s between two setInvite calls on the host's SALA (the app
+// drops the NFC invite 3 s after the last one). While warmGentle() (app +
+// invite up) it runs in four steps instead. A step starts at once when the
+// time since the last setInvite plus its estimate (the longest step so far,
+// x2 for the PMREM step, x1.3 after it) fits in MOUNT_BUDGET_MS, or when the
+// invite was re-sent less than MOUNT_FRESH_MS ago; otherwise it waits for
+// the tick that re-sends it (MOUNT_STEP_WAIT_MS at most). A fast phone never waits; a slow
+// one freezes for one step (~1/2 of the mount at most: the PMREM) instead of
+// the whole mount, right after a setInvite. Waiting for EVERY step (the first
+// try) delayed the mount by up to 3.6 s and, under load, the prewarm with it
+// (1 of 4 bench runs had the first ceremony cold).
+// Between the steps stage exists and world does not: every public function
+// already guards on world (setPosition keeps `pending`, setSets/setBoard
+// wait, warm steps skip) and a frame without stage.scene draws nothing.
+// Elsewhere (browser, no invite) the mount stays synchronous, as before.
+const MOUNT_STEP_WAIT_MS = 1200;
+const MOUNT_BUDGET_MS = 1800; // since the last setInvite + the next step's estimate (TTL 3 s, tick 250 ms)
+const MOUNT_FRESH_MS = 150;   // a setInvite this recent: go whatever the estimate
+let mountToken = null;
+const mountSteps = [];        // debug: [{step, ms, waited}]
+
+// ms since the app last got the invite (Infinity when unknown).
+function sinceInvite() {
+  try {
+    const li = window.Xadrez && window.Xadrez.native && window.Xadrez.native.lastInvite;
+    return li && li.at ? Math.max(0, Date.now() - li.at) : Infinity;
+  } catch (err) { return Infinity; }
+}
+
 function mount(canvas) {
   if (mountPromise && canvas === canvasEl) return mountPromise;
   if (mountPromise) dispose();
   canvasEl = canvas;
-  mountPromise = new Promise((resolve) => {
-    // The sets (shared geometries/materials) survive dispose/re-mount.
-    setFor('w');
-    animator = createAnimator(requestRender);
-    animator.setSpeed(speed);
-    camAnim = createAnimator(requestRender);
-    pulse = createAnimator(requestRender);
-    pulse.setSpeed(speed);     // setSpeed() before (re)mount holds for the turn pulse too
-    stage = createStage(canvas, {
-      onFrame,
-      onCameraChange() { viewDirty = true; },
-      // Lost in the middle of an animation: land everything (promises true),
-      // the restore below redraws the final position.
-      onContextLost() { skipAnimation(); },
-      onContextRestored() {
-        const list = currentList();
-        cancelWarm();
-        disposeWorld();
-        buildWorld();
-        resetWarm();
-        rebuildPieces(list, true);
-        warmFirstCompile();
-      },
-    });
-    if (dpr.cap !== stage.maxDpr) stage.setMaxDpr(dpr.cap);
-    picker = createPicker(stage.camera, canvas);
-    stage.rig.set(camState);
-    if (pendingInsets) stage.setInsets(pendingInsets);
-    stage.setOrientation(orientation);
-    buildWorld();
-    rebuildPieces(pending, true);
-    pending = [];
-    resetWarm();              // a new renderer: nothing is compiled / uploaded in it yet
-    gestures = createGestures(canvas, gestureCb);
-    on(window, 'pointerdown', onAnyDown, true);
-    on(window, 'pointerup', onAnyUp, true);
-    on(window, 'pointercancel', onAnyUp, true);
-    on(window, 'blur', unfreezeAll);
-    on(document, 'visibilitychange', onVisibility);
-    stage.setVisible(visible);
-    stage.fit();
-    // Registry downloads (Clássico, Mármore) get warmed when they land.
-    for (const kind of ['sets', 'boards']) {
-      const r = registry(kind);
-      if (r && typeof r.onChange === 'function') {
-        try {
-          const off = r.onChange((id, st) => { if (st && st.state === 'ready') scheduleWarm(); });
-          if (typeof off === 'function') regOff.push(off);
-        } catch (err) { console.warn('[view3d] registry.onChange:', err); }
-      }
+  const token = {};
+  mountToken = token;
+  mountSteps.length = 0;
+  let envScene = null;
+  const steps = [
+    () => mountStage(canvas),
+    () => { if (!world) envScene = stage.buildScene(); },    // PMREM: the longest piece
+    () => { if (!world) buildWorld(envScene); envScene = null; },
+    () => mountFinish(canvas),
+  ];
+  mountPromise = new Promise((resolve, reject) => {
+    if (!warmGentle()) {
+      for (const s of steps) s();
+      resolve();
+      return;
     }
-    warmFirstCompile();
-    resolve();
+    let i = 0;
+    let est = 0;   // the longest step so far
+    const run = (waited) => {
+      const t0 = performance.now();
+      steps[i]();
+      const ms = performance.now() - t0;
+      est = Math.max(est, ms);
+      mountSteps.push({ step: i, ms: Math.round(ms), waited: Math.round(waited) });
+      i++;
+      if (i >= steps.length) { resolve(); return; }
+      const w0 = performance.now();
+      const poll = () => {
+        if (mountToken !== token) return;   // disposed meanwhile: abandoned
+        const waited = performance.now() - w0;
+        // the PMREM step (1) has measured ~2x the context step (0); later
+        // steps are shorter than the longest so far
+        const since = sinceInvite();
+        const go = since < MOUNT_FRESH_MS || since + est * (i === 1 ? 2 : 1.3) <= MOUNT_BUDGET_MS;
+        if (warmGentle() && !go && waited < MOUNT_STEP_WAIT_MS) { setTimeout(poll, 20); return; }
+        try { run(waited); } catch (err) { reject(err); }
+      };
+      setTimeout(poll, 0);   // after the tick that was due meanwhile (it may re-send the invite)
+    };
+    run(0);   // the first step now: the UI already aligned it with the tick (ui.js mountAligned)
   });
   // A WebGL failure becomes a rejected promise, and mount() can be retried.
   // A failure after the stage exists (e.g. in buildWorld) must not leave its
   // resize/context listeners behind: dispose() tears down whatever was made.
   mountPromise.catch(() => { dispose(); });
   return mountPromise;
+}
+
+function mountStage(canvas) {
+  // The sets (shared geometries/materials) survive dispose/re-mount.
+  setFor('w');
+  animator = createAnimator(requestRender);
+  animator.setSpeed(speed);
+  camAnim = createAnimator(requestRender);
+  pulse = createAnimator(requestRender);
+  pulse.setSpeed(speed);     // setSpeed() before (re)mount holds for the turn pulse too
+  stage = createStage(canvas, {
+    onFrame,
+    onCameraChange() { viewDirty = true; },
+    // Lost in the middle of an animation: land everything (promises true),
+    // the restore below redraws the final position.
+    onContextLost() { skipAnimation(); },
+    onContextRestored() {
+      const list = currentList();
+      cancelWarm();
+      disposeWorld();
+      buildWorld();
+      resetWarm();
+      rebuildPieces(list, true);
+      warmFirstCompile();
+    },
+  });
+  if (dpr.cap !== stage.maxDpr) stage.setMaxDpr(dpr.cap);
+  picker = createPicker(stage.camera, canvas);
+  stage.rig.set(camState);
+  if (pendingInsets) stage.setInsets(pendingInsets);
+  stage.setOrientation(orientation);
+}
+
+function mountFinish(canvas) {
+  rebuildPieces(pending, true);
+  pending = [];
+  resetWarm();              // a new renderer: nothing is compiled / uploaded in it yet
+  gestures = createGestures(canvas, gestureCb);
+  on(window, 'pointerdown', onAnyDown, true);
+  on(window, 'pointerup', onAnyUp, true);
+  on(window, 'pointercancel', onAnyUp, true);
+  on(window, 'blur', unfreezeAll);
+  on(document, 'visibilitychange', onVisibility);
+  stage.setVisible(visible);
+  stage.fit();
+  // Registry downloads (Clássico, Mármore) get warmed when they land.
+  for (const kind of ['sets', 'boards']) {
+    const r = registry(kind);
+    if (r && typeof r.onChange === 'function') {
+      try {
+        const off = r.onChange((id, st) => { if (st && st.state === 'ready') scheduleWarm(); });
+        if (typeof off === 'function') regOff.push(off);
+      } catch (err) { console.warn('[view3d] registry.onChange:', err); }
+    }
+  }
+  warmFirstCompile();
 }
 
 // {w: SetObj, b: SetObj} (either may be omitted = keep). Rebuilds the pieces
@@ -2125,6 +2331,7 @@ function dispose() {
   camAnim = null;
   pulse = null;
   mountPromise = null;
+  mountToken = null;   // F4c: a stepped mount still running stops here
   canvasEl = null;
 }
 
@@ -2224,6 +2431,9 @@ const _debug = {
   memory: () => (stage ? { ...stage.renderer.info.memory, programs: (stage.renderer.info.programs || []).length } : null),
   warmLog: () => warmLog.slice(),
   get warmFrames() { return warmFrames; },
+  get warmSlices() { return warmSlices; },
+  mountSteps: () => mountSteps.slice(),
+  warmGentle: () => warmGentle(),
   warmTodo: () => { const t = warmTodo(); return { sets: t.sets.map((x) => x.id || '?'), boards: t.boards.map((x) => x.id || '?'), extras: t.extras }; },
   get reducedOverride() { return reducedOverride; },
   dprInfo: () => ({

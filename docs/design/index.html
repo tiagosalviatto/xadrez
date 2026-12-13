@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Xadrez 3D · direção de arte (F5)</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f5f4f1; --card: #ffffff; --line: #e2e0db; --text: #1c1c1e; --text-2: #5d5b57;
+    --accent: #2f5bd3; --accent-bg: #e8eefc; --ok-bg: #e9f4ec; --ok: #1f6b3a; --mute-bg: #efede9;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141416; --card: #1e1e21; --line: #323236; --text: #ecebe8; --text-2: #a9a6a0;
+      --accent: #8fb0ff; --accent-bg: #1f2840; --ok-bg: #18301f; --ok: #8fd6a5; --mute-bg: #26262a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+             max(32px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  }
+  main { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 6px 0 10px; letter-spacing: -.01em; }
+  h2 { font-size: 19px; margin: 36px 0 12px; }
+  h3 { font-size: 17px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; }
+  a { color: var(--accent); }
+  .eyebrow { font-size: 13px; color: var(--text-2); margin: 0; }
+  .lead { font-size: 17px; color: var(--text); max-width: 62ch; }
+  .muted { color: var(--text-2); }
+  .small { font-size: 14px; }
+  ol, ul { padding-left: 22px; margin: 0 0 12px; }
+  li { margin: 0 0 8px; }
+  .box {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px; margin: 0 0 12px;
+  }
+  .cards { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  @media (min-width: 720px) { .cards { grid-template-columns: repeat(3, 1fr); } }
+  .card {
+    display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); overflow: hidden; text-decoration: none; color: inherit;
+  }
+  .card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .card .shot { display: block; background: #222; aspect-ratio: 5 / 9; overflow: hidden; }
+  @media (max-width: 719px) {
+    .card { flex-direction: row; }
+    .card .shot { width: 38%; flex: none; aspect-ratio: auto; }
+  }
+  .card img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; }
+  .card .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .card .concept { font-size: 15px; color: var(--text-2); margin: 0; }
+  .card .go { margin-top: auto; padding-top: 6px; font-weight: 600; color: var(--accent); font-size: 15px; }
+  .tag {
+    display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px;
+    background: var(--mute-bg); color: var(--text-2); align-self: flex-start;
+  }
+  .tag.rec { background: var(--ok-bg); color: var(--ok); }
+  .grid2 { display: grid; gap: 12px; grid-template-columns: 1fr; }
+  @media (min-width: 720px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--text-2); margin: 6px 0 0; padding: 0; list-style: none; }
+  .legend li { margin: 0; }
+  code { font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--mute-bg); padding: 1px 5px; border-radius: 5px; }
+  .q li { margin-bottom: 12px; }
+  .note { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; color: var(--text-2); font-size: 14px; }
+  .links { list-style: none; padding: 0; margin: 0; }
+  .links li { margin: 0; border-top: 1px solid var(--line); }
+  .links li:first-child { border-top: 0; }
+  .links a { display: block; padding: 11px 0; text-decoration: none; }
+  .links a:hover { text-decoration: underline; }
+  footer { margin-top: 36px; font-size: 13px; color: var(--text-2); }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="eyebrow">Xadrez 3D · F5 · direção de arte</p>
+  <h1>Três caras possíveis para o jogo</h1>
+  <p class="lead">Esta pasta tem três propostas de direção de arte para as telas do jogo (SALA, PARTIDA, FIM e o
+  convidado). Você escolhe uma, ou uma mistura, e só depois disso alguma coisa vira código.
+  Nada aqui mexe no jogo publicado.</p>
+</header>
+
+<section aria-labelledby="como">
+  <h2 id="como">Como olhar</h2>
+  <div class="box">
+    <ol>
+      <li>Abra cada direção abaixo. Cada página mostra os celulares animados, e os tabuleiros e peças são
+        capturas do próprio jogo.</li>
+      <li>Toque em <b>▶ tocar</b> ou <b>↺ rever</b> para repetir uma cena. <b>Vitória</b> e <b>Derrota</b> trocam o
+        fim. Há também um botão de movimento reduzido.</li>
+      <li><b>Mostrar etiquetas</b> marca o custo de cada elemento:</li>
+    </ol>
+    <ul class="legend">
+      <li><b>[V]</b> só visual</li>
+      <li><b>[N]</b> precisa de APK novo</li>
+      <li><b>[P]</b> precisa mudar a rede</li>
+      <li><b>[S]</b> depende do pipeline de sets</li>
+    </ul>
+    <p class="small muted" style="margin:12px 0 0">Vale olhar no celular, de noite, com o brilho que você usa no sofá: é ali que o jogo vai ser usado.</p>
+  </div>
+</section>
+
+<section aria-labelledby="dir">
+  <h2 id="dir">As três direções</h2>
+  <div class="cards">
+    <a class="card" href="direcao-palco.html">
+      <span class="shot"><img src="assets/index/palco.jpg" width="400" height="720" alt="Tela de partida da direção Palco: tabuleiro no escuro, nome da Ana em cima e do Tiago embaixo"></span>
+      <span class="body">
+        <span class="tag rec">recomendada como base</span>
+        <h3>Palco</h3>
+        <p class="concept">A luz é a interface: o tabuleiro fica no escuro e a vez é um brilho na borda de quem joga.
+          Âmbar é sempre você, azul-gelo é sempre o outro.</p>
+        <span class="go">Abrir o Palco →</span>
+      </span>
+    </a>
+    <a class="card" href="direcao-mesa.html">
+      <span class="shot"><img src="assets/index/mesa.jpg" width="400" height="720" alt="Tela de partida da direção Mesa de clube: feltro verde, cartões de papel e de ébano"></span>
+      <span class="body">
+        <span class="tag">alternativa</span>
+        <h3>Mesa de clube</h3>
+        <p class="concept">O app é a mesa: feltro, um cartão de papel ou de ébano para cada jogador e uma ficha de latão
+          que marca a vez. Tudo se move pesado, como objeto de verdade.</p>
+        <span class="go">Abrir a Mesa →</span>
+      </span>
+    </a>
+    <a class="card" href="direcao-brinquedo.html">
+      <span class="shot"><img src="assets/index/brinquedo.jpg" width="400" height="720" alt="Tela de partida da direção Caixa de brinquedos: fundo ameixa, placas arredondadas"></span>
+      <span class="body">
+        <span class="tag">doa a SALA</span>
+        <h3>Caixa de brinquedos</h3>
+        <p class="concept">O app é a caixa onde o jogo mora, fechada à noite: cantos gordos, letra redonda e
+          adesivo só onde há cor. Gema é você, céu é o outro.</p>
+        <span class="go">Abrir a Caixa de brinquedos →</span>
+      </span>
+    </a>
+  </div>
+</section>
+
+<section aria-labelledby="rec">
+  <h2 id="rec">A recomendação do diretor de arte</h2>
+  <div class="box">
+    <p><b>Usar o Palco como esqueleto</b>, com a derrota da Mesa (o tabuleiro primeiro, luz fria, título menor) e a
+      SALA da Caixa de brinquedos ("Quem vem? falta 1", os dois celulares se encostando). A escolha entre Palco e
+      Mesa é de gosto, e é sua.</p>
+    <p>Por que o Palco:</p>
+    <ul>
+      <li><b>É o mais barato.</b> O fundo da cena 3D já é escuro, e o resto é camada de CSS por cima.</li>
+      <li><b>É neutro para sets misturados.</b> A cor é do jogador, não do set: Clássico contra Brinquedo não briga com
+        a interface.</li>
+      <li><b>A vez e o xeque se leem de relance.</b></li>
+      <li><b>Funciona à noite</b> sem acender a sala.</li>
+    </ul>
+    <p>A <b>Mesa</b> é a alternativa legítima, se você preferir calor e "objeto" a luz. Ela parece a mais acabada, mas os
+      picos são mais fracos. A <b>Caixa de brinquedos</b> sai como direção, mas doa a SALA para as outras duas.</p>
+    <p><b>O que tornaria a recomendação errada:</b> se o preto com âmbar parecer "gamer" demais para você. Aí a Mesa
+      vence.</p>
+    <p class="note">A crítica foi feita sobre a primeira versão das três. As páginas já trazem as correções e os
+      enxertos que ela pediu; a Caixa de brinquedos, por exemplo, agora é escura por padrão. Ninguém reavaliou as três
+      depois das correções. O ponto mais frágil da recomendação é que a luz de borda do Palco foi julgada em tela de
+      computador, não num celular com o brilho baixo.</p>
+  </div>
+</section>
+
+<section aria-labelledby="perg">
+  <h2 id="perg">Perguntas para você decidir</h2>
+  <div class="box">
+    <ol class="q">
+      <li><b>Jogar à noite no sofá exige tema escuro?</b> As três agora têm versão escura, então a resposta não elimina
+        mais ninguém, mas pesa contra a variante clara.</li>
+      <li><b>Qual parece "o nosso jogo"?</b> No celular, à noite, compare a PARTIDA e o FIM do Palco com os da Mesa.</li>
+      <li><b>Quanto barulho nos picos?</b> O "Xeque" atravessando a tela com tremor diverte ou cansa na terceira
+        partida?</li>
+      <li><b>O placar da dupla deve ser o herói do FIM?</b> Desde a F4c o histórico é por aparelho: cada celular mostra só
+        as partidas jogadas nele. No iPhone, porém, o Safari apaga os dados do site depois de 7 dias sem uso, e aí o
+        placar do convidado some.</li>
+      <li><b>Os três tempos do FIM podem ser pulados com um toque</b> nas revanches seguidas?</li>
+      <li><b>A câmera mais alta da Mesa (50°, hoje é 39°)</b> ficou melhor ou estranha? Ela aumenta o tabuleiro, mas muda
+        a sensação de jogo.</li>
+      <li><b>Você topa medir a SALA animada num Android médio</b> antes de adotá-la? O convite por NFC expira em 3 s se o
+        celular engasgar.</li>
+    </ol>
+  </div>
+</section>
+
+<section aria-labelledby="pipe">
+  <h2 id="pipe">Pipeline de sets e o piloto Latão</h2>
+  <div class="grid2">
+    <div class="box">
+      <h3>Pipeline de sets</h3>
+      <p class="small muted">Uma "fábrica" de sets de peças em 9 estágios: você preenche um formulário curto, aprova
+        algumas telas e o resto sai com orçamento e legibilidade medidos.</p>
+      <ul class="links small">
+        <li><a href="https://github.com/tiagosalviatto/xadrez/blob/main/pipeline-sets/README.md">Como criar um set em 3 passos (README no GitHub)</a></li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Piloto: set Latão</h3>
+      <p class="small muted">O primeiro set feito pelo pipeline. As medidas passaram, mas o portão estético espera você:
+        está no nível do Clássico? Parece do mesmo jogo? Dá vontade de escolher? Por isso ele só aparece no jogo
+        com <code>?dev</code>.</p>
+      <ul class="links small">
+        <li><a href="../../pipeline-sets/stages/08-validacao/output/latao/estetico/prancha-1-tabuleiro.png">Latão no tabuleiro, ao lado do Clássico</a></li>
+        <li><a href="../../pipeline-sets/stages/08-validacao/output/latao/estetico/prancha-2-close.png">De perto: rei e cavalo</a></li>
+        <li><a href="../../pipeline-sets/stages/08-validacao/output/latao/estetico/prancha-3-kit.png">Miniaturas da interface</a></li>
+        <li><a href="../../pipeline-sets/stages/08-validacao/output/latao/capturas/mistas-4.png">Latão misturado com os outros sets</a></li>
+        <li><a href="https://github.com/tiagosalviatto/xadrez/blob/main/pipeline-sets/stages/08-validacao/output/latao/laudo.md">Laudo completo (GitHub)</a></li>
+        <li><a href="../../?dev">Abrir o jogo com <code>?dev</code> para escolher o Latão</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Material de trabalho da F5. As páginas usam renders e fontes de <code>docs/design/assets/</code>; nada nesta pasta é
+  carregado pelo jogo.
+</footer>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mesa de clube · direção de arte · Xadrez 3D</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<style>
+/* ── Fontes: só OFL, auto-hospedadas, subset latin + latin-ext. Total 59 KB. ───────────── */
+@font-face { font-family: 'Fraunces'; src: url('../design/assets/fonts/fraunces/Fraunces-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Hanken Grotesk'; src: url('../design/assets/fonts/hankengrotesk/HankenGrotesk-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Hanken Grotesk'; src: url('../design/assets/fonts/hankengrotesk/HankenGrotesk-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+
+/* ── Tokens da direção ───────────────────────────────────────────────────────────────── */
+:root {
+  /* Paleta: 6 cores, cada uma com um papel só */
+  --feltro: #183026;   /* a mesa: fundo de todas as telas */
+  --papel:  #EEE5D0;   /* brancas; cartões e folhas que se tocam; texto sobre o feltro */
+  --ebano:  #26211C;   /* pretas; texto sobre o papel */
+  --latao:  #C8A04A;   /* só duas coisas: a ficha da vez e o botão da ação principal */
+  --lacre:  #B5402E;   /* perigo: xeque, desistir. Nunca enfeite */
+  --nevoa:  rgba(238, 229, 208, .64); /* texto de apoio sobre o feltro (papel a 64%) */
+
+  /* Uma família de molas: tudo pesa, nada quica duas vezes */
+  --mola: cubic-bezier(.2, 1.18, .34, 1);    /* pousar: chega pesado, um quique curto e amortecido */
+  --deslizar: cubic-bezier(.3, .7, 0, 1);    /* folhas e textos: sai rápido, freia longo, sem quique */
+  --t-toque: 140ms;    /* resposta ao dedo */
+  --t-pousar: 520ms;   /* objeto que chega e assenta (cartão, ficha, peça, placa) */
+  --t-cena: 900ms;     /* mudança de cena (cerimônia, luz caindo) */
+
+  /* Tipografia: 2 famílias, 5 tamanhos */
+  --f-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --f-texto: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --t1: 40px; --t2: 26px; --t3: 19px; --t4: 15px; --t5: 12.5px;
+
+  --ruido: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.rm, .rm * { --t-pousar: 1ms; --t-cena: 1ms; }
+@media (prefers-reduced-motion: reduce) { :root { --t-pousar: 1ms; --t-cena: 1ms; } }
+
+/* ── Página (moldura do documento, não é o app) ─────────────────────────────────────── */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #0e1411; color: var(--papel); font: 400 16px/1.55 var(--f-texto); }
+.pag { max-width: 1340px; margin: 0 auto; padding: 40px 28px 80px; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+.kicker { font-size: 13px; color: var(--nevoa); margin: 0 0 10px; }
+.pag h1 { font-size: 56px; line-height: 1; }
+.pag h1 + p { font-size: 19px; color: var(--nevoa); max-width: 640px; margin: 14px 0 0; }
+.blocos { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px 56px; margin: 44px 0 0; }
+.bloco h2 { font-size: 26px; margin-bottom: 12px; }
+.bloco p { margin: 0 0 10px; max-width: 560px; }
+.bloco .sub { color: var(--nevoa); font-size: 15px; }
+.paleta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cor { border-radius: 8px; padding: 46px 10px 9px; font-size: 13px; line-height: 1.3; border: 1px solid rgba(238,229,208,.12); }
+.cor b { display: block; font-weight: 600; font-size: 14px; }
+.cor span { opacity: .78; }
+.fontes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.fonte { border-top: 1px solid rgba(238,229,208,.15); padding-top: 10px; font-size: 14px; color: var(--nevoa); }
+.fonte .amostra-d { font-family: var(--f-display); font-size: 30px; line-height: 1.1; color: var(--papel); }
+.fonte .amostra-t { font-size: 17px; color: var(--papel); }
+.mov { font-size: 14px; color: var(--nevoa); margin-top: 14px; border-top: 1px solid rgba(238,229,208,.15); padding-top: 10px; }
+.mov code { font-family: inherit; color: var(--papel); font-weight: 600; }
+.jornada { margin: 40px 0 0; }
+.jornada ol { margin: 12px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 40px; counter-reset: j; }
+.jornada li { counter-increment: j; padding-left: 34px; position: relative; font-size: 15.5px; }
+.jornada li::before { content: counter(j); position: absolute; left: 0; top: 0; font-family: var(--f-display); font-size: 19px; color: var(--latao); }
+.jornada li b { font-weight: 600; }
+
+.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 48px 0 18px; padding: 14px 0; border-top: 1px solid rgba(238,229,208,.15); border-bottom: 1px solid rgba(238,229,208,.15); font-size: 14px; }
+.controles .leg { color: var(--nevoa); display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.btn-doc { font: 600 14px/1 var(--f-texto); color: var(--papel); background: rgba(238,229,208,.08); border: 1px solid rgba(238,229,208,.22); border-radius: 999px; padding: 9px 14px; cursor: pointer; }
+.btn-doc[aria-pressed="true"] { background: var(--papel); color: var(--ebano); }
+.btn-doc.tocar { background: var(--latao); color: var(--ebano); border-color: transparent; }
+
+.telas { display: flex; gap: 22px; justify-content: center; align-items: flex-start; }
+.col { display: flex; flex-direction: column; align-items: center; }
+.cap { width: 413px; zoom: var(--z, 1); margin-bottom: 12px; }
+.cap h3 { font-size: 22px; }
+.cap h3 .n { color: var(--latao); margin-right: 6px; }
+.cap p { margin: 4px 0 10px; color: var(--nevoa); font-size: 14px; line-height: 1.45; min-height: 61px; }
+.cap .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid rgba(238,229,208,.22); border-radius: 999px; overflow: hidden; }
+.seg button { font: 600 13px/1 var(--f-texto); color: var(--papel); background: none; border: 0; padding: 9px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--papel); color: var(--ebano); }
+
+/* Etiquetas [V]/[N]/[P]/[S]: escondidas até ligar */
+.tag { display: none; position: absolute; z-index: 90; font: 700 10px/16px var(--f-texto); font-style: normal; min-width: 18px; height: 16px; padding: 0 4px; text-align: center; border-radius: 4px; color: #11140f; pointer-events: auto; letter-spacing: 0; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+body.etiquetas .tag { display: inline-block; }
+.tag[data-t="V"] { background: #e9e2cf; }
+.tag[data-t="N"] { background: #8ec0ea; }
+.tag[data-t="P"] { background: #9fd39a; }
+.tag[data-t="S"] { background: #d5b3f0; }
+.tag.inl { position: relative; display: inline-block; vertical-align: 1px; margin-right: 3px; }
+body:not(.etiquetas) .leg .tag.inl { display: inline-block; }
+
+/* ── Moldura do celular ─────────────────────────────────────────────────────────────── */
+.aparelho { width: 413px; padding: 10px; border-radius: 58px; background: #050706; box-shadow: inset 0 0 0 1.5px #2c322e, 0 40px 80px -30px rgba(0,0,0,.8); zoom: var(--z, 1); }
+.tela { position: relative; width: 393px; height: 852px; border-radius: 48px; overflow: hidden; isolation: isolate; background: var(--ruido), var(--feltro); color: var(--papel); font-family: var(--f-texto); -webkit-user-select: none; user-select: none; }
+.tela::after { content: ''; position: absolute; inset: 0; z-index: 60; pointer-events: none; background: radial-gradient(130% 90% at 50% 46%, transparent 52%, rgba(4,10,7,.55) 100%); }
+.status { position: absolute; z-index: 70; top: 0; left: 0; right: 0; height: 40px; display: flex; justify-content: space-between; align-items: center; padding: 6px 30px 0 34px; font: 600 14px/1 var(--f-texto); color: rgba(238,229,208,.86); }
+.status svg { display: block; }
+.ilha { position: absolute; z-index: 71; top: 11px; left: 50%; width: 122px; height: 35px; margin-left: -61px; border-radius: 20px; background: #000; }
+.camera-and { position: absolute; z-index: 71; top: 13px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #000; box-shadow: 0 0 0 2px #0c0d0c; }
+.home { position: absolute; z-index: 70; bottom: 9px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: rgba(238,229,208,.55); }
+
+/* luz da lâmpada sobre a mesa: um poço quente, nunca um degradê de enfeite */
+.lampada { position: absolute; z-index: 0; left: -40%; right: -40%; height: 760px; top: calc(var(--ly, 400px) - 380px); background: radial-gradient(closest-side, rgba(255,214,150,.20), rgba(255,214,150,.07) 52%, transparent 78%); transition: opacity var(--t-cena) var(--deslizar); pointer-events: none; }
+
+/* ── Peças de interface comuns ─────────────────────────────────────────────────────── */
+.t1 { font: 600 var(--t1)/1.06 var(--f-display); letter-spacing: -.015em; }
+.t2 { font: 600 var(--t2)/1.14 var(--f-display); letter-spacing: -.01em; }
+.t3 { font: 600 var(--t3)/1.2 var(--f-display); }
+.t4 { font: 400 var(--t4)/1.45 var(--f-texto); }
+.t5 { font: 600 var(--t5)/1.3 var(--f-texto); }
+.ap { color: var(--nevoa); }
+.pos { position: absolute; }
+
+.cartao { position: absolute; left: 22px; right: 22px; height: 76px; border-radius: 7px; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 12px; z-index: 20;
+  transition: transform var(--t-pousar) var(--mola), box-shadow var(--t-pousar) var(--deslizar), opacity var(--t-pousar) var(--deslizar), top var(--t-cena) var(--deslizar); }
+.cartao.papel { background: linear-gradient(180deg, #f3ebd8, #e7dcc3); color: var(--ebano); box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 10px 22px -12px rgba(0,0,0,.8); }
+.cartao.ebano { background: linear-gradient(180deg, #2e2822, #221d18); color: var(--papel); box-shadow: inset 0 0 0 1px rgba(238,229,208,.10), 0 10px 22px -12px rgba(0,0,0,.9); }
+.cartao .rei { width: 46px; height: 46px; flex: none; }
+.cartao .nome { font: 600 var(--t2)/1 var(--f-display); letter-spacing: -.01em; }
+.cartao .sub { display: block; margin-top: 5px; font: 400 var(--t5)/1.2 var(--f-texto); opacity: .72; }
+.cartao .txt { flex: 1; min-width: 0; position: relative; }
+.cartao .caps { display: flex; align-items: flex-end; gap: 1px; margin-right: 42px; }
+.cartao .caps svg { width: 26px; height: 26px; }
+.cartao .sub { transition: opacity 120ms linear; }
+.cartao .sub-alt, .cartao .sub-vez { position: absolute; left: 0; top: 31px; font: 600 var(--t5)/1.2 var(--f-texto); opacity: 0; transition: opacity 120ms linear; }
+.partida[data-v] .cartao .sub-alt, .partida[data-v] .cartao .sub-vez { transition-delay: 0ms; }
+
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; border-radius: 999px; background: rgba(238,229,208,.09); color: var(--papel); font: 600 var(--t4)/1 var(--f-texto); border: 1px solid rgba(238,229,208,.16); transition: transform var(--t-toque) var(--deslizar), background var(--t-toque); }
+.chip.toque { transform: scale(.96); background: rgba(238,229,208,.18); }
+
+.btn-latao { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 64px; border-radius: 10px; color: #2b200a; position: relative;
+  background: linear-gradient(180deg, #d4b061, #c49c48);
+  box-shadow: inset 0 1px 0 rgba(255,244,210,.42), 0 2px 0 #6a501c, 0 14px 26px -14px rgba(0,0,0,.9); }
+.btn-latao .l1 { font: 600 var(--t3)/1.1 var(--f-display); }
+.btn-latao .l2 { font: 600 var(--t5)/1.3 var(--f-texto); opacity: .74; margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+.btn-latao .cor-prox { width: 13px; height: 13px; border-radius: 50%; flex: none; }
+.btn-latao .cor-prox.p { background: var(--ebano); box-shadow: 0 0 0 1.5px rgba(43,32,10,.25); }
+.btn-latao .cor-prox.b { background: var(--papel); box-shadow: 0 0 0 1.5px rgba(43,32,10,.45); }
+
+.folha { position: absolute; z-index: 50; left: 0; right: 0; bottom: 0; border-radius: 22px 22px 0 0; background: linear-gradient(180deg, #f3ebd8, #ebe1ca); color: var(--ebano); padding: 10px 24px 34px; transform: translateY(105%); transition: transform var(--t-pousar) var(--deslizar); box-shadow: 0 -18px 40px -10px rgba(0,0,0,.55); }
+.folha .alca { width: 40px; height: 5px; border-radius: 3px; background: rgba(38,33,28,.22); margin: 0 auto 16px; }
+.veu { position: absolute; z-index: 45; inset: 0; background: rgba(6,12,9,.5); opacity: 0; transition: opacity var(--t-pousar) var(--deslizar); pointer-events: none; }
+.dedo { position: absolute; z-index: 80; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(238,229,208,.32); box-shadow: 0 0 0 2px rgba(238,229,208,.7); opacity: 0; transform: scale(.5); pointer-events: none; }
+.dedo.vai { animation: dedo 620ms var(--deslizar); }
+@keyframes dedo { 0% { opacity: 0; transform: scale(1.25); } 30% { opacity: 1; transform: scale(.82); } 100% { opacity: 0; transform: scale(.92); } }
+
+/* ── 1. SALA ───────────────────────────────────────────────────────────────────────── */
+/* Geometria compartilhada com a PARTIDA: cartão da Ana 198–274, tabuleiro 274–588 (440 px de largura,
+   câmera a 50°), cartão do Tiago 582–658. A cerimônia só desliza as coisas para esses lugares. */
+.sala { --ly: 420px; }
+.sala .voltar { position: absolute; z-index: 30; top: 54px; left: 26px; font: 400 var(--t4)/1 var(--f-texto); color: var(--nevoa); }
+.sala .titulo { position: absolute; z-index: 30; top: 92px; left: 26px; right: 26px; height: 100px; }
+.sala .titulo .camada { position: absolute; left: 0; right: 0; top: 0; transition: opacity 300ms var(--deslizar), transform 300ms var(--deslizar); }
+/* sai e só depois entra: nunca dois textos sobrepostos */
+.sala .titulo .b { opacity: 0; transform: translateY(8px); }
+.sala[data-f="entrou"] .titulo .a, .sala[data-f="cerimonia"] .titulo .a { opacity: 0; transform: translateY(-8px); transition-duration: 220ms; }
+.sala[data-f="entrou"] .titulo .b { opacity: 1; transform: none; transition-delay: 240ms; }
+.sala .titulo p { margin: 8px 0 0; }
+
+.sala .vago { top: 196px; height: 88px; background: transparent; color: var(--papel); padding-left: 8px; }
+.sala .vago .borda { position: absolute; inset: 0; border-radius: 7px; border: 1.5px dashed rgba(238,229,208,.5); }
+.sala .vago .nome { color: var(--papel); font-size: var(--t3); display: flex; align-items: baseline; gap: 10px; }
+.sala .vago .falta { font: 600 var(--t5)/1 var(--f-texto); color: var(--ebano); background: var(--papel); border-radius: 999px; padding: 4px 8px 4px; position: relative; top: -2px; }
+.sala .vago .sub { opacity: .74; font-size: 13.5px; line-height: 1.35; margin-top: 6px; }
+/* dois celulares que se encostam pelas costas: a espera mostra o gesto, em loop calmo (só transform/opacity) */
+.encosta { width: 76px; height: 64px; flex: none; position: relative; }
+.encosta svg { position: absolute; top: 0; width: 76px; height: 64px; overflow: visible; }
+.encosta .ce { animation: cel-e 3200ms var(--deslizar) infinite; }
+.encosta .cd { animation: cel-d 3200ms var(--deslizar) infinite; }
+.encosta .ondas { animation: ondas 3200ms ease-out infinite; opacity: 0; }
+@keyframes cel-e { 0%, 12% { transform: translateX(-9px); } 38%, 72% { transform: translateX(0); } 90%, 100% { transform: translateX(-9px); } }
+@keyframes cel-d { 0%, 12% { transform: translateX(9px); } 38%, 72% { transform: translateX(0); } 90%, 100% { transform: translateX(9px); } }
+@keyframes ondas { 0%, 40% { opacity: 0; transform: scale(.7); } 48% { opacity: 1; transform: scale(1); } 70% { opacity: 1; transform: scale(1.08); } 82%, 100% { opacity: 0; transform: scale(1.12); } }
+.sala .ana { top: 196px; opacity: 0; transform: translateY(-18px) scale(1.04); }
+.sala[data-f="entrou"] .vago, .sala[data-f="cerimonia"] .vago { opacity: 0; transform: scale(.98); }
+.sala[data-f="entrou"] .ana, .sala[data-f="cerimonia"] .ana { opacity: 1; transform: none; }
+.sala .tiago { top: 578px; }
+.sala[data-f="cerimonia"] .ana { top: 198px; }
+.sala[data-f="cerimonia"] .tiago { top: 582px; }
+
+.diorama { position: absolute; z-index: 10; left: 11.5px; top: 298px; width: 370px; aspect-ratio: 884 / 631; transform-origin: 0 0; transition: transform var(--t-cena) var(--deslizar); }
+.diorama > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.diorama .sombra { position: absolute; left: 4%; right: 4%; top: 72%; height: 36%; background: radial-gradient(closest-side, rgba(0,0,0,.5), transparent); z-index: -1; }
+.diorama .real { opacity: 0; transition: opacity var(--t-cena) var(--deslizar); z-index: 5; }
+.sala[data-f="cerimonia"] .diorama { transform: translate(-35px, -24px) scale(1.1892); }
+.sala[data-f="cerimonia"] .diorama .real { opacity: 1; transition-delay: 380ms; }
+.sala[data-f="cerimonia"] .recorte { opacity: 0 !important; transition: opacity 600ms var(--deslizar) 300ms; }
+.recorte { position: absolute; aspect-ratio: 1; transform: translate(-50%, -94%) translateY(-34px); opacity: 0; pointer-events: none;
+  transition: transform var(--t-pousar) var(--mola) var(--d, 0ms), opacity 220ms linear var(--d, 0ms); }
+.recorte svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sala[data-b="1"] .recorte.b, .sala[data-p="1"] .recorte.p { transform: translate(-50%, -94%); opacity: 1; }
+/* lugares da Ana: as 16 peças dela em papel a 25%, já de pé. A espera acaba quando elas ficam sólidas. */
+.fantasma { position: absolute; aspect-ratio: 1; transform: translate(-50%, -94%); opacity: 0; pointer-events: none; transition: opacity 500ms var(--deslizar) var(--d, 0ms); }
+.fantasma svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sala[data-b="1"] .fantasma { opacity: 1; }
+.sala[data-p="1"] .fantasma { opacity: 0; transition-delay: 0ms; transition-duration: 200ms; }
+
+.sala .rodape { position: absolute; z-index: 30; left: 26px; right: 26px; bottom: 44px; transition: opacity 360ms var(--deslizar); }
+.sala .rodape p { margin: 0 0 12px; }
+.sala .rodape .linha { display: flex; gap: 10px; }
+.sala[data-f="cerimonia"] .rodape, .sala[data-f="cerimonia"] .titulo, .sala[data-f="cerimonia"] .voltar { opacity: 0; }
+.sala[data-f="cerimonia"] .titulo .b { opacity: 0; transition-delay: 0ms; }
+.sala .pronta { position: absolute; z-index: 30; left: 26px; right: 26px; top: 706px; text-align: center; opacity: 0; transform: translateY(10px); transition: opacity 500ms var(--deslizar), transform 500ms var(--deslizar); }
+.sala[data-pr="1"] .pronta { opacity: 1; transform: none; }
+.sala .pronta p { margin: 6px 0 0; }
+.sala[data-qr="1"] .folha { transform: none; }
+.sala[data-qr="1"] .veu { opacity: 1; }
+.qr { display: block; width: 196px; height: 196px; margin: 18px auto 14px; padding: 10px; background: #fbf7ec; border-radius: 10px; }
+.folha .fechar { display: block; text-align: center; margin-top: 16px; font: 600 var(--t4)/1 var(--f-texto); color: rgba(38,33,28,.7); }
+.folha .acoes2 { display: flex; justify-content: center; gap: 20px; margin-top: 8px; }
+
+/* ── convidado (iPhone, mini) ── */
+.convidado { display: flex; gap: 36px; align-items: center; justify-content: center; margin: 46px auto 0; max-width: 980px; }
+.convidado .texto { max-width: 400px; }
+.convidado h3 { font-size: 26px; margin-bottom: 8px; }
+.convidado ol { margin: 14px 0 0; padding: 0; list-style: none; }
+.convidado li { padding: 8px 0 8px 14px; border-left: 2px solid rgba(238,229,208,.15); color: var(--nevoa); font-size: 15px; transition: color .3s, border-color .3s; }
+.convidado li b { color: var(--papel); font-weight: 600; }
+.convidado li.agora { border-left-color: var(--latao); color: var(--papel); }
+.mini { --z2: .56; }
+.mini .aparelho { zoom: calc(var(--z, 1) * var(--z2)); }
+.g-inicio, .g-notif, .g-convite, .g-mesa { position: absolute; inset: 0; transition: opacity 420ms var(--deslizar); }
+.g-inicio { background: linear-gradient(160deg, #3b4652, #1c2128 70%); z-index: 1; }
+.g-inicio .hora { position: absolute; top: 130px; left: 0; right: 0; text-align: center; font: 300 86px/1 system-ui, -apple-system, sans-serif; color: rgba(255,255,255,.88); }
+.g-notif { z-index: 40; top: 58px; left: 12px; right: 12px; bottom: auto; height: 76px; border-radius: 22px; background: rgba(240,240,244,.92); color: #111; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-family: system-ui, -apple-system, sans-serif; opacity: 0; transform: translateY(-110px); transition: transform 520ms var(--deslizar), opacity 300ms; }
+.g-notif .ic { width: 40px; height: 40px; border-radius: 10px; background: #d9dde3; display: grid; place-items: center; }
+.g-notif b { display: block; font-size: 15px; }
+.g-notif span { font-size: 14px; color: #444; }
+.convidado-tela[data-g="notif"] .g-notif { opacity: 1; transform: none; }
+.g-convite { z-index: 2; opacity: 0; background: var(--ruido), var(--feltro); --ly: 300px; }
+.g-convite .rei-img { height: auto; position: absolute; left: 50%; top: 150px; width: 210px; margin-left: -105px; filter: drop-shadow(0 18px 14px rgba(0,0,0,.45)); }
+.g-convite .txt { position: absolute; left: 28px; right: 28px; top: 380px; text-align: center; }
+.g-convite .txt p { margin: 10px 0 0; }
+.g-convite .campo { position: absolute; left: 28px; right: 28px; top: 528px; border-bottom: 1.5px solid rgba(238,229,208,.45); padding: 8px 2px; font: 400 var(--t3)/1.2 var(--f-texto); }
+.g-convite .campo small { display: block; font: 600 var(--t5)/1 var(--f-texto); color: var(--nevoa); margin-bottom: 6px; }
+.g-convite .btn-latao { position: absolute; left: 28px; right: 28px; bottom: 120px; transition: transform var(--t-toque) var(--deslizar); }
+.g-convite .btn-latao.toque { transform: scale(.97); }
+.g-convite .safari { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: rgba(30,32,30,.94); }
+.g-convite .safari span { position: absolute; left: 16px; right: 16px; top: 12px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.1); color: rgba(255,255,255,.75); font: 400 15px/40px system-ui, -apple-system, sans-serif; text-align: center; }
+.convidado-tela[data-g="convite"] .g-convite, .convidado-tela[data-g="mesa"] .g-convite { opacity: 1; }
+.g-mesa { z-index: 3; opacity: 0; background: var(--ruido), var(--feltro); --ly: 360px; }
+.convidado-tela[data-g="mesa"] .g-mesa { opacity: 1; }
+.g-mesa img.tab { height: auto; position: absolute; left: -24px; width: 441px; top: 228px; }
+.g-mesa .t { position: absolute; left: 28px; right: 28px; top: 120px; text-align: center; }
+.g-mesa .t p { margin: 8px 0 0; }
+.g-mesa .cartao { top: 556px; }
+
+/* ── 2. PARTIDA ────────────────────────────────────────────────────────────────────── */
+/* Os cartões encostam no tabuleiro: cartão · tabuleiro · cartão é um bloco só, centrado na tela. */
+.partida .lampada.l-ana { --ly: 286px; opacity: 0; }
+.partida .lampada.l-tiago { --ly: 596px; opacity: 0; }
+.partida[data-v="ana"] .l-ana, .partida[data-v="tiago"] .l-tiago { opacity: 1; }
+.partida .mais { position: absolute; z-index: 30; top: 52px; right: 18px; width: 44px; height: 44px; border-radius: 50%; background: rgba(238,229,208,.08); display: grid; place-items: center; transition: transform var(--t-toque) var(--deslizar), background var(--t-toque); }
+.partida .mais.toque { transform: scale(.92); background: rgba(238,229,208,.2); }
+.partida .c-ana { top: 198px; }
+.partida .c-tiago { top: 582px; }
+.partida .cartao { transform: translateY(0); }
+.partida[data-v="ana"] .c-tiago, .partida[data-v="tiago"] .c-ana { opacity: .78; }
+.partida[data-v="ana"] .c-ana { box-shadow: inset 0 0 0 1px rgba(238,229,208,.10), inset 4px 0 0 var(--latao), 0 18px 30px -14px rgba(0,0,0,.95); }
+.partida[data-v="tiago"] .c-tiago { box-shadow: inset 4px 0 0 var(--latao), 0 1px 0 rgba(0,0,0,.25), 0 18px 30px -14px rgba(0,0,0,.95); }
+.partida[data-x="1"] .c-tiago { box-shadow: inset 4px 0 0 var(--lacre), 0 1px 0 rgba(0,0,0,.25), 0 18px 30px -14px rgba(0,0,0,.95); }
+.cartao .sub-vez { font: 600 var(--t4)/1.2 var(--f-texto); top: 30px; }
+.c-ana .sub-vez { color: #e2c27a; }
+.partida[data-v="ana"] .c-ana .sub-vez, .partida[data-v="tiago"] .c-tiago .sub-vez { opacity: 1; transition-delay: 140ms; }
+.partida[data-v="ana"] .c-ana .sub, .partida[data-v="tiago"] .c-tiago .sub { opacity: 0; }
+.partida[data-x="1"] .c-tiago .sub-vez { opacity: 0; }
+.partida .c-tiago .sub-alt { color: var(--lacre); font: 600 var(--t4)/1.2 var(--f-texto); top: 30px; white-space: nowrap; }
+.partida[data-x="1"] .c-tiago .sub-alt { opacity: 1; transition-delay: 1500ms; }
+/* capturas: fileira de silhuetas de 16 px no set de quem perdeu a peça, e a vantagem em número */
+.cartao .caps { display: flex; align-items: center; gap: 0; margin-right: 40px; }
+.cartao .caps svg { width: 19px; height: 27px; margin-left: -3px; }
+.cartao .caps b { font: 600 var(--t4)/1 var(--f-texto); margin-left: 6px; opacity: .85; }
+.ficha { position: absolute; z-index: 25; right: 34px; width: 26px; height: 26px; border-radius: 50%; top: 223px;
+  background: radial-gradient(circle at 38% 32%, #e8cf8c, #c8a04a 50%, #94722c 100%); box-shadow: inset 0 -1px 0 rgba(70,48,10,.5), 0 2px 0 #4e3a12, 0 8px 10px -4px rgba(0,0,0,.7);
+  transition: transform var(--t-pousar) var(--mola); }
+.ficha::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; box-shadow: inset 0 1px 0 rgba(90,62,15,.45), 0 1px 0 rgba(255,240,200,.35); }
+.partida[data-v="ana"] .ficha { transform: none; }
+.partida[data-v="tiago"] .ficha { transform: translateY(384px); }
+.tabuleiro { position: absolute; z-index: 10; left: -23.5px; top: 274px; width: 440px; aspect-ratio: 884 / 631; }
+.tabuleiro img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tabuleiro .sombra { position: absolute; left: 4%; right: 4%; top: 72%; height: 36%; background: radial-gradient(closest-side, rgba(0,0,0,.5), transparent); z-index: -1; }
+.partida .img-x { opacity: 0; transition: opacity 140ms linear; }
+.partida[data-x="1"] .img-x { opacity: 1; }
+.brilho-x { position: absolute; z-index: 6; width: 40%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(220,80,55,.55), rgba(181,64,46,.18) 55%, transparent); opacity: 0; mix-blend-mode: screen; }
+.partida[data-x="1"] .brilho-x { animation: pico-x 1100ms var(--deslizar) forwards; }
+@keyframes pico-x { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); } 25% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 100% { opacity: .5; transform: translate(-50%, -50%) scale(.9); } }
+/* pico do xeque: uma faixa de lacre atravessa a borda do tabuleiro do seu lado, segura 1,2 s e assenta no cartão */
+.faixa-x { position: absolute; z-index: 28; left: 0; right: 0; top: 540px; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 26px; color: var(--papel); overflow: hidden;
+  background: linear-gradient(180deg, #a83a2a, #b5402e 30%, #9e3727); box-shadow: inset 0 2px 0 rgba(255,220,200,.14), inset 0 -2px 0 rgba(60,10,5,.3), 0 10px 22px -10px rgba(0,0,0,.8);
+  transform: translateX(-104%); opacity: 1; pointer-events: none; }
+.faixa-x .t2 { line-height: 1; }
+.faixa-x span:last-child { margin-left: auto; font: 400 var(--t4)/1 var(--f-texto); opacity: .86; }
+.partida[data-x="1"] .faixa-x { animation: faixa 1900ms var(--deslizar) forwards; }
+@keyframes faixa { 0% { transform: translateX(-104%); opacity: 1; } 20% { transform: none; opacity: 1; } 80% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+.partida .palco { position: absolute; inset: 0; }
+.partida[data-tremor="1"] .palco { animation: tremor 380ms var(--mola); }
+@keyframes tremor { 0% { transform: translateY(0); } 30% { transform: translateY(4px); } 60% { transform: translateY(-1.5px); } 100% { transform: none; } }
+.partida .lance { position: absolute; z-index: 20; left: 26px; right: 26px; top: 676px; text-align: center; font: 400 var(--t4)/1.35 var(--f-texto); color: var(--nevoa); }
+.partida .lance .l2 { position: absolute; left: 0; right: 0; top: 0; opacity: 0; transition: opacity 260ms; }
+.partida .lance .l1 { transition: opacity 260ms; }
+.partida .lance b { color: var(--papel); font-weight: 600; }
+.partida[data-x="1"] .lance .l1 { opacity: 0; }
+.partida[data-x="1"] .lance .l2 { opacity: 1; }
+.partida[data-m="1"] .folha { transform: none; }
+.partida[data-m="1"] .veu { opacity: 1; }
+.menu-g { margin: 0 0 6px; font: 600 var(--t5)/1 var(--f-texto); color: rgba(38,33,28,.55); }
+.menu-l { display: flex; align-items: center; justify-content: space-between; min-height: 52px; border-bottom: 1px solid rgba(38,33,28,.1); font: 400 17px/1.2 var(--f-texto); }
+.menu-l small { font: 400 var(--t5)/1 var(--f-texto); color: rgba(38,33,28,.6); }
+.menu-l.perigo { color: var(--lacre); font-weight: 600; }
+.menu-l:last-of-type { border-bottom: 0; }
+.grupo + .grupo { margin-top: 18px; }
+.chave { width: 46px; height: 28px; border-radius: 14px; background: rgba(38,33,28,.2); position: relative; }
+.chave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.chave.on { background: #3c5a47; }
+.chave.on::after { left: 21px; }
+.btn-voltar { display: flex; align-items: center; justify-content: center; height: 52px; margin-top: 18px; border-radius: 10px; border: 1.5px solid rgba(38,33,28,.75); font: 600 var(--t4)/1 var(--f-texto); transition: transform var(--t-toque) var(--deslizar); }
+.btn-voltar.toque { transform: scale(.97); }
+
+/* ── 3. FIM ────────────────────────────────────────────────────────────────────────── */
+.fim { --ly: 330px; }
+.fim .frio { position: absolute; inset: 0; z-index: 12; background: rgba(8,18,22,.34); opacity: 0; transition: opacity var(--t-cena) var(--deslizar); pointer-events: none; }
+.fim[data-lado="derrota"][data-b]:not([data-b="0"]) .frio { opacity: 1; }
+.fim[data-b]:not([data-b="0"]) .lampada { opacity: .45; }
+.fim[data-lado="vitoria"][data-b="3"] .lampada { opacity: 1; }
+.fim .tab-fim { position: absolute; z-index: 10; }
+.fim .tab-fim img { display: block; width: 100%; height: auto; }
+.fim .tab-fim .spot { position: absolute; z-index: 3; width: 60%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255,220,160,.42), rgba(255,220,160,.12) 50%, transparent); opacity: 0; transition: opacity var(--t-cena) var(--deslizar); mix-blend-mode: screen; }
+.fim[data-b]:not([data-b="0"]) .spot { opacity: 1; }
+.fim .t-d { left: -12px; width: 417px; top: 138px; }
+.fim .t-v { left: -18px; width: 429px; top: 214px; }
+.fim .t-d, .fim .t-v { display: none; }
+.fim[data-lado="derrota"] .t-d, .fim[data-lado="vitoria"] .t-v { display: block; }
+.fim .tab-fim .cena { position: relative; transform-origin: var(--ox) var(--oy); transition: transform 2400ms var(--deslizar); }
+.fim[data-lado="vitoria"][data-b]:not([data-b="0"]) .t-v .cena { transform: scale(1.09); }
+.fim[data-baque="1"] .tab-fim { animation: baque 460ms var(--mola); }
+@keyframes baque { 0% { transform: none; } 28% { transform: translateY(7px); } 62% { transform: translateY(-2px); } 100% { transform: none; } }
+.fim .res { position: absolute; z-index: 30; left: 26px; right: 26px; }
+.fim .res > * { opacity: 0; transform: translateY(12px); transition: opacity 520ms var(--deslizar), transform 520ms var(--deslizar); }
+.fim[data-b="2"] .res > *, .fim[data-b="3"] .res > * { opacity: 1; transform: none; }
+.fim .res > *:nth-child(2) { transition-delay: 110ms; }
+.fim .res p { margin: 0; }
+.fim .res-d { top: 428px; text-align: left; }
+.fim .res-d .t2 { margin-top: 6px; }
+.fim .res-v { top: 92px; text-align: center; }
+.fim .res-v .t1 { margin-top: 6px; }
+.fim .res-d, .fim .res-v { display: none; }
+.fim[data-lado="derrota"] .res-d, .fim[data-lado="vitoria"] .res-v { display: block; }
+
+/* placa da dupla: ébano gravado, como os cartões. O latão fica só para a Revanche. */
+.placa { position: absolute; z-index: 30; left: 40px; right: 40px; height: 96px; border-radius: 7px; color: var(--papel);
+  background: linear-gradient(180deg, #2c2620, #201b17);
+  box-shadow: inset 0 0 0 1px rgba(238,229,208,.10), inset 0 1px 0 rgba(238,229,208,.08), 0 2px 0 #0d0b09, 0 22px 30px -16px rgba(0,0,0,.95);
+  opacity: 0; transform: translateY(46px); transition: transform var(--t-pousar) var(--mola), opacity 260ms var(--deslizar); overflow: hidden; }
+.fim[data-b="3"] .placa { opacity: 1; transform: none; }
+.placa::before { content: ''; position: absolute; inset: 6px; border-radius: 4px; border: 1px solid rgba(238,229,208,.14); pointer-events: none; }
+/* gravado: letra rebaixada = sombra escura em cima, fio de luz embaixo */
+.placa .grav { text-shadow: 0 -1px 0 rgba(0,0,0,.7), 0 1px 0 rgba(238,229,208,.12); }
+.placa .linha { position: absolute; left: 0; right: 0; top: 15px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 22px; }
+.placa .quem { font: 600 var(--t4)/1 var(--f-texto); color: rgba(238,229,208,.82); }
+.placa .quem.d { text-align: right; }
+.placa .num { font: 600 44px/1 var(--f-display); display: flex; align-items: center; }
+.placa .slot { display: inline-block; width: .64em; height: 1.06em; overflow: hidden; text-align: center; position: relative; }
+.placa .slot > span { display: block; line-height: 1.06em; transition: transform var(--t-pousar) var(--mola); }
+.placa .traco { width: .5em; text-align: center; opacity: .6; }
+.fim[data-rola="1"] .slot.rola > span { transform: translateY(-1.06em); }
+.placa .rodap { position: absolute; left: 0; right: 0; bottom: 13px; text-align: center; font: 400 var(--t5)/1 var(--f-texto); color: rgba(238,229,208,.7); }
+/* na vitória, a lâmpada passa pela placa: luz, não material */
+.placa .brilho { position: absolute; inset: -20% -10%; background: linear-gradient(100deg, transparent 38%, rgba(255,226,170,.16) 50%, transparent 62%); transform: translateX(-120%); }
+.fim[data-lado="vitoria"][data-sheen="1"] .placa .brilho { animation: sheen 1300ms var(--deslizar) forwards; }
+@keyframes sheen { to { transform: translateX(120%); } }
+.fim[data-lado="vitoria"][data-rola="1"] .slot.rola { color: #fff6e0; transition: color 600ms; }
+.fim[data-lado="derrota"] .placa { top: 524px; }
+.fim[data-lado="vitoria"] .placa { top: 520px; }
+.fim .consolo { position: absolute; z-index: 30; left: 26px; right: 26px; top: 636px; }
+.fim[data-lado="derrota"] .consolo { top: 640px; }
+.fim .consolo { text-align: center; opacity: 0; transition: opacity 500ms var(--deslizar); }
+.fim[data-c="1"] .consolo { opacity: 1; }
+.fim .acao { position: absolute; z-index: 30; left: 26px; right: 26px; bottom: 60px; opacity: 0; transform: translateY(16px); transition: opacity 420ms var(--deslizar), transform var(--t-pousar) var(--mola); }
+.fim[data-c="1"] .acao { opacity: 1; transform: none; }
+.fim .acao .sec { display: flex; justify-content: center; gap: 28px; margin-top: 16px; font: 400 var(--t4)/1 var(--f-texto); color: var(--nevoa); }
+.fim .acao .sec span { padding: 6px 2px; }
+.fim .c-d, .fim .c-v { display: none; }
+.fim[data-lado="derrota"] .c-d, .fim[data-lado="vitoria"] .c-v { display: inline; }
+.fim[data-lado="derrota"] .cor-prox.c-d, .fim[data-lado="vitoria"] .cor-prox.c-v { display: inline-block; }
+
+/* instante: aplicar estado sem transição (quadros para captura e movimento reduzido) */
+.instante, .instante * { transition: none !important; animation-duration: 1ms !important; animation-delay: 0ms !important; }
+.rm .encosta * { animation: none !important; }
+.rm .encosta .ondas { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .encosta * { animation: none !important; }
+  .encosta .ondas { opacity: 1; }
+  .partida[data-x="1"] .faixa-x { animation: none !important; transform: none; opacity: 0; }
+  .partida[data-tremor="1"] .palco, .fim[data-baque="1"] .tab-fim, .fim[data-sheen="1"] .placa .brilho { animation: none !important; }
+  .fim[data-lado="vitoria"] .t-v .cena { transform: none !important; }
+}
+.rm .partida[data-x="1"] .faixa-x { animation: none !important; transform: none; opacity: 0; }
+.rm .partida[data-x="1"] .c-tiago .sub-alt { transition-delay: 0ms; }
+.rm .partida[data-tremor="1"] .palco, .rm .fim[data-baque="1"] .tab-fim, .rm .placa .brilho { animation: none !important; }
+.rm .fim .t-v .cena { transform: none !important; }
+
+/* ── Teste de choque: Mármore no feltro ── */
+.choque { margin-top: 64px; }
+.choque h2 { font-size: 30px; }
+.choque > p { color: var(--nevoa); max-width: 760px; }
+.choque .fila { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 18px; }
+.choque figure { margin: 0; width: 300px; }
+.choque figcaption { font-size: 14px; color: var(--nevoa); margin-top: 8px; line-height: 1.4; }
+.choque figcaption b { color: var(--papel); font-weight: 600; }
+.ladrilho { position: relative; width: 300px; height: 270px; border-radius: 14px; overflow: hidden; isolation: isolate; background: var(--ruido), var(--feltro); box-shadow: 0 0 0 1px rgba(238,229,208,.1); }
+.ladrilho::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(130% 90% at 50% 46%, transparent 52%, rgba(4,10,7,.55) 100%); }
+.ladrilho .lampada { --ly: 140px; height: 520px; top: calc(var(--ly) - 260px); }
+.ladrilho img { position: absolute; z-index: 2; left: -14px; top: 20px; width: 328px; height: auto; }
+.ladrilho .sombra { position: absolute; z-index: 1; left: 6%; right: 6%; top: 62%; height: 32%; background: radial-gradient(closest-side, rgba(0,0,0,.5), transparent); }
+.ladrilho.remedio img { filter: drop-shadow(0 -1px 0 rgba(238,229,208,.45)) drop-shadow(0 0 1.5px rgba(238,229,208,.35)); }
+
+/* ── Revisão ── */
+.revisao { margin: 44px 0 0; }
+.rev-cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 24px 56px; margin-top: 12px; }
+.rev-cols h3 { font-size: 19px; color: var(--latao); margin-bottom: 6px; }
+.rev-cols ul { margin: 0; padding-left: 18px; font-size: 15px; }
+.rev-cols li { margin-bottom: 7px; }
+.rev-cols li b { font-weight: 600; }
+
+/* ── Custos ── */
+.custos { margin-top: 64px; }
+.custos h2 { font-size: 30px; }
+.custos > p { color: var(--nevoa); max-width: 760px; }
+table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14.5px; }
+th { text-align: left; font-weight: 600; color: var(--nevoa); font-size: 13px; padding: 8px 10px 8px 0; border-bottom: 1px solid rgba(238,229,208,.25); }
+td { padding: 10px 10px 10px 0; border-bottom: 1px solid rgba(238,229,208,.1); vertical-align: top; }
+td.c { font-family: var(--f-display); font-size: 19px; color: var(--latao); width: 44px; }
+td.e { white-space: nowrap; width: 60px; }
+tr.grupo-t td { font-family: var(--f-display); font-size: 19px; padding-top: 22px; border-bottom-color: rgba(238,229,208,.25); }
+.sacr { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 56px; margin-top: 56px; }
+.sacr h2 { font-size: 26px; margin-bottom: 10px; }
+.sacr ul { margin: 0; padding-left: 18px; }
+.sacr li { margin-bottom: 8px; }
+footer { margin-top: 56px; color: var(--nevoa); font-size: 13px; border-top: 1px solid rgba(238,229,208,.15); padding-top: 14px; }
+
+/* ── Celular de verdade (< 800 px): uma tela por vez, empilhadas ── */
+@media (max-width: 799px) {
+  .pag { padding: 28px 16px 60px; }
+  .pag h1 { font-size: 44px; }
+  .blocos, .jornada ol, .sacr, .rev-cols { grid-template-columns: 1fr; }
+  .choque figure, .ladrilho { width: 100%; }
+  .telas { flex-direction: column; align-items: center; gap: 44px; margin: 0 -16px; }
+  .aparelho { width: auto; padding: 0; background: none; box-shadow: none; border-radius: 0; }
+  .tela { border-radius: 0; box-shadow: 0 1px 0 rgba(238,229,208,.12), 0 -1px 0 rgba(238,229,208,.12); }
+  .cap { width: 361px; zoom: 1; }
+  .convidado { flex-direction: column; gap: 18px; margin-left: -16px; margin-right: -16px; }
+  .convidado .texto { padding: 0 16px; }
+  .mini { --z2: 1; }
+  .paleta { grid-template-columns: repeat(2, 1fr); }
+  table, thead, tbody, tr, td, th { display: block; }
+  thead { display: none; }
+  tr { padding: 10px 0; border-bottom: 1px solid rgba(238,229,208,.12); }
+  td { border: 0; padding: 2px 0; }
+  td.c, td.e { display: inline-block; width: auto; margin-right: 10px; }
+  tr.grupo-t td { padding-top: 16px; }
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+<symbol id="rei" viewBox="0 0 100 100"><path d="M48.1 4.4Q49.1 4 50.2 4 51.3 4.1 52.1 4.4 52.8 4.7 53.1 5L53.4 5.3 53.5 5.8Q52 7.2 52 7.5 51.9 7.7 51.9 7.9L52 8.1Q52.7 8.2 53.5 8L54.2 7.7Q54.7 7.8 54.9 8.2 55.2 8.5 55.3 8.9 55.5 9.4 55.5 10.1 55.5 10.7 55.4 11.4 55.2 12 54.9 12.5L54.5 12.9Q53.8 13 53.1 12.6 52.3 12.2 52.1 12.2L52 12.2Q51.9 12.4 52.1 13 52.2 13.6 53.1 14.6 53.9 15.7 54 16.2 54.2 16.6 54 17.1L53.9 17.7Q54 17.9 55.9 18.8 57.7 19.7 59.1 20.1L60.5 20.5Q60.7 20.8 60.8 21.3 60.9 21.8 60.6 22.8 60.3 23.7 59 26 57.8 28.3 57.1 29.9 56.5 31.4 56.4 32.2 56.3 32.9 56.3 33L56.3 33.1Q57.6 33.8 57.9 34.2 58.1 34.7 58.1 35.1L58.2 35.5Q59 36 59.2 36.2 59.3 36.5 59.4 36.9L59.4 37.2Q60.6 37.9 60.9 38.6L61.2 39.4 60.6 40.9Q59.3 41.5 58 41.6L56.6 41.7Q56.4 42.1 56.3 43.6 56.2 45 56.3 49.3 56.4 53.6 56.7 56.9 56.9 60.2 57.4 62.9 57.9 65.7 58.9 68.8 60 72 61.1 74.4L62.2 76.8 63.5 77.2 64.1 78.4 63.6 79.8Q66.5 81.9 67.3 83.2 68.1 84.6 67.9 85.7 67.7 86.8 67.5 87.2L67.2 87.5Q68.1 88.6 68.1 89.2L68.2 89.7Q69.2 90.7 69.4 91.3L69.6 91.9 69 93.4Q68 93.8 50.6 93.9 33.2 93.9 32.6 93.9 31.9 93.9 31.4 93.6L30.9 93.4Q30.3 92 30.5 91.4 30.6 90.8 31.2 90.3L31.7 89.8Q31.9 88.6 32.3 88.1L32.7 87.6Q32.3 86.6 32.2 85.6 32 84.7 32.7 83.3 33.5 82 34.9 81L36.4 79.9Q36 78.5 36.1 78.4 36.1 78.2 36.3 77.8 36.5 77.3 37.1 77 37.7 76.7 39 73.9 40.3 71.1 41.1 68.3 42 65.4 42.5 63.1 42.9 60.8 43.3 57.3 43.6 53.7 43.7 49.8 43.8 45.8 43.7 44.1 43.7 42.4 43.5 42L43.3 41.7Q40.8 41.5 40.1 41.2L39.5 41 38.8 39.5Q39.3 38 39.9 37.6 40.4 37.3 40.7 36.6L41 35.9 41.8 35.5Q41.9 34.7 42.1 34.2 42.4 33.8 43 33.5 43.6 33.2 43.6 33.1 43.7 32.9 43.6 32.2 43.5 31.4 42.9 30 42.3 28.5 41 26.1 39.6 23.6 39.4 22.7 39.1 21.7 39.2 21.2 39.2 20.8 39.3 20.7L39.4 20.5Q42.1 19.7 44.1 18.7L46 17.8Q45.8 16.6 46 16.3 46.1 15.9 47 14.6 47.9 13.4 48 12.8L48.1 12.3 48 12.1Q47.8 12.2 47 12.6 46.3 13.1 45.9 13L45.5 13Q44.9 12.2 44.8 11.8 44.6 11.4 44.6 10.4 44.5 9.5 44.6 9 44.8 8.6 45.1 8.2L45.5 7.8Q46.3 7.8 46.9 8 47.5 8.3 47.7 8.3L47.9 8.2Q48.1 7.7 48.1 7.5 48 7.2 47.4 6.5 46.7 5.9 46.7 5.6L46.6 5.4Q47.2 4.7 48.1 4.4Z"/></symbol>
+<symbol id="dama" viewBox="0 0 100 100"><path d="M49.3 8.2Q49.9 8 50.6 8.1 51.3 8.3 51.7 8.8 52.2 9.3 52.3 10 52.5 10.7 52.3 11.3 52.2 11.8 51.8 12.4L51.4 13Q52.6 13.3 53.9 14 55.1 14.7 55.9 15.5 56.7 16.4 57.3 17.6 57.8 18.8 57.9 19.4L58 19.9Q61.5 19.9 62 20 62.5 20.1 62.9 20.5L63.3 20.8Q63.3 21.8 61.5 24.3 59.7 26.9 58.8 29.1 58 31.3 57.9 32.9L57.9 34.5Q58.5 35 59.7 35.4 60.8 35.7 61.2 36.2L61.6 36.6Q61.5 37.6 61.2 38 60.8 38.4 59.6 38.7L58.3 39Q57 41.3 56.9 42.6 56.8 43.9 57.2 48.5 57.6 53.1 58.7 56.9 59.8 60.6 61 63.1 62.2 65.5 62.1 66.1L62 66.7Q63.3 66.9 63.6 67 63.9 67.2 64.2 67.7 64.6 68.2 64.6 68.8 64.6 69.3 64.4 69.9 64.2 70.4 63.5 71 62.9 71.7 62.7 72.1 62.6 72.5 62.8 73.5 63 74.5 63.7 75.9 64.4 77.3 64.8 78 65.3 78.6 66.1 79.5 66.8 80.4 67.9 81L68.9 81.6Q69.1 82.4 69.2 82.6 69.2 82.8 68.9 83.6 68.6 84.4 67.9 85.2L67.2 85.9Q68.4 87.3 68.5 88 68.7 88.7 68.6 89.2 68.6 89.6 68 90.8 67.4 92 67.2 92.7 67 93.5 66.9 93.7L66.7 93.8Q33.3 93.8 33.1 93.7 32.9 93.6 32.7 92.6 32.4 91.7 32 90.7 31.5 89.6 31.5 88.5L31.5 87.3 32.7 85.9Q31.2 84.2 31 83.5 30.8 82.8 30.8 82.3 30.9 81.8 31 81.7 31.1 81.6 32 81 33 80.5 33.3 80.2 33.6 79.9 34.5 78.7 35.5 77.4 36.2 76 36.9 74.5 37.1 73.5 37.3 72.5 37.2 72.1 37.1 71.8 36.4 71.1 35.7 70.5 35.4 69.9 35.2 69.2 35.3 68.7 35.3 68.2 35.6 67.7 35.9 67.2 36.3 67 36.6 66.9 37.3 66.8L38 66.8Q37.8 65.5 39 63 40.3 60.4 41.3 56.8 42.3 53.1 42.7 48.8 43.1 44.5 43 42.9 42.9 41.2 42.3 40L41.7 38.9Q39.3 38.5 38.8 38.1L38.3 37.6 38.3 36.5Q39.1 35.6 40.2 35.4 41.4 35.1 41.7 34.8L42 34.5Q42 31.3 41.1 29.2 40.2 27 38.5 24.4 36.8 21.9 36.8 21.4L36.8 20.9Q37.5 20.2 38 20 38.5 19.9 40.2 19.9L41.9 19.9Q42.1 18.8 42.7 17.5 43.3 16.3 44.2 15.3 45.2 14.4 46.3 13.8 47.4 13.3 48 13.2L48.6 13.1Q48.5 12.4 48.1 12.1 47.7 11.7 47.6 11 47.4 10.4 47.6 9.8 47.7 9.3 48.2 8.8 48.6 8.3 49.3 8.2Z"/></symbol>
+<symbol id="torre" viewBox="0 0 100 100"><path d="M36.7 36.8Q37.7 36.6 38.1 36.7 38.6 36.8 39.2 36.7 39.8 36.6 41.5 36.6 43.2 36.7 43.7 36.8L44.1 37Q44.4 37.4 44.4 39 44.4 40.5 44.5 40.9L44.7 41.3 45.9 41.1Q46.2 40.6 46.2 38.9 46.3 37.2 46.3 37.1L46.3 36.9Q46.6 36.8 48 36.7 49.5 36.6 50.9 36.6 52.3 36.7 52.9 36.8L53.4 36.9Q53.6 37.7 53.6 39.2 53.6 40.7 53.8 41L53.9 41.3 55.3 41.2Q55.5 40.8 55.6 38.9L55.7 36.9Q56.9 36.6 58.4 36.6 60 36.6 60.4 36.7 60.9 36.8 61.6 36.7 62.2 36.6 62.7 36.7L63.3 36.9Q63.5 37.6 63.5 39.8 63.5 42 63.5 42.4 63.6 42.8 63.5 45 63.4 47.3 63.2 47.7 62.9 48.1 62.1 48.8 61.4 49.4 60.6 50.2 59.8 51.1 59.7 51.5 59.5 52 59.3 54.1 59 56.3 59 59 59 61.7 59.1 63.8 59.3 65.8 59.7 68.3 60.1 70.7 60.8 72.4 61.5 74.1 62.8 75.7 64.2 77.3 65 78.5 65.8 79.7 66.2 80.6 66.5 81.5 66.6 82.3 66.6 83 66.3 84 65.9 85 66.2 85.9 66.6 86.9 66.7 87.7 66.7 88.5 67 89.3 67.4 90.1 67.3 91.5 67.3 92.8 67.1 93.4L66.9 93.9Q34.6 93.9 33.9 93.9 33.2 93.9 33.1 93.8L32.9 93.7Q32.6 91.6 32.6 90.7 32.7 89.8 33.1 89.2 33.5 88.5 33.5 87.7 33.5 86.9 33.8 86 34.1 85.1 33.8 84 33.4 82.9 33.7 81.5 34 80.1 36.3 77 38.6 73.9 39.4 72 40.2 70.1 40.6 68 41 65.8 41.1 63.6 41.2 61.3 41 56.7 40.7 52.1 40.5 51.6 40.2 51.1 39.6 50.3 39 49.4 37.9 48.6 36.9 47.9 36.8 47.7 36.7 47.6 36.6 46.8 36.5 46 36.6 45.6 36.7 45.2 36.5 44.4 36.4 43.6 36.4 40.6 36.4 37.7 36.5 37.3L36.7 36.8Z"/></symbol>
+<symbol id="bispo" viewBox="0 0 100 100"><path d="M48.8 12.9Q49.8 12.7 51 12.9 52.1 13.2 53 13.9 53.8 14.7 54 15.6 54.2 16.4 54 17.2 53.7 18.1 52.9 18.8 52.1 19.6 52 20.2 51.8 20.8 52.1 22.1 52.4 23.4 53.5 25.1L54.6 26.9Q54.3 27.4 51.6 30.6L49 33.7Q49.9 33.8 50.3 33.7 50.7 33.6 51.1 33.3 51.6 33 53.3 30.7 54.9 28.3 55.2 28.2L55.4 28.1Q55.9 28.4 56.5 29.2 57.2 30 58 31.2 58.7 32.3 59 33.3 59.3 34.4 59.4 35.3 59.5 36.2 59.3 37.1 59.2 38 58.9 38.7 58.6 39.5 57.9 40.2L57.2 40.9Q58 41.4 58.1 41.8L58.2 42.3 57.5 43.8Q58 44.9 59.1 45.6 60.3 46.3 60.5 47L60.8 47.8Q60.1 49.1 58.9 49.5 57.8 50 57.1 50.7 56.4 51.5 55.9 53.9 55.3 56.3 55.2 58 55 59.7 55.1 61.7 55.2 63.8 55.7 66 56.2 68.2 57 69.9 57.8 71.7 58.7 72.9 59.6 74 61.1 75.3L62.5 76.6Q61.9 77.4 61.7 78.1 61.5 78.7 61.6 79.3 61.7 79.9 61.8 80.1 61.9 80.4 63.1 82.1 64.4 83.8 64.6 84.4 64.8 85.1 64.8 85.8 64.8 86.5 64.6 87.3L64.3 88 65.2 89.3Q64.8 91.8 65 92.6 65.1 93.5 65.1 93.6L65 93.8Q64.6 93.9 50 93.9 35.4 93.9 35.3 93.9 35.1 93.9 34.9 93.7L34.8 93.6Q35.1 91.8 34.9 90.5L34.7 89.2 35.6 88Q35 86.6 35 85.8 35 85.1 35.3 84.4 35.5 83.8 36.8 82.1 38 80.4 38.2 79.6 38.4 78.9 38.2 78.2 38 77.4 37.7 77L37.3 76.6Q40.3 73.9 41.2 72.8 42 71.7 42.9 69.9 43.7 68.1 44.2 65.9 44.6 63.8 44.7 61.7 44.8 59.6 44.6 57.6 44.5 55.7 44 53.6 43.5 51.5 42.7 50.7 42 50 40.9 49.5 39.8 49.1 39.4 48.4L39 47.8Q39.7 46.2 40.8 45.6 41.9 44.9 42.1 44.3L42.4 43.8 41.7 42.3Q41.9 41.4 42.3 41.2L42.6 40.9Q41.3 39.5 41 38.8 40.7 38.2 40.6 37.3 40.4 36.3 40.4 35.4 40.5 34.5 40.8 33.5 41.1 32.5 41.3 32.2 41.5 31.8 42.2 30.7 42.9 29.6 44.7 27.2 46.5 24.9 47.1 23.9 47.6 22.9 47.8 21.9 48.1 20.9 48.1 20.5 48 20.1 47.1 19.1 46.2 18.2 45.9 17.3 45.7 16.4 45.9 15.5 46.2 14.6 47 13.9 47.8 13.2 48.8 12.9Z"/></symbol>
+<symbol id="cavalo" viewBox="0 0 100 100"><path d="M39.6 23.2L39.8 22.9Q40.6 22.9 41 23 41.3 23.1 42.9 24.4L44.4 25.6Q46.3 25.4 46.6 25.5L46.9 25.7 48.2 25.3Q48.4 23.6 48.6 23.5 48.7 23.3 49.1 23.1L49.5 22.9Q50.5 23.2 51.3 24 52.1 24.7 52.5 25.4 53 26 54.1 26.5 55.1 27.1 56.4 28 57.8 28.9 59.3 30.5 60.7 32 62.6 35.1 64.5 38.1 65.3 40.1 66.1 42.1 66.8 44.5 67.5 46.9 67.6 49.5 67.7 52.1 67.7 55.6 67.7 59.2 67.4 60.5 67.1 61.8 66.7 64.6 66.4 67.5 66 69.5 65.6 71.6 65.2 72.4 64.8 73.2 63.7 74.6 62.6 76 62.4 76.5 62.2 77 62.2 77.5 62.1 78 62.5 78.8 62.9 79.5 65.1 81.5 67.3 83.5 67.7 84.4 68.1 85.4 68 86.1 67.9 86.9 67.4 87.7L66.8 88.5Q67.2 88.8 67.6 88.9L68.1 89Q68.3 89.6 68.3 91.5 68.2 93.4 68 93.6L67.9 93.8Q33.3 93.9 32.7 93.9 32 93.9 31.8 93.7L31.6 93.6Q31.6 89.4 31.7 89.2L31.7 89.1Q32.8 88.8 32.9 88.6L33 88.5Q31.8 86.9 31.7 86.1 31.6 85.4 31.7 84.9 31.9 84.5 32.2 83.9 32.4 83.3 33.3 82.5 34.2 81.6 35.6 80.6 36.9 79.5 37.3 78.8 37.6 78.1 37.6 77.5 37.6 77 36.3 74.9 35.1 72.9 35 72.1 34.9 71.3 35.1 70.4 35.3 69.4 36.1 67.6 36.9 65.8 39.4 61.6 41.8 57.4 42.6 55.8 43.3 54.1 43.2 53.5L43.2 52.9Q41.5 52.3 40.9 52.5 40.3 52.6 39.3 53.2 38.2 53.7 36.8 54.7 35.4 55.6 34.4 55.9 33.4 56.2 32.9 56 32.4 55.9 31.5 55.2 30.6 54.6 30.2 53.9 29.8 53.2 29.7 52.7 29.6 52.1 29.7 50.8 29.7 49.4 29.8 49.1 29.9 48.7 31.4 46.4 32.8 44 33.5 42.7 34.2 41.3 34.8 39.8 35.5 38.4 35.9 37 36.4 35.6 37.6 34.1 38.8 32.5 39.8 31.9 40.7 31.3 41 31L41.3 30.7Q39.3 23.8 39.3 23.7 39.3 23.5 39.6 23.2Z"/></symbol>
+<symbol id="peao" viewBox="0 0 100 100"><path d="M48.5 43.2Q49.1 43.2 49.6 43.1 50.1 43.1 51.1 43.2 52.1 43.3 53 43.7 54 44.1 54.8 44.8 55.7 45.5 56.2 46.1 56.6 46.8 57.1 47.9 57.6 49 57.7 50.3 57.8 51.7 57.7 52.4 57.6 53.2 57.4 54 57.1 54.7 56.4 55.6 55.8 56.5 54.9 57.4 53.9 58.3 53.9 58.5L53.8 58.7 54 59.4Q57 60.5 57.6 60.9 58.1 61.3 58.3 61.7L58.4 62Q57.6 63.3 56.8 63.6 56.1 64 55.1 64.2L54.1 64.5Q54.3 67.9 54.5 70 54.7 72.1 55.1 73.7 55.5 75.3 55.8 76.1 56.2 77 56.4 77.3 56.6 77.6 57.2 77.9 57.8 78.2 58.2 78.5 58.6 78.8 58.7 79.2 58.9 79.5 58.8 80 58.7 80.5 58.8 80.6 58.9 80.8 59.7 81.2 60.4 81.7 61.2 82.5 62 83.2 62.5 84.1 63.1 85.1 63.3 86.2 63.5 87.4 63.2 88.4 63 89.4 63.3 90.2 63.6 91 63.6 91.7 63.6 92.3 63.5 92.9 63.4 93.6 63.2 93.8L63.1 93.9Q37 93.9 36.8 93.8L36.5 93.7Q36.3 92.3 36.3 91.6 36.4 90.9 36.7 90.1 37 89.4 36.7 88.4 36.5 87.4 36.7 86.3 36.8 85.2 37.4 84.2 38 83.2 38.7 82.5 39.4 81.8 40.2 81.3 41 80.8 41.1 80.6 41.2 80.5 41.1 80 41 79.6 41.1 79.2 41.3 78.8 42.3 78.1 43.4 77.5 43.6 77.2 43.8 77 44.2 75.9 44.6 74.8 44.9 73.5 45.1 72.2 45.4 70.1 45.7 68.1 45.7 66.3L45.7 64.5Q43.8 64 43 63.6 42.2 63.2 41.9 62.6L41.5 62.1Q41.8 61.4 42.2 61.1 42.6 60.7 44.3 60.1L46 59.4Q46.2 58.9 46.1 58.6 46 58.3 45.1 57.6 44.3 56.8 43.7 56 43.1 55.2 42.7 54.2 42.3 53.3 42.2 52.2 42 51.2 42.1 50.1 42.3 49 42.7 48 43.1 47.1 43.8 46.1 44.6 45.1 45.3 44.6 46 44 46.9 43.7 47.9 43.3 48.5 43.2Z"/></symbol>
+<symbol id="brinquedo-rei" viewBox="0 0 100 100"><path d="M48.8 6.6Q49.7 6.3 50.8 6.6 52 6.8 52.7 7.6 53.4 8.3 53.7 9.3 54 10.3 54 11.4L54 12.5Q57.6 12.5 58.5 12.8 59.5 13.1 60.2 13.8 60.8 14.5 61.1 15.3 61.3 16.1 61.1 17.1 60.8 18.2 60.2 18.8 59.5 19.5 58.5 19.8 57.6 20 55.8 20L54 20 54 23.6Q60.2 25.1 62 25.8 63.9 26.5 64.5 26.9 65.1 27.3 65.7 27.3L66.3 27.3 67.6 29.6 66.3 31.9 64.8 31.9Q64.7 32.1 61.9 40.1 59 48.1 59.1 48.2L59.1 48.3 60.7 48.3Q62.2 50.9 62.3 51.2L62.3 51.5 60.6 54.3 58.4 54.3Q58.4 54.6 59.3 62.1 60.3 69.5 60.6 71.2 60.9 72.9 61.5 74.5 62 76.1 63 78.3 64.1 80.5 64.9 81.8 65.7 83.2 66.3 83.7 66.8 84.2 68.8 85.5 70.7 86.8 71.5 87.8 72.4 88.8 72.6 89.4 72.8 90 72.8 90.9 72.8 91.8 72.6 92.4 72.4 93 71.9 93.4 71.4 93.8 70.9 93.8 70.4 93.9 50 93.9 29.6 93.9 28.9 93.8 28.3 93.7 27.8 93.3 27.4 92.9 27.3 92.4 27.1 91.9 27.1 90.9 27.1 89.9 27.3 89.5 27.4 89.1 27.8 88.5 28.1 88 28.8 87.3 29.6 86.5 31.2 85.4 32.9 84.4 33.6 83.7 34.2 83.1 35.3 81.3 36.4 79.5 37.2 77.7 38 75.9 38.5 74.3 39 72.8 39.3 70.9 39.7 69 40.6 61.9 41.5 54.7 41.5 54.5L41.5 54.3 39.3 54.3 37.5 51.4 39.2 48.3 40.9 48.2 35.1 32 33.7 31.9 32.3 29.6 33.6 27.3Q34.8 27.3 35.3 27 35.7 26.7 37.7 25.9 39.6 25.1 42.8 24.4L45.9 23.6 45.9 20Q42.3 20 41.4 19.8 40.5 19.6 39.8 18.9 39.1 18.2 38.8 17.2 38.5 16.2 38.8 15.3 39 14.5 39.7 13.7 40.4 13 41.4 12.8 42.3 12.5 44.1 12.5L45.9 12.5Q46 10.2 46.2 9.2 46.5 8.3 47.2 7.6 47.9 6.8 48.8 6.6Z"/></symbol>
+<symbol id="brinquedo-dama" viewBox="0 0 100 100"><path d="M48.7 16.2Q49.6 16 49.9 16 50.2 16 51.2 16.2 52.1 16.4 53.1 17 54 17.7 54.6 18.6 55.2 19.5 55.4 20.6 55.6 21.6 55.4 22.7 55.2 23.7 54.6 24.7 53.9 25.7 53.3 26.1L52.7 26.5Q54.8 26.9 55.9 27.4 57 27.9 57.8 28.6 58.5 29.3 58.7 29.8L58.9 30.3Q59.3 29.3 60 28.6 60.6 27.9 61.6 27.7 62.6 27.4 63.5 27.7 64.5 27.9 65.2 28.6 65.9 29.3 66 29.6 66.1 30 66.3 30.7 66.4 31.3 66.2 32.3 65.9 33.2 65.4 33.8 64.8 34.4 64.7 35 64.7 35.6 64.5 36.3 64.3 36.9 61.4 43.8 58.6 50.8 58.6 50.9L58.6 51.1 60 51.1 61.6 54 60 56.8 57.8 56.8Q57.7 57.2 58.7 63.8 59.6 70.3 59.9 72 60.3 73.6 60.7 75 61.2 76.5 62 78 62.7 79.5 63.8 81.3 64.9 83.1 65.5 83.7 66.1 84.2 68.1 85.6 70.1 86.9 70.9 87.8 71.7 88.8 71.9 89.4 72.1 89.9 72.1 90.7 72.2 91.5 72 92.2 71.8 92.9 71.4 93.3 70.9 93.7 70.3 93.8 69.7 93.9 50 93.9 30.3 93.9 29.6 93.8 28.9 93.7 28.5 93.2 28 92.7 27.9 91.7 27.7 90.8 27.8 90.4 27.8 89.9 28 89.4 28.2 88.8 29.1 87.8 29.9 86.8 31.7 85.6 33.6 84.4 34.2 83.8 34.9 83.2 35.4 82.4 36 81.6 37.3 79.2 38.6 76.7 39.1 75.1 39.7 73.5 40 71.8 40.4 70.1 41.2 63.9 42.1 57.6 42.1 57.2L42.1 56.8 39.9 56.8 38.3 54 39.9 51.1 41.4 51Q35.6 37 35.4 36.4 35.3 35.8 35.2 35.1 35.1 34.4 34.5 33.7 33.9 33.1 33.7 32.2 33.5 31.3 33.6 30.7 33.8 30.1 33.9 29.7 34 29.3 34.7 28.6 35.4 28 36.4 27.7 37.4 27.4 38.4 27.7 39.4 28 40 28.7 40.6 29.3 40.8 29.8L41 30.3Q41.4 29.3 42.1 28.6 42.8 27.9 43.9 27.4 45 27 46.1 26.7L47.2 26.5Q45.9 25.6 45.3 24.7 44.7 23.8 44.5 22.8 44.3 21.7 44.4 20.8 44.6 19.9 44.7 19.7 44.7 19.4 45.4 18.5 46 17.6 46.9 17 47.9 16.4 48.7 16.2Z"/></symbol>
+<symbol id="brinquedo-torre" viewBox="0 0 100 100"><path d="M30.5 40.3Q32.6 38.7 38.9 38.6 45.2 38.6 46.3 39.5L47.3 40.3 47.3 46.2 46.2 47.3 53.8 47.3 52.6 46.3 52.6 40.3Q54.7 38.6 60.9 38.6 67.2 38.6 68.2 39.4L69.3 40.2 69.4 46.2 68.1 47.3 69.4 47.8Q69.9 49 69.9 50.2 70 51.4 69.8 52.2 69.7 53 70 53.5L70.2 53.9 69.1 55.8 65.6 55.9Q63.7 64.5 63.6 66.3 63.5 68.2 63.8 72.1 64.1 76.1 64.5 78.9 64.9 81.6 65.1 82.3 65.3 83 65.7 83.5 66.1 84.1 68.1 85.5 70.1 86.9 70.9 87.8 71.7 88.8 71.9 89.4 72.1 89.9 72.1 90.7 72.2 91.5 72 92.2 71.8 92.9 71.4 93.3 71 93.7 70.4 93.8 69.7 93.9 50 93.9 30.3 93.9 29.6 93.8 29 93.7 28.6 93.3 28.2 93 28 92.2 27.7 91.5 27.7 91.2 27.7 90.8 27.8 90.4 27.8 89.9 28 89.4 28.2 88.8 29.1 87.8 29.9 86.8 31.7 85.5 33.6 84.3 34.1 83.6 34.6 82.9 34.8 82.1 35.1 81.3 35.3 79.9 35.5 78.6 35.9 74.5 36.3 70.4 36.3 68.8 36.4 67.3 36.3 66 36.2 64.6 35.3 60.3L34.3 55.9 30.8 55.8 29.7 54Q30.2 53 30.1 52.1 29.9 51.3 29.9 50.2 29.9 49.2 30.2 48.5L30.5 47.8 31.8 47.3 30.5 46.2 30.5 40.3Z"/></symbol>
+<symbol id="brinquedo-bispo" viewBox="0 0 100 100"><path d="M48.9 23.5Q49.7 23.3 50.8 23.5 51.9 23.7 52.6 24.3 53.3 24.9 53.7 25.8 54.2 26.7 54.2 27.6 54.2 28.6 53.9 29.2L53.6 29.8 56 31.1 56.7 30.3Q56.8 30.4 57.5 31.5 58.2 32.7 58.4 33.1L58.5 33.4 58.4 33.5Q60.7 37.3 61.3 39.2 61.8 41 62.1 43.2 62.3 45.4 62.1 47.5 61.9 49.5 61.7 50.2 61.5 50.9 61.1 52.1 60.7 53.3 59.7 55 58.7 56.7 57.4 58.1L56.2 59.4 59.6 59.4 61.3 62.3 59.6 65.2 57.1 65.2Q58.4 71.6 58.8 73 59.1 74.5 59.6 75.9 60.1 77.2 60.6 78.6 61.2 79.9 62.1 81.4 62.9 82.9 63.5 83.5 64.1 84.2 66.1 85.5 68.1 86.9 68.6 87.4 69.1 88 69.5 88.5 69.8 89.1 70 89.5 70.1 89.9 70.1 90.8 70.1 91.7 69.9 92.3 69.7 93 69.2 93.4 68.8 93.8 68.2 93.8 67.7 93.9 50 93.9 32.2 93.9 31.5 93.7 30.8 93.5 30.4 93.2 30.1 92.9 29.9 92.3 29.8 91.8 29.8 90.8 29.9 89.7 30 89.3 30.1 88.9 30.5 88.3 30.9 87.8 31.9 86.9 32.9 86 34.4 85.1 35.8 84.2 36.4 83.6 36.9 83 37.9 81.3 38.8 79.6 39.8 77.1 40.8 74.6 41.7 69.9L42.7 65.2 40.2 65.1 38.6 62.2 40.3 59.4 43.7 59.4Q41.1 56.6 40.1 54.8L39.2 53 38.9 52.9 37.2 50 38 49Q37.6 45.1 37.8 43 38.1 40.9 38.6 39.1 39.2 37.2 40.2 35.5 41.2 33.8 42.5 32.5 43.8 31.2 45 30.5L46.3 29.8Q45.8 28.6 45.7 27.6 45.7 26.7 46.1 25.9 46.5 25.1 47.2 24.4 48 23.7 48.9 23.5Z"/></symbol>
+<symbol id="brinquedo-cavalo" viewBox="0 0 100 100"><path d="M55.7 31.1L56.8 30.6 57.5 30.9 57.8 30.8 57.9 31.1Q59.3 31.7 60 33.2 60.7 34.7 60.7 35.7L60.7 36.7Q62.7 37.7 63.4 39.3 64.2 40.8 64.2 42.7 64.2 44.5 64.1 44.7L64 44.9Q65.2 47.5 65.2 49.3 65.2 51.1 65.1 51.5L64.9 51.9Q66 54.2 66 56 66 57.7 65.8 58.1L65.6 58.5Q66.7 60.9 66.7 62.6 66.7 64.3 66.4 65L66.1 65.8Q66.8 67.4 66.8 68.9 66.8 70.5 66.2 71.8 65.5 73.1 64.7 73.6L63.8 74Q63.8 74.7 62.8 76.3L61.8 77.9 64.6 78Q64.8 78.3 65.4 79.3L65.9 80.3 64.7 82.5 63.7 82.6Q64 83.3 64.5 83.9 65 84.5 66.7 85.5 68.3 86.5 69.1 87.4 70 88.3 70.2 88.6 70.4 88.9 70.6 89.5 70.8 90 70.8 90.8 70.8 91.6 70.6 92.2 70.5 92.9 70 93.3 69.6 93.7 69 93.8 68.4 93.9 50 93.9 31.6 93.9 31 93.8 30.4 93.7 29.9 93.3 29.5 93 29.3 92.3 29.1 91.6 29.1 90.8 29.1 89.9 29.3 89.4 29.6 88.8 29.9 88.3 30.2 87.8 30.8 87.3 31.3 86.7 33.3 85.4 35.3 84.2 35.7 83.4L36.2 82.7 35.3 82.5 34 80.3 35.3 78 38.7 77.9Q37 75 36.5 72.5 36.1 69.9 36.5 67.3 37 64.7 38.2 62.8L39.3 60.8Q36.3 61.3 34.8 61 33.2 60.8 31.8 60 30.5 59.2 29.5 58 28.6 56.8 28.3 55.6L28 54.3 27.3 53.9 26.9 52.8 27.3 52Q28.5 51.5 29.3 50.2 30.2 49 30.7 48.6 31.3 48.2 32.5 46.6 33.7 45 38.4 41.6L43.2 38.2Q43 37.3 43.3 36.5 43.5 35.6 44.3 35 45 34.4 46 34.2 47 34 48.1 34.2 49.2 34.5 49.4 34.4L49.6 34.4 51.6 30.8 52.5 33.8 53.3 34Q54.6 31.6 55.7 31.1Z"/></symbol>
+<symbol id="brinquedo-peao" viewBox="0 0 100 100"><path d="M48.2 44.2Q49.9 43.9 51.6 44.2 53.3 44.4 54.9 45 56.4 45.7 57.7 46.6 59 47.6 59.4 48.1 59.8 48.5 60.5 49.5 61.2 50.5 61.9 52 62.5 53.5 62.7 55.2 62.9 56.8 62.7 58.5 62.5 60.3 61.9 61.8 61.3 63.4 60.8 64L60.4 64.6 62 67.7 60.4 70.6 58 70.6 57.9 70.8Q58.9 75.3 59.2 76.2 59.6 77.1 60.8 79.5 62 81.8 62.5 82.5 63 83.2 63.6 83.7 64.2 84.3 66.1 85.6 68.1 86.9 68.6 87.4 69.1 88 69.5 88.5 69.8 89.1 70 89.5 70.1 89.9 70.1 90.8 70.1 91.7 70 92.3 69.8 92.9 69.4 93.3 68.9 93.7 68.3 93.8 67.7 93.9 50 93.9 32.2 93.9 31.6 93.8 31 93.7 30.5 93.3 30.1 92.9 29.9 92.3 29.8 91.8 29.8 91.3 29.7 90.8 29.7 90.5 29.8 90.1 29.9 89.5 30.1 88.9 31 87.9 31.8 86.9 33.8 85.6 35.7 84.3 36.6 83.3 37.5 82.3 38.8 80 40.1 77.7 40.6 76.5 41 75.2 41.4 73.8 41.7 72.4 41.9 71.5L42 70.7 39.6 70.6 37.8 67.7 39.6 64.6Q38.5 63 37.9 61.5 37.4 60.1 37.2 58.4 37 56.8 37.2 55.2 37.4 53.6 37.6 53.1 37.8 52.6 38.2 51.5 38.7 50.4 39.7 49.1 40.8 47.8 42 46.8 43.2 45.9 44.9 45.1 46.6 44.4 48.2 44.2Z"/></symbol>
+</svg>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="ic-qr" viewBox="0 0 20 20"><path fill="currentColor" d="M2 2h7v7H2zm2 2v3h3V4zm7-2h7v7h-7zm2 2v3h3V4zM2 11h7v7H2zm2 2v3h3v-3zm7-2h2v2h-2zm4 0h3v2h-3zm-2 2h2v3h-2zm3 2h2v3h-2zm-5 1h2v2h-2z"/></symbol>
+  <symbol id="ic-link" viewBox="0 0 20 20"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8.5 11.5l3-3M7 9.5l-2 2a2.8 2.8 0 004 4l2-2M13 10.5l2-2a2.8 2.8 0 00-4-4l-2 2"/></symbol>
+  <symbol id="ic-mais" viewBox="0 0 20 20"><circle cx="4" cy="10" r="1.9" fill="currentColor"/><circle cx="10" cy="10" r="1.9" fill="currentColor"/><circle cx="16" cy="10" r="1.9" fill="currentColor"/></symbol>
+  <symbol id="ic-seta" viewBox="0 0 20 20"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M8 5l5 5-5 5"/></symbol>
+</svg>
+
+<div class="pag">
+  <p class="kicker">Xadrez 3D · direção de arte para a F5 · rascunho para decidir, não é código do jogo</p>
+  <h1>Mesa de clube</h1>
+  <p>O app é a mesa onde o tabuleiro está: feltro, cartões de papel e de ébano, uma ficha de latão que marca a vez.</p>
+
+  <div class="blocos">
+    <section class="bloco">
+      <h2>A ideia</h2>
+      <p>A interface é feita dos objetos de uma mesa de clube: o feltro é o fundo, cada jogador tem um cartão de papel, a vez é uma ficha de latão que desliza e o placar da dupla é uma placa gravada. Tudo se move pesado e amortecido, como coisa de verdade. O tabuleiro 3D continua sendo o palco: a interface fica nas bordas e só sobe de volume nos picos (a Ana entrou, xeque, mate).</p>
+      <p class="sub">Contra o kitsch, uma regra só: o feltro é a mesa e não conta; em cima dele, <b>cada objeto é papel ou ébano</b>, conforme a cor de quem é (o seu cartão, o da Ana, a placa da dupla). O <b>latão aparece em duas coisas só</b>: a ficha da vez, do tamanho de uma moeda, e o botão da ação principal. Nada de madeira falsa, couro, parafuso ou textura de enfeite. O set de peças entra só como acento (silhuetas, capturas, som); a estrutura e a tipografia são sempre as mesmas.</p>
+    </section>
+    <section class="bloco">
+      <h2>Paleta com papéis</h2>
+      <div class="paleta">
+        <div class="cor" style="background:var(--feltro)"><b>Feltro</b><span>#183026 · a mesa, fundo de tudo</span></div>
+        <div class="cor" style="background:var(--papel);color:var(--ebano)"><b>Papel</b><span>#EEE5D0 · brancas, cartões, texto no feltro</span></div>
+        <div class="cor" style="background:var(--ebano)"><b>Ébano</b><span>#26211C · pretas, texto no papel</span></div>
+        <div class="cor" style="background:var(--latao);color:#2b200a"><b>Latão</b><span>#C8A04A · a vez e a ação principal</span></div>
+        <div class="cor" style="background:var(--lacre)"><b>Lacre</b><span>#B5402E · perigo: xeque, desistir</span></div>
+        <div class="cor" style="background:var(--feltro);color:var(--nevoa)"><b style="color:var(--nevoa)">Névoa</b><span>papel a 64% · texto de apoio</span></div>
+      </div>
+      <div class="fontes">
+        <div class="fonte"><div class="amostra-d">Ana levou essa</div>Fraunces 600 · nomes, títulos, placar · 27 KB</div>
+        <div class="fonte"><div class="amostra-t">Oferecer empate · <b style="font-weight:600">Revanche</b></div>Hanken Grotesk 400 e 600 · todo o resto · 32 KB</div>
+      </div>
+      <p class="mov">Escala: <code>40 · 26 · 19</code> Fraunces, <code>15 · 12,5</code> Hanken. Sem caixa alta espaçada.<br>
+      Movimento: <code>--mola</code> pousar (quique curto) · <code>--deslizar</code> folhas e textos · <code>140 / 520 / 900 ms</code> toque, objeto, cena.</p>
+    </section>
+  </div>
+
+  <section class="jornada">
+    <h2 style="font-size:26px">O que muda na jornada</h2>
+    <ol>
+      <li><b>SALA:</b> o QR sai do centro e vira o chip "Mostrar QR". No centro fica a mesa se arrumando: as suas peças já estão de pé e as 16 da outra pessoa esperam em papel claro. O lugar vago mostra o gesto (dois celulares se encostando) e diz "falta 1". A espera acaba quando as peças fantasmas ficam sólidas.</li>
+      <li><b>Somem o código da sala, a URL crua e os ms.</b> Ninguém digita código, e o link vira "Copiar link".</li>
+      <li><b>A Ana entrar vira um acontecimento:</b> o lugar vago vira o cartão dela, e as peças dela chegam já no set que ela escolheu.</li>
+      <li><b>No convidado, o passo do sistema faz parte do desenho:</b> no iPhone aparece uma notificação que a Ana precisa tocar; depois vem um convite com o nome de quem chamou e um botão só.</li>
+      <li><b>Acaba o corte seco entre a SALA e a cerimônia:</b> os cartões deslizam para onde ficam na partida, e as peças de papel viram as peças 3D.</li>
+      <li><b>Na PARTIDA, a vez é uma ficha de latão e a luz da lâmpada,</b> sem faixa gritando. Os cartões encostam no tabuleiro, que sobe para 50° e ganha altura. O xeque é um pico: uma faixa de lacre com "Xeque!" atravessa a borda do seu lado por 1,2 s, o rei ganha luz de lacre, a mesa leva um tranco, toca o som e, no Android, vibra. Depois o aviso assenta no seu cartão: "Sua vez · saia do xeque".</li>
+      <li><b>O ⋯ abre uma folha curta</b> com Partida (empate, desistir em lacre) e Mesa (efeito 3D, som, ajustes). DIAGNÓSTICO e HISTÓRICO saem de lá.</li>
+      <li><b>No FIM, vitória e derrota são telas diferentes:</b> muda a luz, o tamanho do título, a ordem e o texto. Na derrota o tabuleiro vem primeiro, com luz fria. A placa da dupla é de ébano gravado; o único latão é a Revanche, que já mostra a cor da próxima partida. "Ver o tabuleiro" deixa olhar o mate com calma.</li>
+    </ol>
+  </section>
+
+  <section class="revisao">
+    <h2 style="font-size:26px">Depois da crítica de direção de arte</h2>
+    <div class="rev-cols">
+      <div><h3>Mudou</h3><ul>
+        <li><b>Giz → fantasmas.</b> As 16 peças da outra pessoa esperam em papel a 25%, com contorno tracejado, e o lugar vago diz "falta 1". A espera tem fim visível.</li>
+        <li><b>Espera com gesto.</b> O lugar vago mostra dois celulares se encostando pelas costas (vem da Brinquedo) e a linha do aviso do iPhone (vem do Palco).</li>
+        <li><b>Xeque com pico.</b> Faixa de lacre com "Xeque!" em Fraunces 26 atravessa a borda do tabuleiro, segura 1,2 s e assenta no cartão como "Sua vez · saia do xeque" (o cut-in do Palco, em versão calma).</li>
+        <li><b>Placa de ébano.</b> O latão ficou só na Revanche e na ficha; a legenda da placa passou a ter contraste de texto.</li>
+        <li><b>Ritmo da PARTIDA.</b> Câmera a 50°, cartões encostados no tabuleiro, capturas em fileira com "+3", último lance em 15 px.</li>
+        <li><b>Copy.</b> "Quer outro set? Toque no seu cartão." no lugar da frase que contradizia as peças já pousadas; "6 a 7. Mais uma e empata."; "Ver o tabuleiro" no FIM.</li>
+        <li><b>Convidado sem tela morta.</b> A notificação aparece aos 2,6 s, e não mais aos 7,3 s; o plano B do QR saiu do laço e virou o botão "Plano B: QR".</li>
+        <li><b>Latão mais seco.</b> Degradê de dois tons, sem brilho de cassino.</li>
+      </ul></div>
+      <div><h3>Não entrou, e por quê</h3><ul>
+        <li><b>"Falta a Ana" antes de ela chegar.</b> O anfitrião não sabe quem vai encostar, então o cartão diz "falta 1" e o nome só aparece quando a presença chega.</li>
+        <li><b>Âmbar = você, gelo = o outro.</b> Aqui a cor já pertence ao objeto (papel é quem joga de brancas, ébano é quem joga de pretas) e é a mesma nos dois celulares. Uma segunda codificação de cor brigaria com essa.</li>
+        <li><b>Confete na vitória.</b> Não combina com a mesa de clube. A vitória ganha luz quente, título grande, aproximação lenta e a luz passando pela placa.</li>
+        <li><b>Trocar a Fraunces.</b> Ela é a voz da direção. O risco de "bom gosto genérico" vinha mais do latão em todo lugar do que da serifa, e o latão foi cortado.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <div class="controles">
+    <button class="btn-doc" id="b-etq" aria-pressed="false">Mostrar etiquetas</button>
+    <button class="btn-doc" id="b-rm" aria-pressed="false">Simular movimento reduzido</button>
+    <span class="leg"><span><i class="tag inl" data-t="V">V</i>só visual</span><span><i class="tag inl" data-t="N">N</i>precisa APK novo</span><span><i class="tag inl" data-t="P">P</i>precisa protocolo ou rede</span><span><i class="tag inl" data-t="S">S</i>depende do pipeline de sets</span></span>
+    <span class="leg" style="margin-left:auto">O som só toca depois de você tocar em "▶ tocar".</span>
+  </div>
+
+  <div class="telas">
+    <!-- 1. SALA -->
+    <div class="col">
+      <div class="cap">
+        <h3><span class="n">1</span>Sala do anfitrião (APK)</h3>
+        <p>Esperando o NFC: as suas peças ficam de pé e as 16 da outra pessoa esperam em papel claro. A Ana encosta, as peças dela pousam e a cena emenda na cerimônia.</p>
+        <div class="acoes"><button class="btn-doc tocar" data-play="sala">▶ tocar</button><button class="btn-doc" data-rever="sala">↺ rever</button><button class="btn-doc" data-play-qr="1">Plano B: QR</button></div>
+      </div>
+      <div class="aparelho">
+        <div class="tela sala" id="sala" data-f="espera">
+          <div class="status"><span>21:40</span><svg width="52" height="12" viewBox="0 0 52 12"><path fill="currentColor" d="M0 9h3v3H0zm5-3h3v6H5zm5-3h3v9h-3zm5-3h3v12h-3z"/><rect x="26" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="28" y="2.5" width="15" height="7" rx="1.5" fill="currentColor"/><rect x="49" y="4" width="2" height="4" rx="1" fill="currentColor"/></svg></div>
+          <div class="camera-and"></div>
+          <div class="lampada"></div>
+          <span class="voltar">Cancelar</span>
+          <div class="titulo">
+            <div class="camada a"><h2 class="t2">Chame alguém pra mesa</h2><p class="t4 ap">Encostem as costas dos dois celulares e segurem uns dois segundos.</p></div>
+            <div class="camada b"><h2 class="t2">A Ana chegou</h2><p class="t4 ap">As peças dela estão pousando.</p></div>
+            <i class="tag" data-t="V" style="right:0;top:0" title="Título em frase normal (Fraunces 26) no lugar de ENCOSTE O OUTRO CELULAR piscando">V</i>
+          </div>
+          <div class="cartao vago">
+            <span class="borda"></span>
+            <span class="encosta" aria-hidden="true">
+              <svg viewBox="0 0 76 64"><g class="ondas" style="transform-origin:38px 32px" fill="none" stroke="#C8A04A" stroke-width="1.6" stroke-linecap="round"><path d="M31 10Q38 5 45 10M27 6Q38 -2 49 6M31 54Q38 59 45 54M27 58Q38 66 49 58"/></g>
+                <g class="ce"><rect x="16" y="15" width="21" height="34" rx="4.5" fill="#183026" stroke="rgba(238,229,208,.9)" stroke-width="1.7"/><circle cx="22.5" cy="21.5" r="2.2" fill="none" stroke="rgba(238,229,208,.7)" stroke-width="1.3"/></g>
+                <g class="cd"><rect x="39" y="15" width="21" height="34" rx="4.5" fill="#183026" stroke="rgba(238,229,208,.9)" stroke-width="1.7"/><circle cx="53.5" cy="21.5" r="2.2" fill="none" stroke="rgba(238,229,208,.7)" stroke-width="1.3"/></g></svg>
+            </span>
+            <div class="txt"><span class="nome">Lugar vago <span class="falta">falta 1</span></span><span class="sub">No iPhone, a outra pessoa ainda toca no aviso que aparece.</span></div>
+            <i class="tag" data-t="V" style="right:-6px;top:-8px" title="Lugar vago com o gesto desenhado: dois celulares se encostando pelas costas, em loop (só transform e opacity). Selo 'falta 1': a espera tem fim visível.">V</i>
+          </div>
+          <div class="cartao ebano ana">
+            <svg class="rei" viewBox="0 0 100 100"><use href="#brinquedo-rei" fill="#EEE5D0"/></svg>
+            <div class="txt"><span class="nome">Ana</span><span class="sub">entrou agora · pretas · Brinquedo</span></div>
+            <i class="tag" data-t="V" style="right:-6px;top:-8px" title="O cartão da Ana pousa no lugar vago quando a presença dela chega (evento que já existe)">V</i>
+            <i class="tag" data-t="S" style="right:18px;top:-8px" title="Silhueta do rei no set dela: precisa da silhueta de cada set (estágio do pipeline)">S</i>
+          </div>
+          <div class="diorama" id="diorama">
+            <div class="sombra"></div>
+            <img src="../design/assets/mesa/sala-tabuleiro-vazio.png" alt="" width="884" height="631">
+            <img class="real" src="../design/assets/mesa/sala-inicial-mista.png" alt="" width="884" height="631">
+            <i class="tag" data-t="V" style="left:4px;top:4px" title="Montagem em CSS: silhuetas de papel (SVG) só com transform e opacity, sobre uma imagem fixa do tabuleiro. Zero WebGL na SALA.">V</i>
+            <i class="tag" data-t="S" style="left:28px;top:4px" title="Silhuetas do set de cada jogador: saem do estágio de silhuetas do pipeline de sets. As 16 fantasmas usam o Clássico (neutro), porque o set de quem vem ainda não é conhecido.">S</i>
+            <i class="tag" data-t="V" style="left:52px;top:4px" title="Câmera a 50° no retrato (dentro do limite atual de 20–85°): o tabuleiro ganha 13% de altura e a fileira do fundo fica mais fácil de tocar">V</i>
+          </div>
+          <div class="cartao papel tiago">
+            <svg class="rei" viewBox="0 0 100 100"><use href="#rei" fill="#26211C"/></svg>
+            <div class="txt"><span class="nome">Tiago</span><span class="sub">você · brancas · Clássico</span></div>
+            <i class="tag" data-t="V" style="right:-6px;top:-8px" title="Cartão de jogador em papel; é o mesmo objeto que vira o HUD da partida. Tocar no cartão troca o set.">V</i>
+          </div>
+          <div class="rodape">
+            <p class="t4 ap">Sem NFC do outro lado? Mostre o QR.</p>
+            <div class="linha"><span class="chip" id="chip-qr"><svg width="18" height="18"><use href="#ic-qr"/></svg>Mostrar QR</span><span class="chip"><svg width="18" height="18"><use href="#ic-link"/></svg>Copiar link</span></div>
+            <i class="tag" data-t="V" style="right:0;top:-6px" title="QR vira chip; o código de 6 letras e a URL crua saem da tela">V</i>
+          </div>
+          <div class="pronta"><h3 class="t3">A mesa está pronta</h3><p class="t4 ap">Quer outro set? Toque no seu cartão.</p><i class="tag" data-t="V" style="right:0;top:-6px" title="O set da Ana já vem na presença dela (lobby F3, PROTO 4) quando ela tem um salvo; sem isso as peças pousam no Clássico e trocam quando ela escolher">V</i></div>
+          <div class="veu"></div>
+          <div class="folha">
+            <div class="alca"></div>
+            <h3 class="t2" style="text-align:center">Aponte a câmera aqui</h3>
+            <svg class="qr" id="qr" viewBox="0 0 29 29" shape-rendering="crispEdges" aria-label="QR ilustrativo"></svg>
+            <p class="t4" style="text-align:center;margin:0;color:rgba(38,33,28,.75)">Abre no navegador, sem instalar nada.</p>
+            <div class="acoes2"><span class="fechar">Copiar link</span><span class="fechar">Fechar</span></div>
+            <i class="tag" data-t="V" style="right:14px;top:14px" title="Folha de papel com o QR (QR ilustrativo neste mockup)">V</i>
+          </div>
+          <div class="dedo" id="dedo-sala"></div>
+          <div class="home"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. PARTIDA -->
+    <div class="col">
+      <div class="cap">
+        <h3><span class="n">2</span>Partida</h3>
+        <p>A vez passa de um cartão para o outro com a ficha de latão. A Ana dá xeque: a faixa de lacre atravessa a borda do seu lado e assenta no seu cartão. Depois o Tiago abre o ⋯.</p>
+        <div class="acoes"><button class="btn-doc tocar" data-play="partida">▶ tocar</button><button class="btn-doc" data-rever="partida">↺ rever</button></div>
+      </div>
+      <div class="aparelho">
+        <div class="tela partida" id="partida" data-v="ana">
+          <div class="status"><span>21:52</span><svg width="52" height="12" viewBox="0 0 52 12"><path fill="currentColor" d="M0 9h3v3H0zm5-3h3v6H5zm5-3h3v9h-3zm5-3h3v12h-3z"/><rect x="26" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="28" y="2.5" width="12" height="7" rx="1.5" fill="currentColor"/><rect x="49" y="4" width="2" height="4" rx="1" fill="currentColor"/></svg></div>
+          <div class="camera-and"></div>
+          <div class="palco">
+            <div class="lampada l-ana"></div>
+            <div class="lampada l-tiago"></div>
+            <span class="mais" id="b-mais"><svg width="20" height="20" style="color:var(--papel)"><use href="#ic-mais"/></svg><i class="tag" data-t="V" style="right:-8px;top:-6px" title="⋯ redondo, pequeno, no canto">V</i></span>
+            <div class="cartao ebano c-ana">
+              <svg class="rei" viewBox="0 0 100 100"><use href="#brinquedo-rei" fill="#EEE5D0"/></svg>
+              <div class="txt"><span class="nome">Ana</span><span class="sub">pretas · Brinquedo</span><span class="sub-vez">Vez dela</span></div>
+              <div class="caps" title="peças que a Ana capturou"><svg viewBox="22 16 56 82"><use href="#peao" fill="#EEE5D0"/></svg><svg viewBox="22 16 56 82"><use href="#peao" fill="#EEE5D0"/></svg><svg viewBox="22 16 56 82"><use href="#cavalo" fill="#EEE5D0"/></svg><b>+3</b></div>
+              <i class="tag" data-t="S" style="right:-6px;top:-8px" title="Capturas: fileira de silhuetas de 17 px no set de quem perdeu a peça, e a vantagem material (+N) só do lado de quem está na frente">S</i>
+            </div>
+            <div class="tabuleiro">
+              <div class="sombra"></div><i class="tag" data-t="V" style="left:52px;top:4px" title="Câmera a 50° no retrato: o tabuleiro ocupa 314 px de altura e os cartões encostam nele">V</i>
+              <img src="../design/assets/mesa/partida-vez-ana.png" alt="" width="884" height="631">
+              <img class="img-x" src="../design/assets/mesa/partida-xeque.png" alt="" width="884" height="631">
+              <div class="brilho-x" id="brilho-x"></div>
+              <i class="tag" data-t="V" style="left:28px;top:4px" title="Brilho de lacre sobre o rei em xeque, pico de luz. O tremor do rei já existe no 3D.">V</i>
+            </div>
+            <div class="faixa-x" aria-hidden="true"><span class="t2">Xeque!</span><span>cavalo em c2</span><i class="tag" data-t="V" style="right:8px;top:4px" title="Faixa de lacre: entra em 380 ms, segura 1,2 s, sai. Só transform e opacity. O texto fica no cartão e na linha do último lance; a vibração do Android é bônus, nunca a única pista.">V</i></div>
+            <div class="lance"><span class="l1">Último lance: <b>você</b>, peão para a3</span><span class="l2">Último lance: <b>Ana</b>, cavalo toma em c2</span><i class="tag" data-t="V" style="right:-6px;top:-4px" title="Último lance em uma linha, para quem olhou pro lado (sofá)">V</i></div>
+            <div class="cartao papel c-tiago">
+              <svg class="rei" viewBox="0 0 100 100"><use href="#rei" fill="#26211C"/></svg>
+              <div class="txt"><span class="nome">Tiago</span><span class="sub">você · brancas</span><span class="sub-vez">Sua vez</span><span class="sub-alt">Sua vez · saia do xeque</span></div>
+              <div class="caps" title="peças que você capturou"><svg viewBox="22 16 56 82"><use href="#brinquedo-peao" fill="#26211C"/></svg><svg viewBox="22 16 56 82"><use href="#brinquedo-peao" fill="#26211C"/></svg></div>
+              <i class="tag" data-t="V" style="right:-6px;top:-8px" title="Cartão levanta e ganha borda de latão na sua vez; de lacre no xeque. A informação está no texto, nunca só na vibração.">V</i>
+            </div>
+            <div class="ficha" id="ficha"><i class="tag" data-t="V" style="left:-24px;top:4px" title="Ficha de latão da vez: desliza com --mola entre os cartões">V</i></div>
+          </div>
+          <div class="veu"></div>
+          <div class="folha" id="folha-menu">
+            <div class="alca"></div>
+            <div class="grupo">
+              <p class="menu-g">Partida</p>
+              <div class="menu-l"><span>Oferecer empate</span><small>a Ana decide</small></div>
+              <div class="menu-l perigo"><span>Desistir</span><small style="color:var(--lacre)">a Ana vence</small></div>
+            </div>
+            <div class="grupo">
+              <p class="menu-g">Mesa</p>
+              <div class="menu-l"><span>Efeito 3D</span><span class="chave"></span></div>
+              <div class="menu-l"><span>Som</span><span class="chave on"></span></div>
+              <div class="menu-l"><span>Ajustes</span><svg width="20" height="20" style="color:rgba(38,33,28,.5)"><use href="#ic-seta"/></svg></div>
+            </div>
+            <span class="btn-voltar" id="b-voltar">Voltar ao jogo</span>
+            <i class="tag" data-t="V" style="right:14px;top:14px" title="Folha curta em dois grupos; Desistir em lacre; Diagnóstico sai (5 toques na versão continua)">V</i>
+          </div>
+          <div class="dedo" id="dedo-partida"></div>
+          <div class="home"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. FIM -->
+    <div class="col">
+      <div class="cap">
+        <h3><span class="n">3</span>Fim</h3>
+        <p>Em três tempos: o rei tomba, aparece quem ganhou e depois vem a placa da dupla com a Revanche. Na derrota o tabuleiro vem primeiro, com luz fria e título menor.</p>
+        <div class="acoes"><button class="btn-doc tocar" data-play="fim">▶ tocar</button><button class="btn-doc" data-rever="fim">↺ rever</button>
+          <span class="seg"><button aria-pressed="true" data-lado="derrota">Derrota · Tiago</button><button aria-pressed="false" data-lado="vitoria">Vitória · Ana</button></span></div>
+      </div>
+      <div class="aparelho">
+        <div class="tela fim" id="fim" data-lado="derrota" data-b="0">
+          <div class="status"><span>22:07</span><svg width="52" height="12" viewBox="0 0 52 12"><path fill="currentColor" d="M0 9h3v3H0zm5-3h3v6H5zm5-3h3v9h-3zm5-3h3v12h-3z"/><rect x="26" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="28" y="2.5" width="10" height="7" rx="1.5" fill="currentColor"/><rect x="49" y="4" width="2" height="4" rx="1" fill="currentColor"/></svg></div>
+          <div class="camera-and"></div>
+          <div class="lampada"></div>
+          <div class="tab-fim t-d"><div class="cena" style="--ox:38%;--oy:66%"><img src="../design/assets/mesa/fim-derrota-tiago.png" alt="" width="910" height="595"><div class="spot" style="left:38%;top:66%"></div></div>
+            <i class="tag" data-t="V" style="left:30px;top:6px" title="Rei tombado já existe no 3D; a luz cai sobre ele (spot) e a mesa leva um tranco">V</i></div>
+          <div class="tab-fim t-v"><div class="cena" style="--ox:65%;--oy:14%"><img src="../design/assets/mesa/fim-vitoria-ana.png" alt="" width="930" height="615"><div class="spot" style="left:65%;top:14%"></div></div>
+            <i class="tag" data-t="V" style="left:30px;top:6px" title="Aproximação lenta na direção do rei tombado (câmera 3D ou transform)">V</i></div>
+          <div class="frio"></div>
+          <div class="res res-d"><p class="t4 ap">Xeque-mate em 2 lances</p><h2 class="t2">A Ana levou essa.</h2></div>
+          <div class="res res-v"><p class="t4 ap">Xeque-mate em 2 lances</p><h2 class="t1">Essa é sua, Ana!</h2></div>
+          <div class="placa" id="placa">
+            <span class="brilho"></span>
+            <div class="linha grav"><span class="quem">Tiago</span><span class="num"><span class="slot"><span>7</span></span><span class="traco">–</span><span class="slot rola" id="slot-ana"><span>5<br>6</span></span></span><span class="quem d">Ana</span></div>
+            <div class="rodap grav">a dupla na mesa · 13 partidas</div>
+            <i class="tag" data-t="V" style="left:20px;top:-2px" title="Placa de ébano gravada, do mesmo material dos cartões; os algarismos ficam em casas de largura fixa (Fraunces não tem tnum)">V</i>
+            <i class="tag" data-t="P" style="left:44px;top:-2px" title="Placar por DUPLA de verdade (hoje soma por nome e mistura partidas de outras pessoas): precisa de id de jogador no registro">P</i>
+          </div>
+          <p class="consolo t4"><span class="c-d">Você ainda está na frente: 7 a 6.</span><span class="c-v">6 a 7. Mais uma e empata.</span></p>
+          <div class="acao">
+            <div class="btn-latao"><span class="l1">Revanche</span><span class="l2"><span class="c-d cor-prox p"></span><span class="c-d">agora você joga de pretas</span><span class="c-v cor-prox b"></span><span class="c-v">agora você joga de brancas</span></span></div>
+            <div class="sec"><span>Ver o tabuleiro</span><span>Sair da mesa</span></div>
+            <i class="tag" data-t="V" style="right:-4px;top:-8px" title="Revanche é o único botão grande; as cores trocam e o botão já diz isso">V</i>
+          </div>
+          <div class="home"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- convidado no iPhone -->
+  <div class="convidado">
+    <div class="texto">
+      <h3>Enquanto isso, no iPhone da Ana</h3>
+      <p class="sub" style="color:var(--nevoa);margin:0;font-size:15px">Sincronizado com a tela 1. Ela não tem o app: tudo acontece no Safari.</p>
+      <ol id="passos-g">
+        <li data-k="inicio"><b>Antes:</b> o celular dela está em qualquer tela.</li>
+        <li data-k="notif"><b>Passo do sistema:</b> ao encostar, o iOS mostra uma notificação. Sem o toque dela nesse aviso nada abre, e o desenho precisa contar com isso. (No Android, o navegador abre sozinho.)</li>
+        <li data-k="convite"><b>Convite:</b> diz quem chamou, mostra o rei do set do Tiago e tem um botão só. Se o nome dela já estiver salvo, o campo vem preenchido. <i class="tag inl" data-t="P" title="Nome do anfitrião lido da presença da sala antes de entrar (não pela URL)">P</i><i class="tag inl" data-t="S" title="Rei do set do anfitrião (render por set)">S</i></li>
+        <li data-k="mesa"><b>Na mesa:</b> ela entra direto na mesma cerimônia, vista do lado das pretas.</li>
+      </ol>
+    </div>
+    <div class="mini">
+      <div class="aparelho">
+        <div class="tela convidado-tela" id="convidado" data-g="inicio">
+          <div class="status" style="padding:8px 36px 0 44px"><span>21:41</span><svg width="52" height="12" viewBox="0 0 52 12"><path fill="currentColor" d="M0 9h3v3H0zm5-3h3v6H5zm5-3h3v9h-3zm5-3h3v12h-3z"/><rect x="26" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="28" y="2.5" width="15" height="7" rx="1.5" fill="currentColor"/></svg></div>
+          <div class="ilha"></div>
+          <div class="g-inicio"><div class="hora">21:41</div></div>
+          <div class="g-notif"><span class="ic"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M5 4h12v14H5z" fill="none" stroke="#555" stroke-width="1.6"/><path d="M9 9a3 3 0 010 4M12 8a5 5 0 010 6" fill="none" stroke="#555" stroke-width="1.4" stroke-linecap="round"/></svg></span><div><b>Etiqueta NFC</b><span>Abrir tiagosalviatto.github.io no Safari</span></div></div>
+          <div class="g-convite">
+            <div class="lampada"></div>
+            <img class="rei-img" src="../design/assets/renders/peca-classico-rei-branco.png" alt="" width="512" height="512">
+            <div class="txt"><h2 class="t2">O Tiago te chamou pra uma partida</h2><p class="t4 ap">Ele joga de brancas com o set Clássico.</p></div>
+            <div class="campo"><small>Seu nome</small>Ana</div>
+            <div class="btn-latao" id="b-sentar"><span class="l1">Sentar à mesa</span></div>
+            <div class="safari"><span>tiagosalviatto.github.io</span></div>
+          </div>
+          <div class="g-mesa">
+            <div class="lampada"></div>
+            <div class="t"><h2 class="t2">Você está na mesa do Tiago</h2><p class="t4 ap">As peças estão chegando.</p></div>
+            <img class="tab" src="../design/assets/mesa/sala-tabuleiro-vazio.png" alt="" width="884" height="631">
+            <div class="cartao ebano"><svg class="rei" viewBox="0 0 100 100"><use href="#brinquedo-rei" fill="#EEE5D0"/></svg><div class="txt"><span class="nome">Ana</span><span class="sub">você · pretas · Brinquedo</span></div></div>
+          </div>
+          <div class="dedo" id="dedo-g"></div>
+          <div class="home" style="background:rgba(255,255,255,.6)"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="choque">
+    <h2>Teste de choque: Mármore sobre o feltro</h2>
+    <p>O tabuleiro de Mármore é verde-escuro e a mesa também. Mesma câmera e mesma posição da PARTIDA, renderizadas pelo jogo; o fundo é o feltro com a lâmpada desta direção.</p>
+    <div class="fila">
+      <figure><div class="ladrilho"><div class="lampada"></div><div class="sombra"></div><img src="../design/assets/mesa/partida-vez-ana.png" alt="Madeira sobre o feltro" width="884" height="631"></div><figcaption><b>Madeira:</b> referência. A moldura marrom separa sozinha do verde.</figcaption></figure>
+      <figure><div class="ladrilho"><div class="lampada"></div><div class="sombra"></div><img src="../design/assets/mesa/teste-marmore.png" alt="Mármore sobre o feltro" width="884" height="631"></div><figcaption><b>Mármore, sem nada:</b> lê, melhor do que eu temia: os veios claros e o filete branco separam o tabuleiro. Mas a moldura fica a um tom do feltro e perde o peso de objeto.</figcaption></figure>
+      <figure><div class="ladrilho remedio"><div class="lampada"></div><div class="sombra"></div><img src="../design/assets/mesa/teste-marmore.png" alt="Mármore com luz de borda" width="884" height="631"></div><figcaption><b>Mármore com o conserto:</b> um fio de luz pega a quina da moldura e devolve o volume. No jogo seria uma luz de recorte na cena 3D, não um contorno em CSS. Subir a lâmpada também foi testado e deixa o feltro oliva, então não entra. <i class="tag inl" data-t="V" title="Ajuste de luz em view/scene.js quando o tabuleiro for Mármore (ou sempre). Não muda rede nem APK.">V</i></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="custos">
+    <h2>Custos e dependências por elemento</h2>
+    <p>P = horas a 1 dia · M = 2 a 4 dias · G = 1 semana ou mais. As etiquetas dizem o que destrava cada item: <b>V</b> só HTML/CSS/JS do jogo; <b>N</b> APK novo; <b>P</b> protocolo ou rede; <b>S</b> pipeline de sets.</p>
+    <table>
+      <thead><tr><th>Custo</th><th>Etiqueta</th><th>Elemento</th><th>Depende de / risco</th></tr></thead>
+      <tbody>
+        <tr class="grupo-t"><td colspan="4">Base da direção (vale para todas as telas)</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Tokens: 6 cores, 2 fontes (59 KB), escala de 5 tamanhos, 2 curvas e 3 durações</td><td>Embutir os woff2 no site e no APK; OFL nos créditos. Sem CDN.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Feltro (ruído SVG estático) e lâmpada (degradê radial) atrás do canvas</td><td>O fundo da cena 3D tem de ficar transparente ou da cor do feltro; hoje é o cinza <code>rgb(35,38,45)</code>.</td></tr>
+        <tr><td class="c">M</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Componentes: cartão de jogador, chip, folha de papel, botão de latão, ficha</td><td>Substituem o botão único com borda de 1 px. Trabalho em <code>styles.css</code> e <code>ui.js</code>.</td></tr>
+        <tr class="grupo-t"><td colspan="4">1. Sala e convite</td></tr>
+        <tr><td class="c">M</td><td class="e"><i class="tag inl" data-t="V">V</i><i class="tag inl" data-t="S">S</i></td><td>Montagem de papel na SALA: imagem fixa do tabuleiro, 16 silhuetas suas, 16 fantasmas da outra pessoa, 16 silhuetas dela que pousam; desenho dos celulares no lugar vago</td><td>Só <code>transform</code> e <code>opacity</code>. <b>Medir <code>stats.maxGap</code> do tick no Android real</b> com e sem a animação antes de adotar. As posições das casas saem de uma homografia (4 cantos medidos no render). Os fantasmas usam o Clássico, porque o set de quem vem ainda não é conhecido.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>QR atrás do chip "Mostrar QR", com folha; "Copiar link"; código e URL saem</td><td>Nada. Nos casos sem NFC (navegador, iPhone anfitrião, NFC desligado) o QR volta para o centro.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Lugar vago → cartão da Ana; peças dela caem no set dela</td><td>Evento de presença que já existe. O set dela no instante da entrada pode ainda não ser conhecido: usar o set padrão e trocar no lobby.</td></tr>
+        <tr><td class="c">M</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Emenda SALA → cerimônia: cartões deslizam para o lugar do HUD e o papel vira 3D</td><td>Coreografar com a cerimônia 3D atual (<code>view3d</code>), com o painel do lobby entrando só depois que o tabuleiro assenta.</td></tr>
+        <tr><td class="c">M</td><td class="e"><i class="tag inl" data-t="N">N</i></td><td>Brilho no instante do toque NFC (não está no mockup de propósito)</td><td>O HCE não avisa o JS quando a etiqueta é lida. Precisa de um evento novo na ponte nativa.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="P">P</i><i class="tag inl" data-t="S">S</i></td><td>Convite com o nome de quem chamou e o rei do set dele, e um botão só</td><td>Ler o nome da presença da sala antes do ENTRAR, sem pôr o nome na URL. Precisa de um render do rei por set.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Prévia do link (favicon, Open Graph) para o plano B no WhatsApp</td><td>Fora do mockup, mas faz parte da mesma jornada do convidado.</td></tr>
+        <tr class="grupo-t"><td colspan="4">2. Partida</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Cartões encostados no tabuleiro, ficha de latão da vez, lâmpada que muda de lado</td><td>Substitui a faixa SUA VEZ. Aproveitar a batida da faixa atual como "respiração" da ficha se a pessoa ficar parada mais de 20 s.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Câmera a 50° no retrato (hoje o padrão é 39°)</td><td>Fica dentro dos limites de <code>view/camera.js</code> (20–85°). O tabuleiro ganha cerca de 13% de altura e a fileira do fundo fica mais fácil de tocar. Risco: muda a sensação do F1; quem preferir 39° ajusta a câmera como hoje.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Faixa de lacre do xeque, 1,9 s no total</td><td>Camada de UI sobre a borda do tabuleiro, sem 3D novo. Em movimento reduzido não aparece; o texto no cartão e na linha do último lance basta.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Xeque como pico: brilho de lacre no rei, tranco curto da tela, texto, som; <code>vibrate</code> no Android</td><td>O tremor do rei e o brilho vermelho já existem no 3D; aqui entra só a camada de UI. O iPhone não vibra, então o texto é obrigatório.</td></tr>
+        <tr><td class="c">M</td><td class="e"><i class="tag inl" data-t="S">S</i></td><td>Capturas como fileira de silhuetas no set de quem perdeu a peça, com "+N" de quem está na frente</td><td>Uma silhueta por peça e por set, gerada pelo pipeline. Até lá, usar as do Clássico para todos.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Linha "último lance" em linguagem de gente</td><td>Nome da peça em português a partir do lance que já existe.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>⋯ como folha curta em 2 grupos; Desistir em lacre; Diagnóstico sai</td><td>A confirmação de Desistir também inverte: Cancelar vira o primário.</td></tr>
+        <tr class="grupo-t"><td colspan="4">3. Fim</td></tr>
+        <tr><td class="c">M</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Três tempos (impacto → resultado → placa e Revanche), vitória e derrota diferentes</td><td>A queda do rei já existe no 3D. O spot de luz precisa da posição do rei na tela (projetar a casa pela câmera, uma vez). Pular com um toque.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Placa de ébano gravado com algarismo que rola; Revanche com a cor da próxima partida; "Ver o tabuleiro"</td><td>Algarismos da Fraunces em casas de largura fixa, porque a fonte não tem <code>tnum</code>. A troca de cores já existe (<code>match.js</code>); "Ver o tabuleiro" só esconde a camada do FIM.</td></tr>
+        <tr><td class="c">P</td><td class="e"><i class="tag inl" data-t="V">V</i></td><td>Luz de recorte na moldura quando o tabuleiro for Mármore</td><td>Ajuste de luz em <code>view/scene.js</code>. Ver o teste de choque acima.</td></tr>
+        <tr><td class="c">M</td><td class="e"><i class="tag inl" data-t="P">P</i></td><td>Placar da dupla confiável</td><td>Hoje o histórico soma por nome e pega partidas de outras pessoas. Precisa de id de jogador ou de dupla no registro da partida.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="sacr">
+    <div>
+      <h2>O que esta direção sacrifica</h2>
+      <ul>
+        <li><b>A personalidade de cada set fora do tabuleiro.</b> O Brinquedo continua elástico no 3D, mas o app em volta é sempre o clube sóbrio. Quem escolhe o Brinquedo encontra a UI séria.</li>
+        <li><b>Leveza e cara de app moderno.</b> Serifa, papel e ébano puxam para o "clássico". Para quem joga pela graça, pode soar formal demais.</li>
+        <li><b>Contraste no claro.</b> O feltro escuro some no sol. Não há modo claro previsto.</li>
+        <li><b>Velocidade.</b> Movimento pesado é mais lento por definição. Na terceira revanche da noite, os três tempos do FIM precisam encurtar ou ser pulados com um toque.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Ponto de menor confiança</h2>
+      <p>Que a montagem de papel na SALA não atrase o tick de 250 ms do NFC num Android médio. A teoria diz que <code>transform</code> e <code>opacity</code> rodam no compositor, mas a primeira rasterização das 48 silhuetas e da imagem do tabuleiro passa pela thread principal, ao lado do canvas WebGL. Isso não foi medido. Se atrasar, o recuo é juntar o tabuleiro, as suas peças e os fantasmas numa imagem estática só e animar apenas a opacidade dos fantasmas e o desenho dos celulares.</p>
+    </div>
+  </section>
+
+  <footer>Renders: gerados pelo próprio jogo (<code>ns.view3d</code>), Clássico/Mármore do Poly Haven "Chess Set" (CC0), Brinquedo e Madeira procedurais. Fontes: Fraunces e Hanken Grotesk, SIL OFL 1.1, auto-hospedadas. Sons: ZzFX (MIT, Frank Force), com os parâmetros do jogo. Silhuetas e ícones desenhados para este projeto. QR ilustrativo.</footer>
+</div>
+
+<script src="../design/assets/zzfx.js"></script>
+<script>
+'use strict';
+const SQ = {"a1":[15.52,80.75,9.84],"a2":[16.68,69.06,9.51],"a3":[17.77,58.14,9.2],"a4":[18.78,47.9,8.91],"a5":[19.74,38.29,8.64],"a6":[20.64,29.25,8.38],"a7":[21.48,20.73,8.14],"a8":[22.28,12.69,7.91],"b1":[25.36,80.75,9.84],"b2":[26.19,69.06,9.51],"b3":[26.97,58.14,9.2],"b4":[27.69,47.9,8.91],"b5":[28.37,38.29,8.63],"b6":[29.02,29.25,8.38],"b7":[29.62,20.73,8.14],"b8":[30.19,12.69,7.91],"c1":[35.2,80.74,9.84],"c2":[35.7,69.06,9.51],"c3":[36.16,58.13,9.2],"c4":[36.6,47.9,8.91],"c5":[37.01,38.29,8.63],"c6":[37.39,29.25,8.38],"c7":[37.76,20.73,8.14],"c8":[38.1,12.69,7.91],"d1":[45.03,80.73,9.83],"d2":[45.2,69.05,9.5],"d3":[45.36,58.13,9.19],"d4":[45.5,47.9,8.9],"d5":[45.64,38.29,8.63],"d6":[45.77,29.25,8.38],"d7":[45.89,20.73,8.13],"d8":[46.01,12.69,7.91],"e1":[54.87,80.73,9.83],"e2":[54.7,69.05,9.5],"e3":[54.55,58.13,9.19],"e4":[54.41,47.89,8.9],"e5":[54.27,38.29,8.63],"e6":[54.14,29.25,8.37],"e7":[54.02,20.73,8.13],"e8":[53.91,12.69,7.91],"f1":[64.7,80.72,9.83],"f2":[64.2,69.04,9.5],"f3":[63.74,58.12,9.19],"f4":[63.31,47.89,8.9],"f5":[62.9,38.28,8.63],"f6":[62.52,29.25,8.37],"f7":[62.16,20.73,8.13],"f8":[61.82,12.69,7.9],"g1":[74.53,80.72,9.83],"g2":[73.7,69.04,9.5],"g3":[72.93,58.12,9.19],"g4":[72.21,47.89,8.9],"g5":[71.53,38.28,8.63],"g6":[70.89,29.25,8.37],"g7":[70.29,20.73,8.13],"g8":[69.72,12.69,7.9],"h1":[84.35,80.71,9.83],"h2":[83.2,69.03,9.5],"h3":[82.12,58.12,9.19],"h4":[81.11,47.89,8.9],"h5":[80.15,38.28,8.63],"h6":[79.26,29.25,8.37],"h7":[78.42,20.73,8.13],"h8":[77.62,12.7,7.9]};
+const RM = () => document.body.classList.contains('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ── som (zzfx, parâmetros do jogo: src/audio.js) ── */
+const SONS = {
+  classico: {
+    land: [1.6, .05, 150, 0, .005, .07, 1, 1.8, -6, 0, 0, 0, 0, .3, 0, 0, 0, .6, .015, 0, -1400],
+    check: [1.5, 0, 220, 0, .12, .1, 1, 1.5, 0, 0, 0, 0, .11, .2, 0, 0, 0, .7, .01, 0, -1800],
+    mate: [1.4, 0, 82, .01, .35, .9, 0, 1, -.5, 0, 0, 0, 0, 0, 0, 0, .12, .5, .1, 0, -600],
+    turn: [.45, 0, 600, 0, 0, .04, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, .01, 0, -2500],
+    assemble: [.7, 0, 196, .01, .12, .35, 1, 1, 0, 0, 98, .08, .1, 0, 0, 0, .05, .7, .04],
+    ready: [.7, 0, 392, .005, .05, .25, 0, 1, 0, 0, 196, .07, 0, 0, 0, 0, 0, .6, .03],
+    ui: [.4, 0, 300, 0, 0, .025, 1, 1, 0, 0, 0, 0, 0, .5, 0, 0, 0, 1, .005, 0, -2000],
+  },
+  brinquedo: {
+    land: [1, .05, 420, 0, .03, .14, 0, 1, 18, 0, 0, 0, 0, 0, 12, 0, 0, .7, .02],
+    assemble: [.8, 0, 523, 0, .1, .3, 0, 1, 0, 0, 262, .06, .08, 0, 0, 0, 0, .7, .03],
+  },
+};
+let actx = null; const cache = new Map();
+function ligarSom() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); }
+function tocar(set, nome, vol = .7) {
+  if (!actx) return;
+  const k = set + '.' + nome; let b = cache.get(k);
+  if (!b) { b = zzfxBuffer(actx, ...SONS[set][nome]); cache.set(k, b); }
+  const s = actx.createBufferSource(); s.buffer = b; const g = actx.createGain(); g.gain.value = vol; s.connect(g).connect(actx.destination); s.start();
+}
+
+/* ── sequências: passos com tempo; um passo pode tocar som se a sequência tiver o som ── */
+const seqs = {};
+function Seq(id, passos, ciclo, el) { this.id = id; this.el = el || id; this.passos = passos; this.ciclo = ciclo; this.gen = 0; this.timers = []; this.som = false; seqs[id] = this; }
+Seq.prototype.parar = function () { this.gen++; this.timers.forEach(clearTimeout); this.timers = []; };
+Seq.prototype.aplicar = function (ate) { // estado final de um passo, sem transição
+  const root = document.getElementById(this.el); root.classList.add('instante');
+  for (const p of this.passos) { p.f(true); if (p.n === ate) break; }
+  root.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => {
+    root.classList.remove('instante');
+    // estado final de verdade: animações finitas não podem recomeçar quando a duração volta ao normal
+    root.getAnimations({ subtree: true }).forEach((a) => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (e) {} });
+  }));
+};
+Seq.prototype.tocar = function (comSom) {
+  Object.values(seqs).forEach((o) => { if (o !== this && o.el === this.el) o.parar(); });
+  this.parar(); const g = this.gen; this.som = !!comSom;
+  this.aplicar(this.passos[0].n);
+  const lento = RM() ? 1.4 : 1;
+  for (const p of this.passos.slice(1)) {
+    this.timers.push(setTimeout(() => { if (g !== this.gen) return; p.f(false); if (p.s && this.som) tocar(...p.s); }, p.t * lento));
+  }
+  if (this.ciclo && !RM()) this.timers.push(setTimeout(() => { if (g === this.gen) this.tocar(false); }, this.ciclo));
+};
+const set = (el, k, v) => { el.dataset[k] = v; };
+function dedo(id, x, y) { const d = document.getElementById(id); d.style.left = x + 'px'; d.style.top = y + 'px'; d.classList.remove('vai'); void d.offsetWidth; d.classList.add('vai'); }
+function toque(el) { el.classList.add('toque'); setTimeout(() => el.classList.remove('toque'), 160); }
+
+/* ── SALA: silhuetas de papel nas casas (posições pela homografia do render) ── */
+(function montar() {
+  const dio = document.getElementById('diorama');
+  const ordem = ['torre', 'cavalo', 'bispo', 'dama', 'rei', 'bispo', 'cavalo', 'torre'];
+  const add = (sq, tipo, lado, i) => {
+    const [x, y, w] = SQ[sq]; const r = +sq[1];
+    const el = document.createElement('div'); el.className = 'recorte ' + lado;
+    el.style.cssText = `left:${x}%;top:${y}%;width:${w * 1.22}%;z-index:${10 - r};--d:${i * 38}ms`;
+    const id = lado === 'b' ? tipo : 'brinquedo-' + tipo;
+    const fill = lado === 'b' ? '#EEE5D0' : '#26211C';
+    const stroke = lado === 'b' ? 'rgba(38,33,28,.35)' : 'rgba(238,229,208,.45)';
+    el.innerHTML = `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="94" rx="24" ry="5" fill="rgba(0,0,0,.35)"/><use href="#${id}" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/></svg>`;
+    dio.appendChild(el);
+  };
+  let i = 0;
+  for (let f = 0; f < 8; f++) add('abcdefgh'[f] + 1, ordem[f], 'b', i++);
+  for (let f = 0; f < 8; f++) add('abcdefgh'[f] + 2, 'peao', 'b', i++);
+  i = 0;
+  for (let f = 0; f < 8; f++) add('abcdefgh'[f] + 8, ordem[f], 'p', i++);
+  for (let f = 0; f < 8; f++) add('abcdefgh'[f] + 7, 'peao', 'p', i++);
+  // fantasmas: as 16 peças de quem vem, em papel a 25% com contorno fino (lê no claro e no escuro da madeira)
+  let j = 0;
+  const fant = (sq, tipo) => {
+    const [x, y, w] = SQ[sq]; const r = +sq[1];
+    const el = document.createElement('div'); el.className = 'fantasma';
+    el.style.cssText = `left:${x}%;top:${y}%;width:${w * 1.22}%;z-index:${10 - r};--d:${500 + j++ * 30}ms`;
+    el.innerHTML = `<svg viewBox="0 0 100 100"><use href="#${tipo}" fill="rgba(238,229,208,.25)" stroke="rgba(238,229,208,.8)" stroke-width="2" stroke-dasharray="3.4 2.4"/></svg>`;
+    dio.appendChild(el);
+  };
+  for (let f = 0; f < 8; f++) fant('abcdefgh'[f] + 8, ordem[f]);
+  for (let f = 0; f < 8; f++) fant('abcdefgh'[f] + 7, 'peao');
+  // QR ilustrativo (padrão determinístico com os 3 quadrados de posição)
+  const qr = document.getElementById('qr'); let s = 7, d = '';
+  const fin = (x, y) => x < 8 && y < 8 || x > 20 && y < 8 || x < 8 && y > 20;
+  for (let y = 0; y < 29; y++) for (let x = 0; x < 29; x++) {
+    if (fin(x, y)) continue;
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    if ((s >> 16) % 100 < 48) d += `M${x} ${y}h1v1h-1z`;
+  }
+  const f3 = (x, y) => `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z`;
+  qr.innerHTML = `<path fill="#26211C" fill-rule="evenodd" d="${d}${f3(0, 0)}${f3(22, 0)}${f3(0, 22)}"/>`;
+})();
+
+const $ = (id) => document.getElementById(id);
+const sala = $('sala'), conv = $('convidado'), passosG = $('passos-g');
+function g(k) { conv.dataset.g = k; passosG.querySelectorAll('li').forEach((li) => li.classList.toggle('agora', li.dataset.k === k)); }
+new Seq('sala', [
+  { n: 'inicio', t: 0, f: () => { set(sala, 'f', 'espera'); set(sala, 'b', '0'); set(sala, 'p', '0'); set(sala, 'qr', '0'); set(sala, 'pr', '0'); g('inicio'); } },
+  { n: 'montando', t: 300, s: ['classico', 'assemble'], f: () => set(sala, 'b', '1') },
+  { n: 'espera', t: 1600, f: () => {} },
+  { n: 'g-notif', t: 2600, f: () => g('notif') },
+  { n: 'g-convite', t: 3900, f: (i) => { if (!i) dedo('dedo-g', 196, 96); g('convite'); } },
+  { n: 'g-sentar', t: 5400, f: (i) => { if (!i) { dedo('dedo-g', 196, 700); toque($('b-sentar')); } } },
+  { n: 'entrou', t: 6000, s: ['classico', 'ready'], f: () => { set(sala, 'f', 'entrou'); g('mesa'); } },
+  { n: 'pecas-ana', t: 6500, s: ['brinquedo', 'assemble'], f: () => set(sala, 'p', '1') },
+  { n: 'cerimonia', t: 8600, s: ['classico', 'land'], f: () => set(sala, 'f', 'cerimonia') },
+  { n: 'pronta', t: 9900, f: () => set(sala, 'pr', '1') },
+], 14000);
+// plano B, fora do laço principal: o chip abre a folha do QR e fecha
+new Seq('sala-qr', [
+  { n: 'qr-0', t: 0, f: () => { seqs.sala.parar(); seqs.sala.aplicar('espera'); g('inicio'); } },
+  { n: 'qr', t: 700, s: ['classico', 'ui'], f: (i) => { if (!i) { dedo('dedo-sala', 92, 790); toque($('chip-qr')); } set(sala, 'qr', '1'); } },
+  { n: 'qr-fecha', t: 3900, f: (i) => { if (!i) dedo('dedo-sala', 236, 806); set(sala, 'qr', '0'); } },
+], 0, 'sala');
+
+const part = $('partida'), brilho = $('brilho-x');
+// brilho de xeque sobre e1 (coordenadas do render)
+brilho.style.left = SQ.e1[0] + '%'; brilho.style.top = SQ.e1[1] + '%';
+new Seq('partida', [
+  { n: 'vez-ana', t: 0, f: () => { set(part, 'v', 'ana'); set(part, 'x', '0'); set(part, 'm', '0'); set(part, 'tremor', '0'); } },
+  { n: 'lance-ana', t: 2200, s: ['brinquedo', 'land'], f: () => set(part, 'x', '1') },
+  { n: 'xeque', t: 2420, s: ['classico', 'check'], f: (i) => { set(part, 'v', 'tiago'); if (!i) { set(part, 'tremor', '1'); if (seqs.partida.som && navigator.vibrate) try { navigator.vibrate([35, 50, 35]); } catch (e) {} } } },
+  { n: 'menu', t: 6000, s: ['classico', 'ui'], f: (i) => { if (!i) { dedo('dedo-partida', 353, 72); toque($('b-mais')); } set(part, 'tremor', '0'); set(part, 'm', '1'); } },
+  { n: 'menu-fecha', t: 9400, f: (i) => { if (!i) { dedo('dedo-partida', 196, 790); toque($('b-voltar')); } set(part, 'm', '0'); } },
+], 12000);
+
+const fim = $('fim');
+new Seq('fim', [
+  { n: 'b0', t: 0, f: () => { set(fim, 'b', '0'); set(fim, 'baque', '0'); set(fim, 'rola', '0'); set(fim, 'c', '0'); set(fim, 'sheen', '0'); } },
+  { n: 'impacto', t: 250, s: ['classico', 'mate'], f: (i) => { set(fim, 'b', '1'); if (!i) set(fim, 'baque', '1'); } },
+  { n: 'resultado', t: 1500, f: () => set(fim, 'b', '2') },
+  { n: 'placa', t: 2800, s: ['classico', 'land'], f: () => set(fim, 'b', '3') },
+  { n: 'rola', t: 3500, s: ['classico', 'turn'], f: () => set(fim, 'rola', '1') },
+  { n: 'proximo', t: 4100, s: ['classico', 'ready'], f: (i) => { set(fim, 'c', '1'); if (!i) set(fim, 'sheen', '1'); } },
+], 11000);
+
+/* ── controles ── */
+document.querySelectorAll('[data-play-qr]').forEach((b) => b.addEventListener('click', () => { ligarSom(); seqs.sala.som = false; seqs['sala-qr'].tocar(true); }));
+document.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', () => {
+  ligarSom(); Object.values(seqs).forEach((s) => { s.som = false; }); seqs[b.dataset.play].tocar(true);
+}));
+document.querySelectorAll('[data-rever]').forEach((b) => b.addEventListener('click', () => seqs[b.dataset.rever].tocar(!!actx && seqs[b.dataset.rever].som)));
+document.querySelectorAll('[data-lado]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-lado]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  fim.dataset.lado = b.dataset.lado; seqs.fim.tocar(!!actx);
+}));
+$('b-etq').addEventListener('click', (e) => { const on = document.body.classList.toggle('etiquetas'); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.textContent = on ? 'Esconder etiquetas' : 'Mostrar etiquetas'; });
+$('b-rm').addEventListener('click', (e) => { const on = document.body.classList.toggle('rm'); e.currentTarget.setAttribute('aria-pressed', on); iniciar(); });
+
+/* ── escala das molduras: 3 lado a lado no desktop, 1 por vez no celular ── */
+function escala() {
+  const W = document.documentElement.clientWidth; let z;
+  if (W < 800) z = Math.min(1, W / 393);
+  else z = Math.min(1, (Math.min(W, 1340) - 56 - 44) / (3 * 413));
+  document.documentElement.style.setProperty('--z', z.toFixed(4));
+}
+addEventListener('resize', escala); escala();
+
+/* ── início: em movimento reduzido nada roda sozinho; cada tela mostra o estado-chave ── */
+function iniciar() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('rm') === '1') document.body.classList.add('rm');
+  if (q.get('etiquetas') === '1') { document.body.classList.add('etiquetas'); $('b-etq').setAttribute('aria-pressed', 'true'); $('b-etq').textContent = 'Esconder etiquetas'; }
+  if (q.get('lado')) { fim.dataset.lado = q.get('lado'); document.querySelectorAll('[data-lado]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.lado === q.get('lado'))); }
+  const quadro = q.get('quadro'); // ex.: sala:entrou,partida:xeque,fim:proximo
+  if (quadro) { Object.values(seqs).forEach((s) => s.parar()); quadro.split(',').forEach((p) => { const [k, n] = p.split(':'); seqs[k].aplicar(n); }); return; }
+  if (RM()) { Object.values(seqs).forEach((s) => s.parar()); seqs.sala.aplicar('espera'); seqs.partida.aplicar('xeque'); seqs.fim.aplicar('proximo'); return; }
+  Object.values(seqs).forEach((s) => { if (s.ciclo) s.tocar(false); });
+}
+iniciar();
+</script>
+</body>
+</html>

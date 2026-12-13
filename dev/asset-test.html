@@ -4,15 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Xadrez 3D · bancada dos sets e tabuleiros</title>
-  <!-- Dev bench for the F3 sets and boards: the raw files made by
-       tools/prep-classico.mjs (pecas-v1.glb, marmore-v1.glb) and the game's
-       registry (src/sets/registry.js: Clássico + Brinquedo, Madeira + Mármore).
+  <!-- Dev bench for the sets and boards (F3; generic since F5): every set of
+       src/sets/manifest.js (through src/sets/registry.js), the raw .glb files
+       of the glb sets and marmore-v1.glb, and the boards Madeira + Mármore.
        Checks the conventions (names, pivots, heights, knight facing, board
-       top, 8x8 grid, progress, errors, idempotence, triangles) and lays out
+       top, 8x8 grid, progress, errors, idempotence) and each set's budget from
+       pipeline-sets/_config/orcamento-tecnico.md (tools/orcamento.mjs), and lays out
        the initial position with the game's light, in a fixed 393x852 portrait
        frame, camera 39° / FOV 32. URL: ?set= / ?w=&b= / ?board= / ?orient=b /
        ?hud=0 / ?checks=0 (see asset-test.js).
-       Reports window.__assetTest = {ok, done, sizes, triangles, errors, checks}. -->
+       Reports window.__assetTest = {ok, done, sizes, triangles, errors, checks, budget}. -->
   <style>
     html, body { margin: 0; height: 100%; background: #111; color: #eee;
       font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
@@ -41,6 +42,6 @@
       window.__assetTest.errors.push(String(e.reason && (e.reason.stack || e.reason.message) || e.reason));
     });
   </script>
-  <script type="module" src="asset-test.js?v=f4b"></script>
+  <script type="module" src="asset-test.js?v=f4c"></script>
 </body>
 </html>

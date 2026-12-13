@@ -1,53 +1,75 @@
-// asset-test.js — bench for the F3 sets and boards (dev only, ES module).
+// asset-test.js — bench for the sets and boards (dev only, ES module). F3, F5.
 //
-// Part A, the raw files made by tools/prep-classico.mjs:
-//   assets/classico/pecas-v1.glb (12 template nodes p_w..k_b) and
-//   assets/tabuleiros/marmore-v1.glb (node "board"):
+// F5: GENERIC. The sets come from the manifest (src/sets/manifest.js, through
+// the registry: sets.list / sets.manifest); no set id is written here. Every
+// set is checked against the conventions AND the technical budget of
+// pipeline-sets/_config/orcamento-tecnico.md (read at run time and parsed by
+// tools/orcamento.mjs, the same reader tools/prep-set.mjs uses: one source for
+// the pipeline, the prep script and the bench). A new set shows up here by itself.
+//
+// Part A, the raw .glb files: every set of kind 'glb' in the manifest (12
+//   template nodes p_w..k_b) and assets/tabuleiros/marmore-v1.glb (node "board"):
 //   - the 12 names exist, each node has an identity transform;
 //   - pivot at the base centre (bbox min y = 0, foot centred on x = z = 0);
-//   - king ~1.35 squares tall; white knight looks to -z, black to +z;
+//   - king 1.35 squares tall (the prep scripts' target); white knight looks to
+//     -z, black to +z;
 //   - board top at y = 0, centred, 8 squares fit inside it.
 // Part B, the game's registry (src/sets/registry.js = ns.sets / ns.boards):
-//   - lists, nothing downloaded at import, real progress, idempotent load,
-//     error status + Portuguese message + retry (fetch made to fail once),
-//     stalled download (fake fetch that goes silent) rejects instead of hanging;
-//   - per set (Clássico, Brinquedo): 12 pieces, base on y=0, foot centred,
-//     userData.height, heights in order, knight facing, triangles, shared
-//     geometry/material between clones, motion;
+//   - lists = manifest, nothing downloaded at import, real progress,
+//     idempotent load, error status + Portuguese message + retry (fetch made to
+//     fail once), stalled download rejects instead of hanging (first glb set);
+//   - per set: 12 pieces, base on y=0, foot centred, userData.height, heights
+//     in order, knight facing, shared geometry/material between clones, the
+//     motion profile the manifest asks for, particle kinds that exist, the 8
+//     voices, and the budget (orc_<set>_<item>: triangles, vertices, KB,
+//     material families, meshes per piece, foot, width, king height, pawn /
+//     king, king / queen, move / capture / check / mate durations, particles,
+//     sound lengths). An item between the meta and the teto (or above a meta
+//     with no teto), or outside a shape rule of section 6, passes only with a
+//     written reason in the manifest's `budget` field; above the teto / at the
+//     bloqueio it fails;
 //   - per board (Madeira, Mármore): build(renderer) shape, top at y=0, and the
 //     8x8 grid seen from above (a1 dark, light/dark edges on the integer lines).
 // Part C: one scene, initial position with the game's light v2 and blob
 //   shadows, 393x852 portrait, camera 39° / FOV 32.
-//   URL: ?set=classico|brinquedo (both colours) or ?w=..&b=.., ?board=madeira|marmore,
+//   URL: ?set=<id> (both colours) or ?w=..&b=.., ?board=madeira|marmore,
 //   ?orient=b (black's view), ?hud=0 (clean screenshot), ?checks=0 (skip A/B).
 //   Console: __assetTest.show({w, b, board, orient}) re-lays the scene;
-//   __assetTest.look(x, y, z, tx, ty, tz) moves the camera, look() restores it.
-// Result: window.__assetTest = {ok, done, sizes, triangles, errors, checks, ...}.
+//   __assetTest.look(x, y, z, tx, ty, tz) moves the camera, look() restores it;
+//   __assetTest.lineup({set}) the 6 types side by side.
+// Result: window.__assetTest = {ok, done, sizes, triangles, errors, checks,
+//   budget: {limits, sets: {<id>: {<item>: {value, level, reason?}}}}, ...}.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { sets, boards } from '../src/sets/registry.js?v=f4b';
-import { loadGlb, CLASSICO_BYTES } from '../src/sets/classico.js?v=f4b';
+import { sets, boards } from '../src/sets/registry.js?v=f4c';
+import { loadGlb } from '../src/sets/classico.js?v=f4c';
+import { profileOf, measureProfile } from '../src/view/motion.js?v=f4c';
+import { kindNames } from '../src/view/fx.js?v=f4c';
+import { parseBudget, levelOf, BUDGET_PATH } from '../tools/orcamento.mjs?v=f4c';
 
 const T = window.__assetTest;
 const hud = document.getElementById('hud');
 const Q = new URLSearchParams(location.search);
 
-const URLS = {
-  pieces: '../assets/classico/pecas-v1.glb',
-  board: '../assets/tabuleiros/marmore-v1.glb',
-};
+const MANIFEST = sets.manifest;
+const fullDef = (d) => sets.def(d.id);   // `base` resolved as the registry does
+const GLB_SETS = MANIFEST.map(fullDef).filter((d) => d.kind === 'glb');
+const BOARD_URL = '../assets/tabuleiros/marmore-v1.glb';
+const BUDGET_URL = '../' + BUDGET_PATH;
 const NAMES = ['p_w', 'n_w', 'b_w', 'r_w', 'q_w', 'k_w', 'p_b', 'n_b', 'b_b', 'r_b', 'q_b', 'k_b'];
 const TYPES = ['p', 'n', 'b', 'r', 'q', 'k'];
+const SOUNDS = ['land', 'capture', 'check', 'mate', 'turn', 'assemble', 'ready', 'ui'];
 const BACK_RANK = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+const PER_SIDE = { p: 8, n: 2, b: 2, r: 2, q: 1, k: 1 };
 const W = 393, H = 852;                 // portrait phone frame (CSS px)
 const FOV = 32, ELEV = 39;              // as the game
 const LIGHT = { env: 0.5, key: 2.6, fill: 0.45 };
 const FIT_HALF = 4.2;                   // as the spike: 8 squares + a sliver of the frame
 const FIT_NDC = 0.98;
 const PIECE_TOP_FIT = 1.45;
-const BRINQUEDO_MAX_TRI = 3000;
+const KING_PREP_H = 1.35;               // tools/prep-*.mjs target
 
 // a1 = (-3.5, 0, +3.5); file f = 0..7 -> x, rank r = 0..7 -> z.
 const squareToXZ = (f, r) => [f - 3.5, 3.5 - r];
@@ -55,6 +77,40 @@ const squareToXZ = (f, r) => [f - 3.5, 3.5 - r];
 function check(name, cond, detail) {
   T.checks[name] = { ok: !!cond, detail };
   if (!cond) T.errors.push(`check ${name} falhou: ${detail}`);
+}
+
+const fileName = (u) => String(u).replace(/[?#].*$/, '').replace(/^.*\//, '');
+
+// ---------------------------------------------------------------- the budget (orcamento-tecnico.md)
+
+let BUDGET = null;
+// One budget item of one set -> a check. Passes at 'meta'; at 'teto' only with
+// a reason in the manifest's `budget` field; fails above.
+function budgetItem(def, key, value, level, detail) {
+  const reason = def.budget && typeof def.budget[key] === 'string' && def.budget[key] ? def.budget[key] : null;
+  // 'fora da regra' (section 6) also passes with a reason: a set made before
+  // the rule (the Clássico's king / queen) is recorded, not silently accepted.
+  const ok = level === 'meta' || level === 'ok' || ((level === 'teto' || level === 'fora da regra') && !!reason);
+  T.budget.sets[def.id] = T.budget.sets[def.id] || {};
+  T.budget.sets[def.id][key] = { value, level, ...(reason ? { reason } : {}) };
+  check(`orc_${def.id}_${key}`, ok, `${detail} → ${level}${(level === 'teto' || level === 'fora da regra') && !reason ? ' sem justificativa no manifesto (budget.' + key + ')' : ''}${reason ? ' (justificado)' : ''}`);
+}
+function budgetNum(def, key, value, unit = '') {
+  const L = BUDGET.limits[key];
+  if (!L) { check(`orc_${def.id}_${key}`, false, 'linha do orçamento não encontrada'); return; }
+  const lim = `meta ${L.meta ?? '-'}${L.teto !== null ? ' · teto ' + L.teto : ''}${L.bloqueio !== null ? ' · bloqueio > ' + L.bloqueio : ''}`;
+  budgetItem(def, key, value, levelOf(value, L), `${value}${unit} (${lim})`);
+}
+function budgetRule(def, key, value, ok, rule) {
+  budgetItem(def, key, value, ok ? 'ok' : 'fora da regra', `${value} (${rule})`);
+}
+
+async function loadBudget() {
+  const res = await fetch(BUDGET_URL, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`${BUDGET_URL}: HTTP ${res.status}`);
+  const b = parseBudget(await res.text());
+  check('orcamento', b.problems.length === 0, b.problems.length ? 'linhas não encontradas: ' + b.problems.join('; ') : `${Object.keys(b.limits).length} linhas lidas de orcamento-tecnico.md`);
+  return b;
 }
 
 // ---------------------------------------------------------------- renderer + scene
@@ -181,32 +237,46 @@ function measure(obj) {
 
 const r3 = (x) => +x.toFixed(3);
 
+
 // ---------------------------------------------------------------- Part A: raw files
 
 async function partA() {
   const t0 = performance.now();
-  const [pg, bg] = await Promise.all([loadGlbRaw(URLS.pieces, 'pieces'), loadGlbRaw(URLS.board, 'board')]);
+  const files = [...new Set(GLB_SETS.map((d) => d.file))];
+  const [bg, ...pgs] = await Promise.all([loadGlbRaw(BOARD_URL, 'board'), ...files.map((f) => loadGlbRaw('../' + f, f))]);
   T.loadMs = Math.round(performance.now() - t0);
+  T.pivots = {};
+  T.triangles.perTemplate = {};
 
-  const tmpl = {};
-  for (const n of NAMES) tmpl[n] = pg.scene.getObjectByName(n);
-  const missing = NAMES.filter((n) => !tmpl[n]);
-  check('names', missing.length === 0, missing.length ? 'faltando ' + missing.join(',') : '12 nós');
-  if (missing.length) throw new Error('GLB de peças sem ' + missing.join(','));
-  check('identity', NAMES.every((n) => isIdentity(tmpl[n])), 'transform dos nós = identidade');
-
-  const pivots = {};
-  let pivotOk = true;
-  for (const n of NAMES) {
-    const m = measure(tmpl[n]);
-    pivots[n] = { minY: +m.minY.toFixed(5), cx: +m.cx.toFixed(5), cz: +m.cz.toFixed(5), h: +m.h.toFixed(4) };
-    if (Math.abs(m.minY) > 1e-3 || Math.hypot(m.cx, m.cz) > 1e-3) pivotOk = false;
-  }
-  T.pivots = pivots;
-  check('pivots', pivotOk, 'base em y=0 e pé centrado');
-  check('kingHeight', Math.abs(pivots.k_w.h - 1.35) < 0.01 && Math.abs(pivots.k_b.h - 1.35) < 0.01, `rei ${pivots.k_w.h}/${pivots.k_b.h}`);
-  const mzw = measure(tmpl.n_w).muzzleZ, mzb = measure(tmpl.n_b).muzzleZ;
-  check('knightFacing', mzw < 0 && mzb > 0, `focinho branco z=${mzw.toFixed(3)} (quer <0), preto z=${mzb.toFixed(3)} (quer >0)`);
+  files.forEach((file, i) => {
+    const pg = pgs[i];
+    const P = 'glb_' + fileName(file).replace(/\.glb$/, '') + '_' + GLB_SETS.find((d) => d.file === file).id + '_';
+    const tmpl = {};
+    for (const n of NAMES) tmpl[n] = pg.scene.getObjectByName(n);
+    const missing = NAMES.filter((n) => !tmpl[n]);
+    // manifest `bytes` = the real size (the progress bar when the server hides
+    // Content-Length; a stale number after re-running prep-set.mjs goes unseen otherwise).
+    const declared = [...new Set(GLB_SETS.filter((d) => d.file === file).map((d) => d.bytes))];
+    check(P + 'bytes', declared.length === 1 && declared[0] === T.sizes[file],
+      `manifesto ${declared.join('/')} B · arquivo ${T.sizes[file]} B`);
+    check(P + 'names', missing.length === 0, missing.length ? 'faltando ' + missing.join(',') : '12 nós');
+    if (missing.length) return;
+    check(P + 'identity', NAMES.every((n) => isIdentity(tmpl[n])), 'transform dos nós = identidade');
+    const pivots = {};
+    let pivotOk = true;
+    for (const n of NAMES) {
+      const m = measure(tmpl[n]);
+      pivots[n] = { minY: +m.minY.toFixed(5), cx: +m.cx.toFixed(5), cz: +m.cz.toFixed(5), h: +m.h.toFixed(4) };
+      if (Math.abs(m.minY) > 1e-3 || Math.hypot(m.cx, m.cz) > 1e-3) pivotOk = false;
+    }
+    T.pivots[file] = pivots;
+    check(P + 'pivots', pivotOk, 'base em y=0 e pé centrado');
+    check(P + 'kingHeight', Math.abs(pivots.k_w.h - KING_PREP_H) < 0.01 && Math.abs(pivots.k_b.h - KING_PREP_H) < 0.01, `rei ${pivots.k_w.h}/${pivots.k_b.h}`);
+    const mzw = measure(tmpl.n_w).muzzleZ, mzb = measure(tmpl.n_b).muzzleZ;
+    check(P + 'knightFacing', mzw < 0 && mzb > 0, `focinho branco z=${mzw.toFixed(3)} (quer <0), preto z=${mzb.toFixed(3)} (quer >0)`);
+    T.triangles['templates:' + file] = trianglesOf(pg.scene);
+    T.triangles.perTemplate[file] = Object.fromEntries(NAMES.map((n) => [n, trianglesOf(tmpl[n])]));
+  });
 
   const boardNode = bg.scene.getObjectByName('board');
   check('boardNode', !!boardNode, 'nó "board"');
@@ -215,10 +285,7 @@ async function partA() {
   check('boardCentred', Math.abs(bb.min.x + bb.max.x) < 1e-3 && Math.abs(bb.min.z + bb.max.z) < 1e-3, 'centrado');
   check('boardFits8', bb.max.x >= 4 && bb.max.z >= 4, `meia largura ${bb.max.x.toFixed(4)}`);
   T.boardHalf = +bb.max.x.toFixed(4);
-
-  T.triangles.piecesTemplates = trianglesOf(pg.scene);
   T.triangles.board = trianglesOf(bg.scene);
-  T.triangles.perTemplate = Object.fromEntries(NAMES.map((n) => [n, trianglesOf(tmpl[n])]));
 }
 
 // ---------------------------------------------------------------- Part B: registry
@@ -226,7 +293,7 @@ async function partA() {
 const glbFetches = (name) => performance.getEntriesByType('resource')
   .filter((e) => e.name.includes(name) && !e.name.includes('?bench'));
 
-async function stallCheck() {
+async function stallCheck(def) {
   const realFetch = window.fetch;
   const run = async (fake) => {
     window.fetch = fake;
@@ -235,7 +302,7 @@ async function stallCheck() {
     let msg = '';
     try {
       await Promise.race([
-        loadGlb('../assets/classico/pecas-v1.glb?stall', CLASSICO_BYTES, (p) => prog.push(p), { stallMs: 300 }),
+        loadGlb('../' + def.file + '?stall', def.bytes, (p) => prog.push(p), { stallMs: 300 }),
         new Promise((_, rej) => setTimeout(() => rej(new Error('TRAVOU (sem watchdog)')), 15000)),
       ]);
       msg = 'resolveu?!';
@@ -247,7 +314,7 @@ async function stallCheck() {
   try {
     const body = await run(() => Promise.resolve(new Response(
       new ReadableStream({ start(c) { c.enqueue(new Uint8Array(4096)); } }),   // 4 KB, then silence
-      { headers: { 'Content-Length': String(CLASSICO_BYTES) } })));
+      { headers: { 'Content-Length': String(def.bytes) } })));
     const fetchHang = await run(() => new Promise(() => {}));
     return { body, fetch: fetchHang };
   } finally {
@@ -255,90 +322,145 @@ async function stallCheck() {
   }
 }
 
+// Manifest entries: the fields the registry, audio.js and motion.js rely on.
+function manifestShape() {
+  const bad = [];
+  const ids = new Set();
+  for (const d0 of MANIFEST) {
+    const d = fullDef(d0);
+    const w = (m) => bad.push(`${d0.id}: ${m}`);
+    if (!/^[a-z][a-z0-9_-]{0,15}$/.test(d0.id || '')) w('id inválido (src/room.js isSetId)');
+    if (ids.has(d0.id)) w('id repetido');
+    ids.add(d0.id);
+    if (typeof d.name !== 'string' || !d.name || d.name !== d.name.toUpperCase()) w('name ausente ou fora de MAIÚSCULAS');
+    if (d.kind !== 'glb' && d.kind !== 'procedural') w('kind deve ser glb ou procedural');
+    if (d.kind === 'glb' && !(typeof d.file === 'string' && /\.glb$/.test(d.file) && d.bytes > 0)) w('glb sem file/bytes');
+    if (d0.base && !MANIFEST.some((x) => x.id === d0.base)) w('base desconhecido: ' + d0.base);
+    if (!d.motion) w('sem motion');
+    if (!d.voice) w('sem voice');
+    if (!d.credits) w('sem credits');
+    if (!('ui' in d)) w('sem o campo ui (null enquanto não houver kit)');
+  }
+  return bad;
+}
+
 async function registryLoads() {
-  check('setList', JSON.stringify(sets.list.map((s) => s.id)) === '["classico","brinquedo"]' &&
-    sets.list[0].name === 'CLÁSSICO' && sets.list[1].name === 'BRINQUEDO', JSON.stringify(sets.list));
+  const ids = MANIFEST.map((d) => d.id);
+  check('setList', JSON.stringify(sets.list.map((s) => s.id)) === JSON.stringify(ids) &&
+    sets.list.every((s, i) => s.name === MANIFEST[i].name) && sets.default === ids[0],
+  JSON.stringify(sets.list) + ' = manifesto');
+  const bad = manifestShape();
+  check('manifestShape', bad.length === 0, bad.length ? bad.join('; ') : `${MANIFEST.length} entradas válidas`);
   check('boardList', JSON.stringify(boards.list.map((s) => s.id)) === '["madeira","marmore"]' &&
     boards.list[0].name === 'MADEIRA' && boards.list[1].name === 'MÁRMORE', JSON.stringify(boards.list));
 
   // Nothing downloaded just by importing the registry.
-  const st0 = { c: sets.status('classico'), m: boards.status('marmore') };
-  check('noBootDownload', st0.c.state === 'idle' && st0.m.state === 'idle' &&
-    glbFetches('pecas-v1.glb').length === 0 && glbFetches('marmore-v1.glb').length === 0,
-  `classico ${st0.c.state}, marmore ${st0.m.state}`);
+  const glbIdle = GLB_SETS.map((d) => [d.id, sets.status(d.id).state]);
+  const files = [...new Set(GLB_SETS.map((d) => fileName(d.file)))];
+  check('noBootDownload', glbIdle.every(([, s]) => s === 'idle') && boards.status('marmore').state === 'idle' &&
+    files.every((f) => glbFetches(f).length === 0) && glbFetches('marmore-v1.glb').length === 0,
+  `${glbIdle.map(([i, s]) => i + ' ' + s).join(', ')}, marmore ${boards.status('marmore').state}`);
 
   // Procedural entries are ready as soon as load() returns (no await).
-  const b0 = sets.status('brinquedo').state;
-  sets.load('brinquedo');
+  const procs = MANIFEST.filter((d) => fullDef(d).kind === 'procedural').map((d) => d.id);
+  const before = procs.map((id) => sets.status(id).state);
+  for (const id of procs) sets.load(id);
   boards.load('madeira');
-  check('proceduralSync', b0 === 'idle' && !!sets.get('brinquedo') && !!boards.get('madeira') &&
-    sets.status('brinquedo').state === 'ready', `brinquedo ${b0} -> ${sets.status('brinquedo').state}, madeira ${boards.status('madeira').state}`);
+  check('proceduralSync', before.every((s) => s === 'idle') && procs.every((id) => !!sets.get(id) && sets.status(id).state === 'ready') &&
+    !!boards.get('madeira'), `${procs.map((id, i) => id + ' ' + before[i] + ' -> ' + sets.status(id).state).join(', ')}, madeira ${boards.status('madeira').state}`);
 
   // Unknown id.
   let unk = '';
   try { await sets.load('xyz'); } catch (e) { unk = e.message; }
   check('unknownId', /desconhecido/.test(unk) && sets.status('xyz').state === 'error', unk || 'não rejeitou');
 
-  // Error path: the first Clássico download fails (fetch rejected), status
-  // becomes 'error' with a Portuguese message, and the next load retries.
-  const realFetch = window.fetch;
-  window.fetch = (url, opts) => (String(url).includes('pecas-v1.glb') && !String(url).includes('?bench')
-    ? Promise.reject(new TypeError('Failed to fetch')) : realFetch(url, opts));
-  let errMsg = '';
-  try { await sets.load('classico'); } catch (e) { errMsg = e.message; }
-  window.fetch = realFetch;
-  const stErr = sets.status('classico');
-  check('errorStatus', stErr.state === 'error' && /conexão/.test(stErr.error || '') && /Não foi possível carregar/.test(errMsg),
-    `status ${stErr.state} "${stErr.error}" · rejeição "${errMsg}"`);
+  const first = GLB_SETS[0];
+  const loaded = {};
+  if (first) {
+    const fname = fileName(first.file);
+    // Error path: the first download fails (fetch rejected), status becomes
+    // 'error' with a Portuguese message, and the next load retries.
+    const realFetch = window.fetch;
+    window.fetch = (url, opts) => (String(url).includes(fname) && !String(url).includes('?bench')
+      ? Promise.reject(new TypeError('Failed to fetch')) : realFetch(url, opts));
+    let errMsg = '';
+    try { await sets.load(first.id); } catch (e) { errMsg = e.message; }
+    window.fetch = realFetch;
+    const stErr = sets.status(first.id);
+    check('errorStatus', stErr.state === 'error' && /conexão/.test(stErr.error || '') && /Não foi possível carregar/.test(errMsg),
+      `${first.id}: status ${stErr.state} "${stErr.error}" · rejeição "${errMsg}"`);
 
-  // Stalled download: headers arrive, then no byte ever (phone switching
-  // networks). Without the watchdog loadGlb hangs forever (registry stuck in
-  // 'loading', lobby start gate never opens, no retry). With stallMs = 300 it
-  // must reject with "a conexão parou" instead of hanging, both when the body
-  // stalls and when fetch itself never answers (15 s cap, not 300 ms: timers
-  // run late while the bench's main thread is busy).
-  T.stall = await stallCheck();
-  check('stallBody', T.stall.body.ok, T.stall.body.detail);
-  check('stallFetch', T.stall.fetch.ok, T.stall.fetch.detail);
+    // Stalled download: headers arrive, then no byte ever (phone switching
+    // networks). With stallMs = 300 it must reject with "a conexão parou"
+    // instead of hanging, both when the body stalls and when fetch itself
+    // never answers (15 s cap: timers run late while the bench is busy).
+    T.stall = await stallCheck(first);
+    check('stallBody', T.stall.body.ok, T.stall.body.detail);
+    check('stallFetch', T.stall.fetch.ok, T.stall.fetch.detail);
 
-  // Real loads, with progress.
-  const prog = { classico: [], marmore: [] };
-  const t0 = performance.now();
-  const pC1 = sets.load('classico', (p) => prog.classico.push(p));
-  const pC2 = sets.load('classico');
-  const loadingSt = sets.status('classico').state;
-  const pM = boards.load('marmore', (p) => prog.marmore.push(p));
-  const [c1, c2, brq, mad, mar] = await Promise.all([pC1, pC2, sets.load('brinquedo'), boards.load('madeira'), pM]);
-  T.registryLoadMs = Math.round(performance.now() - t0);
-  const c3 = await sets.load('classico');
-  T.progress = prog;
-  check('idempotent', pC1 === pC2 && c1 === c2 && c2 === c3 && sets.get('classico') === c1 &&
-    sets.load('brinquedo') instanceof Promise && glbFetches('pecas-v1.glb').length === 1,
-  `mesma promessa ${pC1 === pC2}, mesmo objeto ${c1 === c3}, downloads ${glbFetches('pecas-v1.glb').length}`);
-  const mono = (a) => a.every((x, i) => i === 0 || x >= a[i - 1]);
-  check('progress', loadingSt === 'loading' && mono(prog.classico) && prog.classico.at(-1) === 100 &&
-    mono(prog.marmore) && prog.marmore.at(-1) === 100 && sets.status('classico').pct === 100 &&
-    sets.status('classico').state === 'ready',
-  `classico [${prog.classico.join(',')}] marmore [${prog.marmore.join(',')}]`);
+    // Real loads, with progress.
+    const prog = { set: [], marmore: [] };
+    const t0 = performance.now();
+    const p1 = sets.load(first.id, (p) => prog.set.push(p));
+    const p2 = sets.load(first.id);
+    const loadingSt = sets.status(first.id).state;
+    const pM = boards.load('marmore', (p) => prog.marmore.push(p));
+    const [c1, c2] = await Promise.all([p1, p2, pM]);
+    T.registryLoadMs = Math.round(performance.now() - t0);
+    const c3 = await sets.load(first.id);
+    T.progress = prog;
+    check('idempotent', p1 === p2 && c1 === c2 && c2 === c3 && sets.get(first.id) === c1 &&
+      (procs.length === 0 || sets.load(procs[0]) instanceof Promise) && glbFetches(fname).length === 1,
+    `${first.id}: mesma promessa ${p1 === p2}, mesmo objeto ${c1 === c3}, downloads ${glbFetches(fname).length}`);
+    const mono = (a) => a.every((x, i) => i === 0 || x >= a[i - 1]);
+    check('progress', loadingSt === 'loading' && mono(prog.set) && prog.set.at(-1) === 100 &&
+      mono(prog.marmore) && prog.marmore.at(-1) === 100 && sets.status(first.id).pct === 100 &&
+      sets.status(first.id).state === 'ready',
+    `${first.id} [${prog.set.join(',')}] marmore [${prog.marmore.join(',')}]`);
+  }
+  // Every set, every board.
+  for (const d of MANIFEST) loaded[d.id] = await sets.load(d.id);
   const res = (n) => { const e = glbFetches(n)[0]; return e ? e.decodedBodySize || e.encodedBodySize || 0 : 0; };
-  T.sizes.registryPieces = res('pecas-v1.glb');
+  for (const f of files) T.sizes['registry:' + f] = res(f);
   T.sizes.registryBoard = res('marmore-v1.glb');
-  return { classico: c1, brinquedo: brq, madeira: mad, marmore: mar };
+  return { sets: loaded, madeira: await boards.load('madeira'), marmore: await boards.load('marmore') };
 }
 
-function checkSet(set, id) {
+// Material "family" = what decides the shader program: type + maps + flags.
+function familyOf(m) {
+  const maps = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'].filter((k) => !!m[k]);
+  return [m.type, maps.join('+'), m.vertexColors ? 'vc' : '', m.transparent ? 'tr' : '', m.alphaTest ? 'at' : '', m.side].join('/');
+}
+
+function checkSet(set, def) {
+  const id = def.id;
   const P = `set_${id}_`;
-  check(P + 'shape', set && set.id === id && typeof set.makePiece === 'function' && typeof set.dispose === 'function' &&
-    set.motion === (id === 'classico' ? 'peso' : 'elastico'), `id ${set && set.id}, motion ${set && set.motion}`);
+  check(P + 'shape', set && set.id === id && set.name === def.name && typeof set.makePiece === 'function' && typeof set.dispose === 'function',
+    `id ${set && set.id}, nome ${set && set.name}`);
   const info = {};
   let baseOk = true, footOk = true, hOk = true;
   const bad = [];
+  const mats = new Set();
+  let meshesMax = 0;
   for (const c of ['w', 'b']) {
     for (const t of TYPES) {
       const o = set.makePiece(t, c);
       const m = measure(o);
       const tri = trianglesOf(o);
-      info[t + c] = { h: r3(m.h), minY: r3(m.minY), cx: r3(m.cx), cz: r3(m.cz), w: r3(m.width), tri, uh: o.userData.height };
+      let meshes = 0, verts = 0;
+      o.traverse((x) => {
+        if (!x.isMesh) return;
+        meshes++;
+        verts += x.geometry.attributes.position.count;
+        for (const mm of [].concat(x.material)) mats.add(mm);
+      });
+      meshesMax = Math.max(meshesMax, meshes);
+      // foot diameter: the lowest 3% of the height (as measure()).
+      const vs = worldVerts(o);
+      const fb = new THREE.Box3();
+      for (const v of vs) if (v.y <= m.minY + 0.03 * m.h) fb.expandByPoint(v);
+      const foot = Math.max(fb.max.x - fb.min.x, fb.max.z - fb.min.z);
+      info[t + c] = { h: r3(m.h), minY: r3(m.minY), cx: r3(m.cx), cz: r3(m.cz), w: r3(m.width), foot: r3(foot), tri, verts, uh: o.userData.height };
       if (Math.abs(m.minY) > 0.01) { baseOk = false; bad.push(`${t}${c} base y=${r3(m.minY)}`); }
       if (Math.hypot(m.cx, m.cz) > 0.03) { footOk = false; bad.push(`${t}${c} pé (${r3(m.cx)},${r3(m.cz)})`); }
       if (!(Math.abs((o.userData.height || 0) - m.box.max.y) < 0.02)) { hOk = false; bad.push(`${t}${c} height ${o.userData.height} vs ${r3(m.box.max.y)}`); }
@@ -360,10 +482,68 @@ function checkSet(set, id) {
   set.makePiece('q', 'w').traverse((o) => { if (o.isMesh) b.push(o); });
   check(P + 'shared', a.length > 0 && a.length === b.length && a.every((m, i) => m.geometry === b[i].geometry && m.material === b[i].material),
     `${a.length} malhas por peça`);
-  if (id === 'brinquedo') {
-    const maxTri = Math.max(...Object.values(info).map((x) => x.tri));
-    check(P + 'triangles', maxTri < BRINQUEDO_MAX_TRI, `máx ${maxTri} por peça (limite ${BRINQUEDO_MAX_TRI})`);
+
+  // Motion: the profile the manifest asks for, its particles exist.
+  const prof = profileOf(set);
+  const want = typeof def.motion === 'string' ? def.motion : (def.motion && (def.motion.id || (def.motion.base || 'peso') + '*'));
+  const kinds = new Set(kindNames());
+  const used = [];
+  for (const ev of Object.keys(prof.params)) {
+    for (const v of Object.values(prof.params[ev])) if (v && typeof v === 'object' && typeof v.kind === 'string') used.push(ev + ':' + v.kind);
   }
+  check(P + 'motion', prof.id === want || (typeof def.motion === 'object' && prof.id === (def.motion.base || 'peso')),
+    `perfil ${prof.id} (manifesto: ${JSON.stringify(def.motion)}${def.particles ? ' + partículas' : ''})`);
+  const unknown = used.filter((u) => !kinds.has(u.split(':')[1]));
+  check(P + 'particles', unknown.length === 0, unknown.length ? 'tipos inexistentes em fx.js: ' + unknown.join(', ') : used.join(' '));
+  // Voice: the 8 names, each a ZzFX vector (<= 21 numbers).
+  const v = def.voice || {};
+  const badV = SOUNDS.filter((n) => !(Array.isArray(v[n]) && v[n].length > 0 && v[n].length <= 21 && v[n].every((x) => typeof x === 'number' && isFinite(x))));
+  check(P + 'voice', badV.length === 0, badV.length ? 'sons faltando ou inválidos: ' + badV.join(', ') : '8 sons');
+
+  // ---- budget (orcamento-tecnico.md)
+  const per = (t) => Math.max(info[t + 'w'].tri, info[t + 'b'].tri);
+  budgetNum(def, 'pawnTriangles', per('p'));
+  budgetNum(def, 'otherTriangles', Math.max(...TYPES.filter((t) => t !== 'p').map(per)), ` (${TYPES.filter((t) => t !== 'p').map((t) => t + ' ' + per(t)).join(', ')})`);
+  let tri32 = 0;
+  for (const c of ['w', 'b']) for (const t of TYPES) tri32 += PER_SIDE[t] * info[t + c].tri;
+  budgetNum(def, 'triangles32', tri32);
+  budgetNum(def, 'vertices', Math.max(...Object.values(info).map((x) => x.verts)));
+  if (def.kind === 'glb') budgetNum(def, 'glbBytes', T.sizes[def.file] || 0, ' B');
+  const fams = new Set([...mats].map(familyOf));
+  budgetNum(def, 'materialFamilies', fams.size, ` (${mats.size} materiais: ${[...fams].join(' | ')})`);
+  const tex = new Set();
+  for (const m of mats) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) if (m[k]) tex.add(m[k]);
+  const texMax = Math.max(0, ...[...tex].map((t) => (t.image ? Math.max(t.image.width || 0, t.image.height || 0) : 0)));
+  budgetNum(def, 'textures', tex.size, ` (maior ${texMax} px)`);
+  if (texMax > 512) budgetItem(def, 'texturePx', texMax, 'bloqueio', `textura de ${texMax} px nas peças (> 512)`);
+  budgetNum(def, 'meshesPerPiece', meshesMax);
+  const L = BUDGET.limits;
+  const footMax = Math.max(...Object.values(info).map((x) => x.foot));
+  budgetRule(def, 'footDiameter', r3(footMax), footMax <= L.footDiameter.max + 0.005, `diâmetro do pé ≤ ${L.footDiameter.max}`);
+  const wMax = Math.max(...Object.values(info).map((x) => x.w));
+  const wWho = Object.entries(info).find(([, x]) => x.w === wMax)[0];
+  budgetRule(def, 'maxWidth', wMax, wMax <= L.maxWidth.max + 0.005, `largura máxima ≤ ${L.maxWidth.max} (maior: ${wWho})`);
+  const kh = h('k');
+  budgetRule(def, 'kingHeight', kh, kh >= L.kingHeight.min && kh <= L.kingHeight.max, `rei entre ${L.kingHeight.min} e ${L.kingHeight.max}`);
+  budgetRule(def, 'pawnRatio', r3(h('p') / kh), h('p') <= L.pawnRatio.max * kh + 1e-9, `peão ≤ ${L.pawnRatio.max} × rei`);
+  budgetRule(def, 'kingQueen', r3(kh / h('q')), kh >= L.kingQueen.min * h('q') - 1e-9, `rei ≥ ${L.kingQueen.min} × dama`);
+  const mp = measureProfile(prof);
+  T.motion = T.motion || {};
+  T.motion[id] = mp;
+  budgetNum(def, 'moveMs', mp.move, ' ms');
+  budgetNum(def, 'captureMs', mp.moveCapture, ' ms (lance + captura da vítima)');
+  budgetNum(def, 'checkMs', mp.check, ' ms');
+  budgetNum(def, 'mateMs', mp.mate, ' ms');
+  budgetNum(def, 'particles', mp.particles);
+  // Sounds: 8 names; length = attack + decay + sustain + release + delay (s).
+  const len = (p) => (p[3] || 0) + (p[18] || 0) + (p[4] || 0) + (p[5] ?? 0.1) + (p[16] || 0);
+  const SL = L.soundLength;
+  const lens = Object.fromEntries(SOUNDS.filter((n) => Array.isArray(v[n])).map((n) => [n, +len(v[n]).toFixed(3)]));
+  const over = Object.entries(lens).filter(([n, s]) => SL.meta[n] !== undefined && s > SL.meta[n]);
+  const blocked = Object.entries(lens).filter(([, s]) => SL.bloqueio !== null && s > SL.bloqueio);
+  budgetItem(def, 'soundLength', lens, blocked.length ? 'bloqueio' : over.length ? 'teto' : 'meta',
+    `${Object.entries(lens).map(([n, s]) => n + ' ' + s + ' s').join(', ')}${over.length ? ' · acima da meta: ' + over.map(([n]) => n).join(', ') : ''}`);
+  budgetRule(def, 'soundCount', SOUNDS.length - badV.length, badV.length === 0, '8 nomes');
 }
 
 // Grid seen from straight above: 64 px per square, 512x512 = the 8x8 squares.
@@ -474,7 +654,7 @@ const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, map: blobTex, tra
 const blobGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
 async function show(opts = {}) {
-  const wId = opts.w || 'classico', bId = opts.b || wId, boardId = opts.board || 'madeira';
+  const wId = opts.w || sets.default, bId = opts.b || wId, boardId = opts.board || 'madeira';
   orient = opts.orient === 'b' ? 'b' : 'w';
   const [ws, bs, bd] = await Promise.all([sets.load(wId), sets.load(bId), boards.load(boardId)]);
   if (shown) {
@@ -528,7 +708,7 @@ async function show(opts = {}) {
 // Close inspection: the 6 types of one set in a column per colour (white at
 // x<0 showing its back, black at x>0 facing the camera), game elevation.
 async function lineup(opts = {}) {
-  const set = await sets.load(opts.set || 'brinquedo');
+  const set = await sets.load(opts.set || sets.list[sets.list.length - 1].id);
   const bd = await boards.load(opts.board || 'madeira');
   orient = 'w';
   if (shown) { scene.remove(shown.board.object3d, shown.group); shown.board.dispose(); }
@@ -557,18 +737,21 @@ async function lineup(opts = {}) {
 async function main() {
   T.sets = {};
   T.boards = {};
+  T.budget = { limits: null, sets: {} };
+  T.manifest = MANIFEST.map((d) => d.id);
   const runChecks = Q.get('checks') !== '0';
   if (runChecks) {
+    BUDGET = await loadBudget();
+    T.budget.limits = BUDGET.limits;
     const loaded = await registryLoads();
     await partA();
-    checkSet(loaded.classico, 'classico');
-    checkSet(loaded.brinquedo, 'brinquedo');
+    for (const d of MANIFEST) checkSet(loaded.sets[d.id], fullDef(d));
     checkBoard(loaded.madeira, 'madeira');
     checkBoard(loaded.marmore, 'marmore');
   }
 
   const setQ = Q.get('set');
-  await show({ w: Q.get('w') || setQ || 'classico', b: Q.get('b') || setQ || Q.get('w') || 'classico', board: Q.get('board') || 'madeira', orient });
+  await show({ w: Q.get('w') || setQ || sets.default, b: Q.get('b') || setQ || Q.get('w') || sets.default, board: Q.get('board') || 'madeira', orient });
 
   T.look = (...a) => {
     if (a.length >= 3) {
@@ -587,11 +770,16 @@ async function main() {
   if (Q.get('hud') === '0') { hud.style.display = 'none'; return; }
   const kb = (b) => (b / 1024).toFixed(0) + ' KB';
   const fails = Object.entries(T.checks).filter(([, v]) => !v.ok).map(([k]) => k);
+  const setLines = Object.keys(T.sets).map((id) => {
+    const b = T.budget.sets[id] || {};
+    const teto = Object.entries(b).filter(([, x]) => x.level === 'teto').map(([k]) => k);
+    return `${id}: tri/peça máx ${Math.max(...Object.values(T.sets[id]).map((x) => x.tri))} · 32 peças ${b.triangles32 ? b.triangles32.value : '?'}` +
+      (b.glbBytes ? ` · ${kb(b.glbBytes.value)}` : '') + (teto.length ? ` · no teto: ${teto.join(', ')}` : '');
+  });
   hud.textContent =
-    `assets ${T.ok ? 'OK' : 'ERRO'} · ${Object.keys(T.checks).length} checks` +
-    (T.sizes.pieces ? ` · peças ${kb(T.sizes.pieces)} · mármore ${kb(T.sizes.board)}` : '') + '\n' +
-    (T.sets.brinquedo ? `brinquedo tri/peça máx ${Math.max(...Object.values(T.sets.brinquedo).map((x) => x.tri))}` +
-      ` · clássico moldes ${T.triangles.piecesTemplates}\n` : '') +
+    `assets ${T.ok ? 'OK' : 'ERRO'} · ${Object.keys(T.checks).length} checks · sets do manifesto: ${T.manifest.join(', ')}` +
+    (T.sizes.board ? ` · mármore ${kb(T.sizes.board)}` : '') + '\n' +
+    (setLines.length ? setLines.join('\n') + '\n' : '') +
     `cena ${T.render.combo}: ${T.render.drawCalls} draw calls · ${T.render.triangles} tri · 32 peças ${T.triangles.position32} tri\n` +
     (fails.length ? '✗ ' + fails.join(' ✗ ') + '\n' + T.errors.join('\n') : 'todos os checks ✓');
 }

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bancada de som · LATÃO × Clássico × Brinquedo</title>
+<!-- pipeline-sets, estágio 07 (run latao). Servir a RAIZ do repo (python -m http.server 8765)
+     e abrir /pipeline-sets/stages/07-som/output/latao/bancada-som.html. Descartável: nunca vai para o jogo.
+     As vozes atuais vêm do manifesto (src/sets/manifest.js, F5): nada copiado à mão. -->
+<style>
+  body { font: 15px system-ui, sans-serif; background: #0f1115; color: #eee; margin: 16px; }
+  h1 { font-size: 18px; } .cols { display: flex; gap: 12px; flex-wrap: wrap; }
+  .col { background: #1b1e25; padding: 10px; border-radius: 8px; min-width: 150px; }
+  button { display: block; width: 100%; margin: 4px 0; padding: 10px; font-size: 15px; border-radius: 6px; border: 0; background: #2d3240; color: #eee; }
+  button.big { background: #9b7615; color: #fff; } textarea { width: 100%; height: 60px; background: #1b1e25; color: #eee; }
+  #out { min-height: 1.4em; color: #f0dc9c; }
+</style>
+<script src="../../../../../src/vendor/zzfx.js"></script>
+<script src="../../../../../src/sets/manifest.js"></script>
+</head>
+<body>
+<h1>Bancada de som: LATÃO × Clássico × Brinquedo</h1>
+<p>Primeiro toque destrava o áudio. No iPhone: som do sistema em volume médio.</p>
+<button class="big" id="seq">PARTIDA CURTA (as 3 vozes, mesma ordem e ritmo)</button>
+<button class="big" id="blind">TESTE CEGO (uma voz sorteada)</button>
+<div id="out"></div>
+<div class="cols" id="cols"></div>
+<h2>Colar um vetor</h2>
+<textarea id="vec" placeholder="[1.1, .05, 1760, 0, ...]"></textarea>
+<button id="playvec">TOCAR O VETOR</button>
+<script type="module">
+import { VOZ, ASSINATURA } from './voz.js';
+const NAMES = ['land', 'capture', 'check', 'mate', 'turn', 'assemble', 'ready', 'ui'];
+const voices = {};
+for (const s of window.Xadrez.setManifest) voices[s.id] = { voice: s.voice, sig: null };
+voices.latao = { voice: VOZ, sig: ASSINATURA };
+let ctx = null;
+const ac = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); return ctx; };
+function play(p, when = 0) {
+  const a = ac(); const src = a.createBufferSource(); src.buffer = zzfxBuffer(a, ...p);
+  const g = a.createGain(); g.gain.value = 0.7; src.connect(g); g.connect(a.destination); src.start(a.currentTime + when);
+}
+const cols = document.getElementById('cols');
+for (const [id, v] of Object.entries(voices)) {
+  const c = document.createElement('div'); c.className = 'col'; c.innerHTML = `<b>${id}</b>`;
+  for (const n of NAMES) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => play(v.voice[n]); c.appendChild(b); }
+  const b = document.createElement('button'); b.textContent = v.sig ? 'assinatura' : 'assinatura (sem kit)'; b.disabled = !v.sig;
+  b.onclick = () => v.sig && play(v.sig); c.appendChild(b); cols.appendChild(c);
+}
+// assemble x8, ready, land, land, capture, turn, check, mate
+function sequence(v, t0) {
+  let t = t0; for (let i = 0; i < 8; i++) { play(v.assemble, t); t += 0.07; }
+  t += 0.5; play(v.ready, t); t += 0.8; play(v.land, t); t += 0.7; play(v.land, t); t += 0.7;
+  play(v.capture, t); t += 0.8; play(v.turn, t); t += 0.7; play(v.check, t); t += 1.0; play(v.mate, t); return t + 2.0;
+}
+document.getElementById('seq').onclick = () => { let t = 0; for (const [id, v] of Object.entries(voices)) { const t1 = t; setTimeout(() => (out.textContent = 'tocando: ' + id), t1 * 1000); t = sequence(v.voice, t); } };
+let secret = null;
+document.getElementById('blind').onclick = () => {
+  if (secret) { out.textContent = 'era: ' + secret; secret = null; return; }
+  const ids = Object.keys(voices); secret = ids[(Math.random() * ids.length) | 0];
+  sequence(voices[secret].voice, 0); out.textContent = 'qual voz? toque de novo para ver a resposta';
+};
+document.getElementById('playvec').onclick = () => { try { play(JSON.parse(document.getElementById('vec').value.replace(/(^|[^0-9])(-?)\./g, '$1$20.').replace(/,\s*(?=,)/g, ',0'))); } catch (e) { out.textContent = 'vetor inválido: ' + e.message; } };
+const out = document.getElementById('out');
+</script>
+</body>
+</html>

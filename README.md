@@ -158,13 +158,13 @@ Parâmetros na URL do jogo:
 
 ## Versões, PROTO e `?v=`
 
-- **`VERSION`** (em `src/config.js`, hoje `0.5-f4b`): aparece no rodapé do menu e no
+- **`VERSION`** (em `src/config.js`, hoje `0.5-f4c`): aparece no rodapé do menu e no
   diagnóstico. No app, o rodapé mostra também a versão do APK (`· app 0.5`).
 - **`PROTO`** (hoje `4`): versão do protocolo de rede. Sobe a cada mudança de mensagem, de
   versão do chess.js ou de formato dos sets. Celulares com `PROTO` diferente não se
   conectam ("versão diferente"); `VERSION` diferente com o mesmo `PROTO` conecta e joga.
 - **`?v=`**: o GitHub Pages deixa o navegador guardar cada arquivo por 10 minutos. A cada
-  versão, **todo** `?v=` muda junto, com o mesmo valor (hoje `f4b`): os scripts e o CSS no
+  versão, **todo** `?v=` muda junto, com o mesmo valor (hoje `f4c`): os scripts e o CSS no
   `index.html` **e** todo `import` de `src/view/*.js` e `src/sets/*.js`, em todos os
   arquivos. Sem isso, um celular pode misturar arquivos velhos e novos.
 - **Modelos 3D** levam a versão no nome (`pecas-v1.glb`): um arquivo publicado nunca é

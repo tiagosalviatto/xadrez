@@ -13,6 +13,33 @@ Gerado em 2026-12-13 com glTF-Transform 4.5.1 + sharp 0.35.6. A saída é
 determinística: rodar de novo dá os mesmos bytes (md5 `0afdaec3…` peças,
 `221f6590…` tabuleiro; o script imprime o md5 completo).
 
+## Set novo: `prep-set.mjs` (F5)
+
+`tools/prep-set.mjs` é o `prep-classico.mjs` generalizado: qualquer glTF/GLB cru com as 12
+peças vira `assets/<id>/pecas-v1.glb`, com as mesmas regras (pivô no centro do pé, giro em y,
+escala pelo rei, `KHR_mesh_quantization` em normal e UV, `POSITION` em float, JPEG, md5
+impresso, nada gravado se uma checagem falhar). O que muda por set fica num arquivo de
+configuração, `tools/prep-<id>.config.mjs` (modelo comentado: `tools/prep-classico.config.mjs`;
+campos no cabeçalho do `prep-set.mjs`).
+
+```
+node tools/prep-set.mjs tools/prep-<id>.config.mjs          # grava assets/<id>/pecas-v1.glb
+node tools/prep-set.mjs tools/prep-<id>.config.mjs --dry    # só mede e relata
+node tools/prep-set.mjs tools/prep-classico.config.mjs --out "%TEMP%\pecas.glb"   # deve dar o md5 do Clássico
+```
+
+O relatório mede o resultado contra `pipeline-sets/_config/orcamento-tecnico.md` (triângulos
+do peão, das outras peças e das 32, vértices, bytes, texturas, pé, largura, altura do rei,
+peão/rei, rei/dama). Quem lê esse arquivo é `tools/orcamento.mjs`, o mesmo leitor da bancada
+`dev/asset-test.html`: o script e a bancada nunca discordam. Item no **teto** grava e avisa (a
+justificativa vai no campo `budget` do set em `src/sets/manifest.js`); acima do teto ou no
+**bloqueio**, não grava.
+
+Depois: o set entra em `src/sets/manifest.js` (id, nome, `kind: 'glb'`, `file`, `bytes` que o
+script imprime, movimento, partículas, voz, créditos). A fábrica genérica (`createGlbSet` em
+`src/sets/classico.js`) e a bancada (`dev/asset-test.html`, sem lista fixa) já o enxergam.
+O tabuleiro Mármore continua só no `prep-classico.mjs`.
+
 ## Como regenerar
 
 1. Instalar as dependências **fora do repo** (uma vez; nada de `node_modules` no git).

@@ -127,6 +127,7 @@
       if (!inLobby) document.body.classList.remove('lobby-wait');
       if (!inGame) {
         document.body.classList.remove('g-lost');
+        document.body.classList.remove('g-ended');
         resumeWait = null;
         invitingInGame = false;
         if (name !== 'menu' && name !== 'convite') pendingResume = null;
@@ -453,6 +454,7 @@
 
   function update() {
     if (!screen) return;
+    mountAlignCheck();
     const mp = room();
     const net = ns.net;
 
@@ -478,7 +480,7 @@
     else if (screen === 'convite') updateConvite(mp, net);
     else if (screen === 'conectado') updateConectado(mp, net);
     else if (screen === 'jogo') updateJogo(mp, net, st);
-    if (screen !== 'jogo') document.body.classList.remove('g-lost');
+    if (screen !== 'jogo') { document.body.classList.remove('g-lost'); document.body.classList.remove('g-ended'); }
 
     if (diagOpen) updateDiag();
   }
@@ -815,6 +817,14 @@
   function listOf(reg, fb) { return reg && Array.isArray(reg.list) && reg.list.length ? reg.list : fb; }
   function nameOf(list, id) { const x = list.find(i => i.id === id); return x ? x.name : String(id || '?').toUpperCase(); }
   function knownSet(id) { return !!id && listOf(SR(), FB_SETS).some(x => x.id === id); }
+  // F5: a manifest entry with dev: true (a pipeline-sets pilot) is left out of
+  // the set carousel unless the page has ?dev. It stays a known set (a peer
+  // that picked it is still shown with its pieces).
+  function pickable(list) {
+    const r = SR();
+    if (devMode || !r || typeof r.info !== 'function') return list;
+    return list.filter(x => { const d = r.info(x.id); return !(d && d.dev); });
+  }
   function uniq(a) { return a.filter((x, i) => x && a.indexOf(x) === i); }
 
   function pref(key, list, def) {
@@ -1028,7 +1038,7 @@
     const st = mst();
     if (kind === 'set') {
       if (st && st.meReady) { flash('CANCELE O PRONTO PARA TROCAR AS PEÇAS'); return; }
-      const list = listOf(SR(), FB_SETS);
+      const list = pickable(listOf(SR(), FB_SETS));
       const i = Math.max(0, list.findIndex(x => x.id === mySet));
       mySet = list[(i + dir + list.length) % list.length].id;
       ns.store.set(SET_KEY, mySet);
@@ -1404,7 +1414,7 @@
     if (typeof v.onViewChange === 'function') v.onViewChange(onViewChange);
     applyPrefs(); // F4: AJUSTES (speed, reduced motion) before anything animates
     try { if (typeof v.getPreset === 'function' && PRESET_NAME[v.getPreset()]) viewPreset = v.getPreset(); } catch (e) { /* default */ }
-    v.mount($('board')).then(() => {
+    mountAligned(() => v.mount($('board')).then(() => {
       viewState = 'ok';
       applyPrefs(); // again: a view may only take them once mounted
       log('vista 3D montada' + (viewPrefsNote ? ' (' + viewPrefsNote + ')' : ''));
@@ -1417,8 +1427,37 @@
       log('vista 3D falhou: ' + viewErr);
       showLoadError('o 3D não abriu neste aparelho (' + viewErr + ')');
       update();
-    });
+    }));
     update();
+  }
+
+  // F4c: the view's mount is one long main-thread task (WebGL context,
+  // environment map, first fit: 1.3-2.1 s on the headless bench at CPU 4x,
+  // when COMEÇAR came before the 3D had loaded). On the host's SALA in the
+  // app that is the longest freeze left (the prewarm there is gentle, see
+  // view3d warmGentle), and the app drops the NFC invite 3 s after the last
+  // setInvite (re-sent about once a second by the tick). So there the mount
+  // waits, at most MOUNT_ALIGN_MAX_MS, for the tick that has just re-sent the
+  // invite, and runs right after it: the freeze starts with the whole 3 s
+  // ahead instead of up to 0.9 s less. (Verification: under load the mount
+  // measured 1.6-4.6 s, so view3d now also splits it in steps there, each
+  // one timed against the invite the same way; this wait covers the first.)
+  const MOUNT_ALIGN_MAX_MS = 1500;
+  let mountWait = null;   // {fn, since}
+  function nfcInviteUp() { return !!(ns.native && ns.native.available && inviteUrl()); }
+  function mountAligned(fn) {
+    if (!nfcInviteUp()) { fn(); return; }
+    mountWait = { fn, since: performance.now() };
+    log('vista 3D: montagem espera o próximo reenvio do convite NFC');
+  }
+  function mountAlignCheck() {
+    if (!mountWait) return;
+    const li = ns.native && ns.native.lastInvite;
+    const fresh = !!(li && li.at && Date.now() - li.at < 150);
+    if (nfcInviteUp() && !fresh && performance.now() - mountWait.since < MOUNT_ALIGN_MAX_MS) return;
+    const fn = mountWait.fn;
+    mountWait = null;
+    setTimeout(fn, 0);   // after this tick: the setInvite it just sent is out
   }
 
   // F2: the resume asked before chess.js loaded. Re-read the save (it may
@@ -1531,7 +1570,21 @@
 
   // -- Match events -> view ------------------------------------------------------
 
+  // F4c: the history lists only the games this phone played (src/history.js
+  // mark()): the game id, the room, my colour and the names, from its start.
+  function markGame() {
+    const h = ns.history;
+    const st = mst();
+    if (!h || typeof h.mark !== 'function' || !st || !st.gid) return;
+    const mp = room();
+    try {
+      h.mark(st.gid, { room: mp ? mp.code : null, color: st.myColor,
+        white_name: st.names ? st.names.w : null, black_name: st.names ? st.names.b : null });
+    } catch (err) { console.error(err); }
+  }
+
   function onMatchStart(e) {
+    markGame();
     sheetOpen = false;
     closeDlg();
     if (assembling && V()) V().skipAnimation(); // F3: the game starts over the ceremony
@@ -1780,6 +1833,7 @@
   }
 
   function onMatchEnd() {
+    markGame();
     sheetOpen = false;
     promo = null;
     resumeWait = null;
@@ -2287,6 +2341,9 @@
     // End card, after the last move landed.
     const ended = st.phase === 'ended' && !!st.result;
     toggle('g-end', ended && animating === 0);
+    // F4c: the end card sits over the bottom bar; the bar's text used to show
+    // under its lower edge (styles.css hides the bar meanwhile).
+    document.body.classList.toggle('g-ended', ended && animating === 0);
     if (ended) {
       setText('e-title', REASON_TEXT[st.result.reason] || st.result.reason);
       setText('e-msg', winnerText(st));
@@ -2614,7 +2671,7 @@
   // may flag the array (offline / fromCache / source / error).
   function fromCache(rows) {
     return !!(rows && (rows.offline || rows.fromCache || rows.cached || rows.error ||
-      (rows.source && rows.source !== 'server' && rows.source !== 'remote')));
+      (rows.source && rows.source !== 'server' && rows.source !== 'remote' && rows.source !== 'none')));
   }
 
   function isPending(r) {
@@ -2631,8 +2688,17 @@
     const why = raw && typeof raw.error === 'string' && /não existe/.test(raw.error)
       ? 'o servidor ainda não tem a tabela do histórico' : 'sem conexão com o servidor';
     if (!n) {
-      setHistStatus(cache ? why + ' e nada guardado neste aparelho' : 'nenhuma partida registrada ainda', cache ? 'warn' : '');
+      // F4c: the empty state (only this phone's games are listed now).
+      setHistStatus(cache ? why : '', cache ? 'warn' : '');
       toggle('h-retry', cache);
+      const li = document.createElement('li');
+      li.className = 'hempty';
+      const ico = div('hempty-ico', '\u265E');   // ♞
+      ico.setAttribute('aria-hidden', 'true');
+      li.appendChild(ico);
+      li.appendChild(div('hempty-t', 'Nenhuma partida ainda'));
+      li.appendChild(div('hempty-s', cache ? 'e nada guardado neste aparelho' : 'a primeira fica guardada aqui'));
+      list.appendChild(li);
       return;
     }
     setHistStatus(cache
@@ -2703,12 +2769,18 @@
     const b2 = document.createElement('b'); b2.textContent = bn; l2.appendChild(b2);
     li.appendChild(l2);
 
+    // F4c: coloured from this phone's side (history.js marks my colour:
+    // r.minha 'w' | 'b'); unknown side = neutral.
     const reason = REASON_PT[r.reason] || String(r.reason || '');
+    const mine = r.minha === 'w' || r.minha === 'b' ? r.minha : null;
     let res, cls = 'h3';
     if (r.reason === 'abandoned') res = 'sem resultado';
-    else if (r.winner === 'w') { res = 'venceu ' + wn + ' (brancas)'; cls += ' win'; }
-    else if (r.winner === 'b') { res = 'venceu ' + bn + ' (pretas)'; cls += ' win'; }
-    else { res = 'empate'; cls += ' draw'; }
+    else if (r.winner === 'w' || r.winner === 'b') {
+      res = 'venceu ' + (r.winner === 'w' ? wn + ' (brancas)' : bn + ' (pretas)');
+      const k = !mine ? 'win-other' : r.winner === mine ? 'win' : 'loss';
+      cls += ' ' + k;
+      li.classList.add(k);
+    } else { res = 'empate'; cls += ' draw'; if (mine) li.classList.add('draw'); }
     li.appendChild(div(cls, res + (reason && r.reason !== 'abandoned' ? ' · ' + reason : r.reason === 'abandoned' ? ' · conexão perdida' : '')));
 
     const plies = Math.max(0, Number(r.plies) || 0);

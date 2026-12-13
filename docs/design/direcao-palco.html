@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Xadrez 3D · direção de arte "Palco"</title>
+<link rel="icon" href="data:,">
+<meta name="color-scheme" content="dark">
+<style>
+/* ============================================================
+   Fontes (OFL 1.1, auto-hospedadas, subset latin + latin-ext)
+   Bricolage Grotesque 800 condensada 25,9 KB + Figtree 400/600 13 KB cada = 52 KB
+   ============================================================ */
+@font-face { font-family: 'Bricolage'; src: url('assets/fonts/bricolagegrotesque/BricolageGrotesque-800-Condensed.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+@font-face { font-family: 'Figtree'; src: url('assets/fonts/figtree/Figtree-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Figtree'; src: url('assets/fonts/figtree/Figtree-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+
+/* ============================================================
+   TOKENS DO PALCO
+   Paleta: 6 cores, cada uma com um papel. Nenhuma cor fora delas
+   na interface (a magenta das etiquetas é meta, não é do app).
+   ============================================================ */
+:root {
+  --palco:    #0c0c0f;  /* o escuro: fundo de tudo */
+  --giz:      #f3eee4;  /* texto principal e peças desenhadas */
+  --sussurro: #8f8a82;  /* texto de apoio; quem não está jogando */
+  --voce:     #ffb23e;  /* a SUA luz: sua vez, sua ação, sua vitória */
+  --outro:    #8ec5ff;  /* a luz do OUTRO: vez dele, chegada dele */
+  --xeque:    #ff4a3d;  /* perigo: xeque, mate, ação sem volta */
+
+  /* Movimento: uma família. Duas curvas e quatro durações. */
+  --chega:   cubic-bezier(.34, 1.5, .5, 1);   /* com sobra: coisa que chega e assenta (peça, número, botão) */
+  --assenta: cubic-bezier(.22, 1, .36, 1);    /* sem sobra: luz, texto, folha */
+  --t-toque: 120ms;   /* resposta ao dedo */
+  --t-ui:    260ms;   /* texto e chips entrando */
+  --t-luz:   520ms;   /* luz mudando de lado, folha abrindo */
+  --t-pico:  900ms;   /* xeque, chegada, fim */
+
+  /* Tipografia: display só nos picos; o resto em sans pequena. */
+  --f-pico:  'Bricolage', 'Arial Narrow', sans-serif;
+  --f-texto: 'Figtree', system-ui, sans-serif;
+  /* escala: 13 · 15 · 17 · 22  |  picos: 56 · 88 · 132 */
+
+  --meta: #ff5fd2;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--palco); color: var(--giz); }
+body { font: 400 15px/1.45 var(--f-texto); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+
+/* ---------- página (documento em volta das telas) ---------- */
+.doc { max-width: 1240px; margin: 0 auto; padding: 0 28px 80px; }
+.bar { position: sticky; top: 0; z-index: 50; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding: 12px 28px; background: rgba(12,12,15,.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.bar .nome { font: 800 22px/1 var(--f-pico); margin-right: auto; letter-spacing: -.01em; }
+.bar .nome span { font: 400 13px var(--f-texto); color: var(--sussurro); margin-left: 8px; letter-spacing: 0; }
+.tg { border: 0; background: rgba(243,238,228,.08); border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+.tg[aria-pressed="true"] { background: var(--giz); color: var(--palco); font-weight: 600; }
+.tg .curto { display: none; }
+.tg.play { background: var(--voce); color: var(--palco); font-weight: 600; }
+.tg.play[aria-pressed="true"] { background: rgba(255,178,62,.18); color: var(--voce); }
+
+.intro { display: grid; grid-template-columns: 1.25fr 1fr; gap: 40px; padding: 36px 0 12px; }
+.intro h1 { font: 800 88px/.86 var(--f-pico); margin: 0 0 18px; letter-spacing: -.01em; }
+.intro h1 em { font-style: normal; color: var(--voce); }
+.intro p { margin: 0 0 12px; max-width: 58ch; color: #d9d3c8; font-size: 17px; }
+.intro p.ideia-pe { font-size: 13px; color: var(--sussurro); }
+h2 { font: 600 13px/1.2 var(--f-texto); color: var(--sussurro); margin: 0 0 12px; }
+.sw { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
+.sw div { border-radius: 12px; padding: 44px 10px 10px; font-size: 12px; line-height: 1.3; position: relative; background: rgba(243,238,228,.04); }
+.sw i { position: absolute; left: 10px; top: 10px; width: 26px; height: 26px; border-radius: 50%; }
+.sw b { display: block; font-weight: 600; font-size: 13px; }
+.sw code { color: var(--sussurro); font-size: 11px; }
+.fontes .linha { display: flex; align-items: baseline; gap: 14px; padding: 6px 0; }
+.fontes .d { font: 800 48px/1 var(--f-pico); }
+.fontes .t { font-size: 15px; }
+.fontes small { color: var(--sussurro); font-size: 12px; display: block; }
+.molas { font: 400 12px/1.6 ui-monospace, Consolas, monospace; color: var(--sussurro); margin-top: 12px; }
+.jornada { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 28px; margin: 28px 0 8px; padding: 0; list-style: none; counter-reset: j; }
+.jornada li { font-size: 14px; color: #d9d3c8; padding-left: 26px; position: relative; }
+.jornada li::before { counter-increment: j; content: counter(j); position: absolute; left: 0; top: 0; font: 800 18px/1.1 var(--f-pico); color: var(--sussurro); }
+.jornada li b { color: var(--giz); font-weight: 600; }
+
+/* ---------- as três telas ---------- */
+.telas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 36px; align-items: start; }
+.col h3 { font: 600 17px/1.25 var(--f-texto); margin: 0 0 2px; }
+.col h3 span { font: 800 22px/1 var(--f-pico); color: var(--sussurro); margin-right: 6px; }
+.col > p { margin: 0 0 14px; font-size: 13px; color: var(--sussurro); min-height: 38px; }
+.fit { position: relative; margin: 0 auto; }
+.scaler { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.bez { padding: var(--B, 10px); border-radius: 58px; background: linear-gradient(160deg, #2a2a30, #121215 40%, #1d1d22); box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.06); }
+.ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 14px auto 0; justify-content: center; }
+.ctl .fase { border: 0; background: none; color: var(--sussurro); font-size: 12px; padding: 6px 9px; border-radius: 999px; cursor: pointer; position: relative; }
+.ctl .fase.on { color: var(--giz); background: rgba(243,238,228,.08); }
+.ctl .rever { background: rgba(243,238,228,.1); border: 0; border-radius: 999px; padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.prog { height: 2px; background: rgba(243,238,228,.08); border-radius: 2px; margin: 10px auto 0; overflow: hidden; }
+.prog i { display: block; height: 100%; width: 100%; background: var(--sussurro); transform-origin: 0 0; transform: scaleX(0); }
+.nota { font-size: 12px; color: var(--sussurro); margin: 10px 0 0; text-align: center; }
+.mini { margin-top: 28px; display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+.mini p { font-size: 13px; color: var(--sussurro); margin: 0; }
+.mini p b { color: var(--giz); font-weight: 600; display: block; margin-bottom: 4px; font-size: 15px; }
+
+/* ---------- custos ---------- */
+.custos { margin-top: 64px; }
+.custos h2 { font: 800 40px/1 var(--f-pico); color: var(--giz); margin-bottom: 6px; }
+.custos > p { color: var(--sussurro); font-size: 13px; margin: 0 0 18px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--sussurro); padding: 8px 10px 8px 0; }
+td { padding: 9px 10px 9px 0; border-top: 1px solid rgba(243,238,228,.07); vertical-align: top; color: #d9d3c8; }
+td:first-child { color: var(--giz); }
+td.c { font: 800 18px/1 var(--f-pico); }
+.et { font: 600 11px/1 var(--f-texto); color: var(--meta); white-space: nowrap; }
+.grupo td { color: var(--sussurro); font-weight: 600; padding-top: 22px; border: 0; }
+.sacrifica { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 40px; margin-top: 48px; }
+.sacrifica h2 { grid-column: 1 / -1; font: 800 40px/1 var(--f-pico); color: var(--giz); }
+.sacrifica p { margin: 0; font-size: 14px; color: #d9d3c8; }
+.sacrifica p b { color: var(--giz); font-weight: 600; }
+.revisao { margin-top: 64px; }
+footer { margin-top: 56px; font-size: 12px; color: var(--sussurro); }
+
+/* ============================================================
+   CELULAR (393 × 852): tudo dentro é CSS por cima do "canvas"
+   ============================================================ */
+.ph { position: relative; width: 393px; height: 852px; border-radius: 48px; overflow: hidden; background: var(--palco);
+  font: 400 15px/1.4 var(--f-texto); color: var(--giz); isolation: isolate; user-select: none; -webkit-user-select: none; }
+.ph * { position: absolute; }
+.ph .flow, .ph .flow * { position: static; }
+.ph span.in, .ph b, .ph i.in, .ph br { position: static; }
+.sb { left: 0; right: 0; top: 0; height: 40px; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font: 600 14px var(--f-texto); color: var(--giz); }
+.sb > * { position: static; }
+.ph.ios .sb { padding: 0 34px; height: 54px; }
+.ph.ios .ilha { left: 50%; top: 11px; width: 122px; height: 34px; margin-left: -61px; background: #000; border-radius: 20px; z-index: 31; }
+
+/* camadas da cena */
+.pool { inset: 0; pointer-events: none; }
+.vig { inset: 0; pointer-events: none; z-index: 5; background: radial-gradient(130% 95% at 50% 46%, transparent 52%, rgba(0,0,0,.78) 100%); }
+.edge { left: -10%; right: -10%; height: 230px; pointer-events: none; z-index: 6; opacity: 0; transition: opacity var(--t-luz) var(--assenta); }
+/* as duas luzes com a mesma força: o gelo é mais claro que o âmbar, então leva um pouco mais de cor */
+.edge.b { bottom: 0; background: radial-gradient(44% 100% at 50% 116%, color-mix(in srgb, var(--voce) 56%, transparent), transparent 72%); }
+.edge.b::after { content: ''; position: absolute; left: 20%; right: 20%; bottom: 0; height: 3px; background: var(--voce); filter: blur(1px); border-radius: 3px; }
+/* a de cima começa abaixo da barra de status (52 px), longe do relógio e do notch */
+.edge.t { top: 52px; background: radial-gradient(44% 100% at 50% -16%, color-mix(in srgb, var(--outro) 60%, transparent), transparent 72%); }
+.edge.t::after { content: ''; position: absolute; left: 20%; right: 20%; top: 0; height: 3px; background: var(--outro); filter: blur(1px); border-radius: 3px; }
+.edge.r { bottom: 0; background: radial-gradient(70% 100% at 50% 118%, color-mix(in srgb, var(--xeque) 75%, transparent), transparent 72%); }
+.edge.r::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: 0; height: 3px; background: var(--xeque); filter: blur(1px); border-radius: 3px; }
+.beam { top: 0; width: 4px; height: 190px; z-index: 7; pointer-events: none; opacity: 0; border-radius: 4px; }
+.beam.l { left: 0; } .beam.rr { right: 0; }
+.flash { inset: 0; z-index: 20; pointer-events: none; opacity: 0; --fc: #fff; box-shadow: inset 0 0 64px 10px var(--fc); border-radius: inherit; }
+/* cortina: fecha a tela entre uma volta e outra da demonstração (não é UI do app) */
+.cortina { inset: 0; z-index: 60; background: #000; opacity: 0; pointer-events: none; transition: opacity 380ms var(--assenta); }
+.cortina.on { opacity: 1; }
+
+/* texto: hierarquia por tamanho e peso, não por caixa alta */
+.t13 { font-size: 13px; line-height: 1.35; color: var(--sussurro); }
+.t15 { font-size: 15px; line-height: 1.4; color: #cfc9be; }
+.t17 { font-size: 17px; line-height: 1.3; font-weight: 600; }
+.t22 { font-size: 22px; line-height: 1.2; font-weight: 600; letter-spacing: -.005em; }
+.pico { font: 800 88px/.86 var(--f-pico); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.txt { transition: opacity var(--t-ui) var(--assenta), transform var(--t-ui) var(--assenta); }
+.hide { opacity: 0; transform: translateY(8px); pointer-events: none; }
+
+/* chips e botões dentro do celular */
+.chip { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; border: 0;
+  background: rgba(243,238,228,.09); color: var(--giz); font: 600 14px var(--f-texto); cursor: pointer; }
+.chip svg { position: static; width: 18px; height: 18px; }
+.btn1 { left: 24px; right: 24px; height: 58px; border-radius: 18px; border: 0; background: var(--voce); color: #1a1104; font: 600 18px var(--f-texto); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 10px 40px rgba(255,178,62,.28); }
+.btn1 > * { position: static; }
+.tap { width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; z-index: 25; pointer-events: none;
+  border: 2px solid var(--voce); animation: tap var(--t-luz) var(--assenta) forwards; }
+.tap.o { border-color: var(--outro); }
+.tap.g { border-color: var(--giz); }
+@keyframes tap { from { transform: scale(.25); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+
+/* ============================================================
+   TELA 1 · SALA
+   ============================================================ */
+#sala .pool { background: radial-gradient(70% 34% at 50% 44%, rgba(255,178,62,.13), transparent 70%); transition: background var(--t-pico); }
+#sala.s-joined .pool { background: radial-gradient(70% 34% at 50% 40%, rgba(142,197,255,.14), transparent 70%), radial-gradient(70% 30% at 50% 50%, rgba(255,178,62,.12), transparent 70%); }
+.sair { left: 20px; top: 52px; z-index: 8; font-size: 14px; color: var(--sussurro); display: flex; align-items: center; gap: 6px; transition: opacity var(--t-ui); }
+.sair > * { position: static; }
+.bbox { left: -38.5px; top: 176px; width: 470px; height: 285px; z-index: 2; }
+.bbox svg.grid { left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transform: scale(.94); transition: opacity var(--t-luz) var(--assenta), transform var(--t-pico) var(--assenta); }
+#sala.s-board .bbox svg.grid { opacity: 1; transform: none; }
+.pc { pointer-events: none; }
+.pc svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.pc.m { opacity: 0; transform: translateY(-46px) scale(.9); transition: opacity var(--t-ui) var(--assenta) var(--d), transform var(--t-luz) var(--chega) var(--d); }
+#sala.s-mine .pc.m { opacity: 1; transform: none; }
+.pc.m svg { fill: url(#gGiz); stroke: #0c0c0f; stroke-width: 1.6px; vector-effect: non-scaling-stroke; paint-order: stroke; filter: drop-shadow(0 3px 3px rgba(0,0,0,.6)); }
+.pc.m.fundo svg { fill: #d8d1c3; }
+.pc.gh svg { fill: rgba(142,197,255,.07); stroke: var(--outro); stroke-width: 1.1px; vector-effect: non-scaling-stroke; }
+.pc.gh { opacity: 0; transition: opacity var(--t-luz) var(--assenta); }
+#sala.s-wait .pc.gh { opacity: 1; animation: respira 2.8s ease-in-out infinite; }
+#sala.s-joined .pc.gh { opacity: 0; animation: none; }
+@keyframes respira { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
+.pc.o { opacity: 0; transform: translateY(-60px); transition: opacity var(--t-ui) var(--assenta) var(--d), transform var(--t-luz) var(--chega) var(--d); }
+#sala.s-joined .pc.o { opacity: 1; transform: none; }
+.pc.o svg { fill: #17171c; stroke: var(--outro); stroke-width: 1.3px; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px rgba(142,197,255,.45)); }
+.render3d { left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transform: scale(.97); transition: opacity var(--t-pico) var(--assenta), transform 1600ms var(--assenta); }
+#sala.s-3d .render3d { opacity: 1; transform: none; }
+#sala.s-3d .pc, #sala.s-3d svg.grid { opacity: 0 !important; transition: opacity var(--t-pico) var(--assenta); }
+.onda { left: 196px; top: 316px; width: 600px; height: 600px; margin: -300px 0 0 -300px; border-radius: 50%; z-index: 9; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, transparent 38%, rgba(142,197,255,.85) 47%, rgba(255,178,62,.55) 50%, transparent 58%); }
+#sala.s-onda .onda { animation: onda var(--t-pico) var(--assenta) forwards; }
+@keyframes onda { from { transform: scale(.08); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+#sala.s-onda .flash { animation: clarao 800ms var(--assenta) forwards; --fc: var(--outro); }
+@keyframes clarao { 0% { opacity: 0; } 14% { opacity: .22; } 100% { opacity: 0; } }
+
+/* assentos: o de cima é do outro (vago → chegou), o de baixo é seu. Mesma posição dos nomes na partida. */
+.assento { left: 22px; right: 22px; height: 46px; z-index: 8; transition: opacity var(--t-ui) var(--assenta); }
+.assento.o { top: 98px; } .assento.m { top: 452px; }
+.assento .camada { inset: 0; display: flex; align-items: center; gap: 12px; transition: opacity var(--t-ui) var(--assenta), transform var(--t-luz) var(--chega); }
+.assento .camada > * { position: static; }
+.assento .av { position: relative !important; flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; }
+.assento .av > * { position: static; }
+.assento .av svg { width: 30px; height: 30px; }
+.assento .av.vago { border: 1.5px dashed rgba(142,197,255,.75); color: var(--outro); font: 600 19px var(--f-texto); }
+.assento .av.dela { background: rgba(142,197,255,.14); box-shadow: inset 0 0 0 1.5px var(--outro), 0 0 18px rgba(142,197,255,.35); }
+.assento .av.dela svg { fill: #17171c; stroke: var(--outro); stroke-width: 1.3px; vector-effect: non-scaling-stroke; }
+.assento .av.meu { background: rgba(255,178,62,.12); box-shadow: inset 0 0 0 1.5px var(--voce); }
+.assento .av.meu svg { fill: url(#gGiz); }
+.assento .tx { flex: 1; display: flex; flex-direction: column; }
+.assento .tx > * { position: static; }
+.assento .tx b { font: 600 17px/1.2 var(--f-texto); }
+.assento .tx span { font-size: 13px; color: var(--sussurro); }
+.assento .pill { position: relative !important; height: 28px; padding: 0 12px; border-radius: 999px; display: flex; align-items: center; font: 600 13px var(--f-texto); font-variant-numeric: tabular-nums; }
+.assento .pill.falta { color: var(--outro); background: rgba(142,197,255,.12); }
+.assento .pill.pronto { color: var(--voce); background: rgba(255,178,62,.12); }
+.assento .camada.c2 { opacity: 0; transform: translateY(-10px); }
+/* sai primeiro, entra depois: o "Quem vem?" some (180 ms) antes de a Ana aparecer */
+#sala.s-joined .assento.o .c1 { opacity: 0; transform: translateY(8px); transition-duration: 180ms; }
+#sala.s-joined .assento.o .c2 { opacity: 1; transform: none; transition-delay: 200ms; }
+.assento { opacity: 0; }
+#sala.s-board .assento { opacity: 1; }
+#sala.s-vs .assento, #sala.s-3d .assento { opacity: 0; }
+
+/* instrução + ilustração dos dois celulares se encostando (enxerto da direção Brinquedo) */
+.espera { left: 26px; right: 26px; top: 522px; z-index: 8; text-align: center; text-wrap: balance; }
+.espera > * { position: static; display: block; }
+.espera .toque { width: 180px; height: 78px; margin: 0 auto 8px; overflow: visible; }
+.espera .toque * { position: static; }
+.espera .t15 { margin-top: 6px; }
+.espera .t13 { margin-top: 12px; }
+.espera .chips { display: flex; gap: 8px; justify-content: center; margin-top: 18px; }
+.espera .chips > * { position: relative; }
+.cel { transform-box: fill-box; transform-origin: 50% 50%; }
+.cel.a { transform: translateX(-16px) rotate(-7deg); }
+.cel.b { transform: translateX(16px) rotate(7deg); }
+.cel-luz { transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; }
+#sala.s-wait .cel.a { animation: cel-a 3.4s var(--assenta) infinite; }
+#sala.s-wait .cel.b { animation: cel-b 3.4s var(--assenta) infinite; }
+#sala.s-wait .cel-luz { animation: cel-luz 3.4s var(--assenta) infinite; }
+@keyframes cel-a { 0%, 100% { transform: translateX(-16px) rotate(-7deg); } 42%, 64% { transform: translateX(1px) rotate(-2deg); } }
+@keyframes cel-b { 0%, 100% { transform: translateX(16px) rotate(7deg); } 42%, 64% { transform: translateX(-1px) rotate(2deg); } }
+@keyframes cel-luz { 0%, 40% { opacity: 0; transform: scale(.4); } 50% { opacity: 1; transform: scale(1); } 72%, 100% { opacity: 0; transform: scale(1.5); } }
+.chegou { left: 28px; right: 28px; top: 520px; z-index: 8; }
+.chegou .pico { left: 0; top: 0; color: var(--outro); font-size: 72px; }
+.chegou .t15 { left: 0; top: 74px; }
+.vs-ana { right: 26px; top: 60px; z-index: 8; text-align: right; }
+.vs-ana .pico, .vs-tiago .pico { position: static; display: block; font-size: 104px; }
+.vs-ana .pico { color: var(--outro); }
+.vs-tiago { left: 26px; top: 486px; z-index: 8; }
+.vs-tiago .pico { color: var(--voce); }
+.vs-ana .t13, .vs-tiago .t13 { position: static; display: block; margin-top: 4px; }
+.vs-ana, .vs-tiago { opacity: 0; transition: opacity var(--t-ui) var(--assenta), transform var(--t-luz) var(--chega); }
+.vs-ana { transform: translateX(60px); } .vs-tiago { transform: translateX(-60px); }
+#sala.s-vs .vs-ana, #sala.s-vs .vs-tiago { opacity: 1; transform: none; }
+#sala.s-3d .vs-ana, #sala.s-3d .vs-tiago { opacity: 0; transition-duration: var(--t-luz); }
+.placar-vs { left: 26px; right: 26px; top: 700px; z-index: 8; display: flex; align-items: baseline; gap: 12px; }
+.placar-vs > * { position: static; }
+.placar-vs .n { font: 800 56px/1 var(--f-pico); font-variant-numeric: tabular-nums; }
+.lobby-dica { left: 28px; right: 28px; top: 560px; z-index: 8; }
+.lobby-dica .t22 { position: static; display: block; }
+.lobby-dica .t15 { position: static; display: block; margin-top: 6px; }
+.nomes3d .t17 { z-index: 8; }
+/* folha do QR */
+.scrim { inset: 0; z-index: 18; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity var(--t-luz) var(--assenta); }
+.folha { left: 0; right: 0; bottom: 0; z-index: 19; border-radius: 30px 30px 0 0; background: rgba(24,24,29,.94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  transform: translateY(102%); transition: transform var(--t-luz) var(--assenta); }
+.folha .alca { left: 50%; top: 9px; width: 40px; height: 5px; margin-left: -20px; border-radius: 4px; background: rgba(243,238,228,.22); }
+#sala.s-qr .scrim, #partida.s-menu .scrim { opacity: 1; }
+#sala.s-qr .folha.qr, #partida.s-menu .folha { transform: none; }
+.folha.qr { height: 520px; }
+.folha.qr .t22 { left: 28px; top: 40px; }
+.folha.qr .t15 { left: 28px; top: 74px; right: 28px; }
+.qrbox { left: 50%; top: 132px; width: 236px; height: 236px; margin-left: -118px; background: var(--giz); border-radius: 22px; padding: 18px; }
+.qrbox svg { position: static; width: 100%; height: 100%; display: block; }
+.folha.qr .linha { left: 28px; right: 28px; top: 400px; display: flex; gap: 10px; justify-content: center; }
+.folha.qr .linha > * { position: static; }
+
+/* mini convidado (iPhone) */
+#conv .pool { background: radial-gradient(90% 40% at 50% -6%, rgba(142,197,255,.30), transparent 70%); opacity: 0; transition: opacity var(--t-pico) var(--assenta); }
+#conv.s-conv .pool { opacity: 1; }
+.home { inset: 0; background: radial-gradient(120% 70% at 30% 20%, #2b3340, #101216 60%); transition: opacity var(--t-luz) var(--assenta); }
+.home i.ic { width: 62px; height: 62px; border-radius: 16px; background: rgba(255,255,255,.12); }
+#conv.s-conv .home { opacity: 0; }
+.aviso { left: 10px; right: 10px; top: 58px; height: 74px; z-index: 22; border-radius: 22px; background: rgba(245,245,247,.86); color: #111; transform: translateY(-220%); transition: transform var(--t-luz) var(--chega); backdrop-filter: blur(20px); }
+.aviso .ic2 { left: 12px; top: 15px; width: 42px; height: 42px; border-radius: 10px; background: #1b6ef3; }
+.aviso .ic2 svg { left: 9px; top: 9px; width: 24px; height: 24px; }
+.aviso .a1 { left: 66px; top: 15px; font: 600 15px var(--f-texto); }
+.aviso .a2 { left: 66px; top: 37px; font: 400 14px var(--f-texto); color: #444; }
+.aviso .a3 { right: 16px; top: 16px; font: 400 13px var(--f-texto); color: #777; }
+#conv.s-aviso .aviso { transform: none; }
+#conv.s-conv .aviso { transform: translateY(-220%); transition-timing-function: var(--assenta); }
+.convite { inset: 0; opacity: 0; transition: opacity var(--t-luz) var(--assenta); }
+#conv.s-conv .convite { opacity: 1; }
+.convite .rei { left: 50%; top: 150px; width: 120px; height: 120px; margin-left: -60px; }
+.convite .rei svg { left: 0; top: 0; width: 100%; height: 100%; fill: #17171c; stroke: var(--outro); stroke-width: 1.4px; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 14px rgba(142,197,255,.5)); }
+.convite .pico { left: 0; right: 0; top: 300px; text-align: center; color: var(--outro); font-size: 104px; }
+.convite .t22 { left: 30px; right: 30px; top: 400px; text-align: center; font-weight: 400; color: var(--giz); }
+.convite .t13 { left: 30px; right: 30px; top: 472px; text-align: center; }
+.convite .btn1 { bottom: 104px; }
+.convite .t13.trocar { left: 0; right: 0; top: auto; bottom: 64px; text-align: center; }
+.convite .entra { left: 0; right: 0; bottom: 0; height: 100%; background: radial-gradient(80% 50% at 50% 100%, rgba(255,178,62,.55), transparent 70%); opacity: 0; transform: translateY(30%); transition: opacity var(--t-pico) var(--assenta), transform var(--t-pico) var(--assenta); }
+#conv.s-entra .convite .entra { opacity: 1; transform: none; }
+
+/* ============================================================
+   TELA 2 · PARTIDA
+   ============================================================ */
+#partida .pool { background: radial-gradient(75% 30% at 50% 52%, rgba(255,230,190,.10), transparent 72%); }
+.tab { left: -38.5px; top: 290px; width: 470px; z-index: 2; transition: opacity 300ms var(--assenta), transform var(--t-luz) var(--assenta); }
+.tab.x { opacity: 0; }
+#partida.take-b .tab.a { opacity: 0; }
+#partida.take-b .tab.x { opacity: 1; }
+#partida.s-menu .tab { transform: translateY(-120px) scale(.94); }
+.corte { inset: 0; z-index: 21; background: #000; opacity: 0; pointer-events: none; transition: opacity 260ms var(--assenta); }
+#partida.s-corte .corte { opacity: 1; }
+.hud { left: 24px; right: 24px; z-index: 8; }
+.hud.ana { top: 196px; }
+.hud.eu { top: 592px; }
+.hud .l1 { left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 14px; }
+.hud .l1 > * { position: static; }
+.hud .nome { font: 600 22px/1.15 var(--f-texto); transition: color var(--t-luz) var(--assenta), opacity var(--t-luz) var(--assenta); }
+.hud .estado { left: 0; top: 33px; font: 600 15px/1.3 var(--f-texto); transition: opacity var(--t-ui) var(--assenta), color var(--t-ui) var(--assenta); white-space: nowrap; }
+.hud .cap { position: relative !important; height: 30px; display: flex; align-items: flex-end; gap: 0; }
+.hud .cap > * { position: static; }
+.hud .cap svg { width: 30px; height: 30px; margin-right: -9px; }
+.hud .cap svg.cl { fill: var(--giz); }
+.hud .cap svg.br { fill: #3a3a44; stroke: rgba(243,238,228,.9); stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
+.hud .cap .mat { font: 600 13px var(--f-texto); color: var(--sussurro); margin-left: 12px; font-variant-numeric: tabular-nums; }
+.hud .estado .ponto { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+/* quem não está na vez fica mais baixo, mas legível (#aaa49a sobre o palco: 7,9:1) */
+#partida.t-me .hud.ana .nome, #partida.t-other .hud.eu .nome { color: #aaa49a; }
+#partida.t-me .hud.eu .estado { color: var(--voce); }
+#partida.t-other .hud.ana .estado { color: var(--outro); }
+#partida.t-me .hud.ana .estado .in, #partida.t-other .hud.eu .estado .in { opacity: 0; }
+#partida.t-me .edge.b { opacity: 1; }
+#partida.t-other .edge.t { opacity: 1; }
+#partida.s-xeque .edge.b { opacity: 0; }
+#partida.s-xeque .edge.r { opacity: 1; }
+#partida.s-xeque .hud.eu .estado { color: var(--xeque); }
+.ultimo { left: 50%; top: 718px; z-index: 9; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px 0 10px; border-radius: 999px;
+  background: rgba(12,12,15,.66); box-shadow: inset 0 0 0 1px rgba(243,238,228,.08); font-size: 15px; color: #e6e0d5; white-space: nowrap; transition: opacity 180ms var(--assenta); }
+.ultimo > * { position: static; }
+.ultimo .rot { color: var(--sussurro); font-size: 13px; margin-right: 2px; }
+.ultimo svg { width: 22px; height: 22px; }
+.ultimo svg.cl { fill: var(--giz); }
+.ultimo svg.br { fill: #3a3a44; stroke: rgba(243,238,228,.9); stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
+.ultimo b { font-weight: 600; }
+.ultimo b.o { color: var(--outro); } .ultimo b.v { color: var(--voce); }
+.ultimo.troca { opacity: 0; }
+#partida.s-menu .ultimo { opacity: 0; }
+.mais { right: 14px; top: 52px; width: 48px; height: 48px; z-index: 9; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.mais svg { position: static; width: 24px; height: 24px; fill: var(--giz); opacity: .8; }
+.beam.voce { background: linear-gradient(transparent, var(--voce), transparent); }
+.beam.outro { background: linear-gradient(transparent, var(--outro), transparent); }
+.beam.sobe { animation: sobe var(--t-luz) var(--assenta) forwards; }
+.beam.desce { animation: desce var(--t-luz) var(--assenta) forwards; }
+@keyframes sobe { 0% { transform: translateY(700px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-40px); opacity: 0; } }
+@keyframes desce { 0% { transform: translateY(-40px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(700px); opacity: 0; } }
+/* xeque */
+#partida.s-flash .flash { animation: flash 640ms var(--assenta) forwards; --fc: var(--xeque); }
+@keyframes flash { 0% { opacity: 0; } 12% { opacity: .22; } 100% { opacity: 0; } }
+.cutin { left: 0; right: 0; top: 196px; height: 150px; z-index: 19; pointer-events: none; opacity: 0; }
+.cutin .faixa { left: -20px; right: -20px; top: 38px; height: 76px; background: linear-gradient(90deg, transparent, rgba(255,74,61,.55) 20%, rgba(255,74,61,.55) 80%, transparent); transform: skewY(-4deg); }
+.cutin .pico { left: 0; right: 0; top: 4px; text-align: center; font-size: 140px; color: var(--giz); text-shadow: 0 6px 30px rgba(0,0,0,.6); transform: skewY(-4deg); }
+#partida.s-cutin .cutin { animation: cutin 1300ms var(--assenta) forwards; }
+@keyframes cutin { 0% { transform: translateX(110%); opacity: 1; } 16% { transform: translateX(0); } 78% { transform: translateX(-4%); opacity: 1; } 100% { transform: translateX(-115%); opacity: 1; } }
+#partida.s-treme .tab.x { animation: treme 360ms linear; }
+@keyframes treme { 0%, 100% { transform: none; } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+/* folha do ⋯ */
+#partida .folha { height: 448px; }
+.folha .grupo { left: 28px; font-size: 13px; color: var(--sussurro); }
+.linha-m { left: 16px; right: 16px; height: 58px; display: flex; align-items: center; gap: 14px; padding: 0 12px; border-radius: 16px; }
+.linha-m > * { position: static; }
+.linha-m .ico { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: rgba(243,238,228,.07); }
+.linha-m .ico * { position: static; }
+.linha-m .ico svg { position: static; width: 20px; height: 20px; }
+.linha-m .tx { flex: 1; display: flex; flex-direction: column; }
+.linha-m .tx > * { position: static; }
+.linha-m .tx b { font-weight: 600; font-size: 17px; }
+.linha-m .tx span { font-size: 13px; color: var(--sussurro); }
+.linha-m.perigo .tx b { color: var(--xeque); }
+.chave { width: 50px; height: 30px; border-radius: 999px; background: rgba(243,238,228,.16); position: relative !important; }
+.chave::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--giz); transition: transform var(--t-ui) var(--chega); }
+.chave.on { background: var(--voce); }
+.chave.on::after { transform: translateX(20px); background: #1a1104; }
+.folha .rodape { left: 28px; right: 28px; bottom: 34px; display: flex; gap: 22px; font-size: 15px; color: #cfc9be; }
+.folha .rodape > * { position: static; }
+
+/* ============================================================
+   TELA 3 · FIM
+   ============================================================ */
+#fim .pool { transition: opacity var(--t-pico) var(--assenta); opacity: 0; }
+#fim.win .pool { background: radial-gradient(90% 46% at 50% 108%, rgba(255,178,62,.34), transparent 72%), radial-gradient(70% 30% at 50% 44%, rgba(255,226,170,.08), transparent 70%); }
+/* derrota: luz fria por cima do tabuleiro, como se a luz tivesse ido para o lado dela */
+#fim.lose .pool { background: radial-gradient(80% 34% at 50% 24%, rgba(142,197,255,.16), transparent 72%), radial-gradient(100% 30% at 50% -4%, rgba(142,197,255,.20), transparent 70%); transition-duration: 1600ms; }
+#fim.b1 .pool { opacity: 1; }
+.tabf { left: -18.5px; top: 268px; width: 430px; z-index: 2; opacity: 0; transform: translateY(40px) scale(1.12); transition: opacity var(--t-luz) var(--assenta), transform 1100ms var(--assenta), filter 1800ms var(--assenta); }
+#fim.b1 .tabf { opacity: 1; transform: translateY(40px) scale(1.12); }
+#fim.b2 .tabf { transform: none; }
+/* derrota (coreografia emprestada da Mesa): o tabuleiro vem primeiro, maior e no alto, e esfria devagar */
+#fim.lose .tabf { left: -38.5px; top: 104px; width: 470px; transform: scale(1.06); transition: opacity 900ms var(--assenta), transform 2400ms var(--assenta), filter 2200ms var(--assenta); }
+#fim.lose.b1 .tabf { opacity: 1; transform: none; filter: saturate(.5) brightness(.78); }
+#fim.win.b1 .flash { animation: flashv 900ms var(--assenta) forwards; --fc: var(--voce); }
+@keyframes flashv { 0% { opacity: 0; } 10% { opacity: .22; } 100% { opacity: 0; } }
+.impacto { left: 0; right: 0; top: 330px; z-index: 12; text-align: center; opacity: 0; transform: scale(1.25); transition: opacity var(--t-ui) var(--assenta), transform var(--t-pico) var(--assenta); }
+.impacto .pico { position: static; display: block; font-size: 88px; white-space: nowrap; color: var(--voce); text-shadow: 0 4px 10px rgba(0,0,0,.8), 0 8px 40px rgba(0,0,0,.75); }
+#fim.lose .impacto { display: none; }
+#fim.b1 .impacto { opacity: 1; transform: none; }
+#fim.b2 .impacto { opacity: 0; transform: scale(.96); transition-duration: var(--t-ui); }
+/* faíscas âmbar: só na vitória, uma vez, ~1,2 s (enxerto do confete da Brinquedo, na luz do Palco) */
+.faisca { left: 196px; top: 372px; width: 0; height: 0; z-index: 11; pointer-events: none; }
+.faisca i { left: -2px; top: -6px; width: 4px; height: 12px; border-radius: 2px; opacity: 0; background: var(--c); box-shadow: 0 0 8px var(--c); }
+#fim.win.b1 .faisca i { animation: faisca var(--dur) cubic-bezier(.15,.7,.35,1) var(--a) forwards; }
+@keyframes faisca { 0% { opacity: 0; transform: translate(0,0) rotate(0) scale(.6); } 8% { opacity: 1; } 55% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); } 100% { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 90px)) rotate(calc(var(--r) * 2)) scale(.8); } }
+#fim.lose .faisca { display: none; }
+.titulo { left: 28px; right: 28px; top: 92px; z-index: 8; }
+.titulo .pico { position: static; display: block; font-size: 80px; color: var(--giz); }
+.titulo .t15 { position: static; display: block; margin-top: 10px; }
+.titulo .tperda { position: static; display: block; font: 600 30px/1.15 var(--f-texto); letter-spacing: -.01em; color: var(--giz); }
+#fim.lose .titulo { top: 428px; }
+#fim.lose .titulo .t15 { margin-top: 6px; }
+.titulo { opacity: 0; transform: translateY(14px); transition: opacity var(--t-luz) var(--assenta), transform var(--t-luz) var(--chega); }
+#fim.b2 .titulo { opacity: 1; transform: none; }
+.placar { left: 28px; right: 28px; top: 540px; z-index: 8; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; opacity: 0; transition: opacity var(--t-luz) var(--assenta) 200ms; }
+.placar > * { position: static; }
+#fim.b2 .placar { opacity: 1; }
+#fim.lose .placar { top: 536px; }
+.placar .lado { font-size: 15px; }
+.placar .lado * { position: static; display: block; }
+.placar .lado b { display: block; font-size: 17px; font-weight: 600; }
+.placar .lado.d { text-align: right; }
+.placar .num { font: 800 80px/1 var(--f-pico); font-variant-numeric: tabular-nums; display: flex; gap: 6px; align-items: center; }
+#fim.lose .placar .num { font-size: 64px; }
+.placar .num > * { position: static; }
+.roll { display: inline-block; height: 1em; overflow: hidden; position: relative !important; }
+.roll i { position: static; display: block; font-style: normal; transition: transform 700ms var(--chega); }
+.roll i span { display: block; height: 1em; position: static; }
+.roll.vai i { transform: translateY(-1em); }
+.roll.ganho { color: var(--voce); }
+.roll.perda { color: var(--outro); }
+.placar .traco { color: var(--sussurro); }
+.placar .leg { grid-column: 1 / -1; text-align: center; margin-top: 10px; font-size: 15px; color: #cfc9be; }
+.acoes { left: 0; right: 0; top: 714px; height: 152px; z-index: 8; }
+.acoes .btn1 { top: 0; height: 66px; flex-direction: column; gap: 2px; opacity: 0; transform: translateY(24px); transition: opacity var(--t-ui) var(--assenta), transform var(--t-luz) var(--chega); }
+.acoes .btn1 .l1 { font: 600 18px/1.1 var(--f-texto); }
+.acoes .btn1 .l2 { display: flex; align-items: center; gap: 5px; font: 400 13px/1.1 var(--f-texto); color: rgba(26,17,4,.78); }
+.acoes .btn1 .l2 > * { position: static; }
+.acoes .btn1 .l2 i { width: 12px; height: 12px; border-radius: 50%; margin-right: 2px; }
+.acoes .btn1 .l2 i.pb { background: #fffaf0; box-shadow: 0 0 0 1px rgba(26,17,4,.35), 0 1px 2px rgba(26,17,4,.3); }
+.acoes .btn1 .l2 i.pp { background: #1a1104; }
+.acoes .links { left: 0; right: 0; top: 84px; display: flex; justify-content: center; gap: 28px; font-size: 15px; color: #cfc9be; opacity: 0; transition: opacity var(--t-ui) var(--assenta) 200ms; }
+.acoes .links > * { position: static; }
+#fim.b3 .acoes .btn1, #fim.b3 .acoes .links { opacity: 1; transform: none; }
+.quer { left: 50%; top: 668px; z-index: 9; transform: translateX(-50%) translateY(8px); opacity: 0; transition: opacity var(--t-ui) var(--assenta), transform var(--t-ui) var(--chega);
+  display: flex; align-items: center; gap: 8px; white-space: nowrap; height: 32px; padding: 0 14px; border-radius: 999px; background: rgba(142,197,255,.13); color: var(--outro); font-size: 14px; font-weight: 600; }
+.quer > * { position: static; }
+.quer i { width: 8px; height: 8px; border-radius: 50%; background: var(--outro); }
+#fim.b4 .quer { opacity: 1; transform: translateX(-50%); }
+.lose-only, .win-only { transition: opacity var(--t-ui); }
+#fim.win .lose-only, #fim.lose .win-only { display: none; }
+
+/* ============================================================
+   modo "mostrar etiquetas"
+   ============================================================ */
+body.tags [data-tag]::after { content: attr(data-tag); position: absolute; z-index: 99; right: -4px; top: -10px; font: 600 10px/1 var(--f-texto);
+  color: #fff; background: var(--meta); padding: 3px 5px; border-radius: 6px; white-space: nowrap; letter-spacing: 0; text-transform: none; text-shadow: none; transform: none; }
+.tagpt { width: 0; height: 0; z-index: 40; pointer-events: none; }
+body.tags [data-tag].tag-l::after { right: auto; left: -4px; }
+body.tags [data-tag].tag-in::after { top: 6px; right: 6px; }
+.legenda-tags { display: none; font-size: 12px; color: var(--sussurro); margin-top: 6px; }
+body.tags .legenda-tags { display: block; }
+.legenda-tags b { color: var(--meta); font-weight: 600; }
+
+/* ============================================================
+   movimento reduzido: sem deslocamento, sem clarão, sem anéis.
+   O estado continua chegando (por opacidade), nada some.
+   ============================================================ */
+html.rm .ph *, html.rm .ph *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important;
+  transition-property: opacity, color, background, filter !important; transition-duration: 200ms !important; transition-delay: 0ms !important; }
+html.rm .pc.m, html.rm .pc.o, html.rm .vs-ana, html.rm .vs-tiago, html.rm .titulo, html.rm .acoes .btn1, html.rm .impacto, html.rm .tabf, html.rm .quer, html.rm .hide { transform: none !important; }
+html.rm .quer { transform: translateX(-50%) !important; }
+html.rm .onda, html.rm .flash, html.rm .beam, html.rm .faisca { animation: none !important; opacity: 0 !important; }
+html.rm .cutin { animation: none !important; transition: opacity 200ms !important; }
+html.rm #partida.s-cutin .cutin { opacity: 1; }
+html.rm .pc.gh { animation: none !important; }
+html.rm #sala.s-wait .pc.gh { opacity: .45; }
+html.rm .roll i { transition: none !important; }
+html.rm .cel, html.rm .cel-luz { animation: none !important; }
+html.rm .cel.a { transform: translateX(1px) rotate(-2deg) !important; } html.rm .cel.b { transform: translateX(-1px) rotate(2deg) !important; }
+html.rm .cortina { transition: opacity 200ms !important; }
+
+/* ff = avanço rápido para pular para uma fase (sem transição) */
+.ff, .ff *, .ff *::after { transition: none !important; animation: none !important; }
+
+/* ---------- responsivo: no celular real, empilha ---------- */
+@media (max-width: 799px) {
+  .doc { padding: 0 14px 60px; }
+  .bar { position: static; padding: 8px 12px; gap: 6px; flex-wrap: nowrap; }
+  .bar .nome span { display: none; }
+  .bar .nome { font-size: 19px; }
+  .tg { padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+  .tg .longo { display: none; }
+  .tg .curto { display: inline; }
+  .intro { grid-template-columns: 1fr; gap: 20px; padding-top: 22px; }
+  .intro h1 { font-size: 64px; }
+  .jornada { grid-template-columns: 1fr; }
+  .telas { grid-template-columns: 1fr; gap: 56px; }
+  .col > p { min-height: 0; }
+  .sacrifica { grid-template-columns: 1fr; }
+  .bez { --B: 5px; border-radius: 52px; }
+  table, thead, tbody, tr, td, th { display: block; }
+  thead { display: none; }
+  tr { padding: 10px 0; border-top: 1px solid rgba(243,238,228,.07); }
+  td { border: 0; padding: 2px 0; }
+  .grupo td { padding-top: 18px; }
+}
+</style>
+</head>
+<body>
+<!-- Silhuetas próprias (traçadas da geometria do jogo; ver assets/README.md) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gGiz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".65" stop-color="#e9e2d4"/><stop offset="1" stop-color="#b9b1a2"/></linearGradient>
+  </defs>
+<symbol id="rei" viewBox="0 0 100 100"><path d="M48.1 4.4Q49.1 4 50.2 4 51.3 4.1 52.1 4.4 52.8 4.7 53.1 5L53.4 5.3 53.5 5.8Q52 7.2 52 7.5 51.9 7.7 51.9 7.9L52 8.1Q52.7 8.2 53.5 8L54.2 7.7Q54.7 7.8 54.9 8.2 55.2 8.5 55.3 8.9 55.5 9.4 55.5 10.1 55.5 10.7 55.4 11.4 55.2 12 54.9 12.5L54.5 12.9Q53.8 13 53.1 12.6 52.3 12.2 52.1 12.2L52 12.2Q51.9 12.4 52.1 13 52.2 13.6 53.1 14.6 53.9 15.7 54 16.2 54.2 16.6 54 17.1L53.9 17.7Q54 17.9 55.9 18.8 57.7 19.7 59.1 20.1L60.5 20.5Q60.7 20.8 60.8 21.3 60.9 21.8 60.6 22.8 60.3 23.7 59 26 57.8 28.3 57.1 29.9 56.5 31.4 56.4 32.2 56.3 32.9 56.3 33L56.3 33.1Q57.6 33.8 57.9 34.2 58.1 34.7 58.1 35.1L58.2 35.5Q59 36 59.2 36.2 59.3 36.5 59.4 36.9L59.4 37.2Q60.6 37.9 60.9 38.6L61.2 39.4 60.6 40.9Q59.3 41.5 58 41.6L56.6 41.7Q56.4 42.1 56.3 43.6 56.2 45 56.3 49.3 56.4 53.6 56.7 56.9 56.9 60.2 57.4 62.9 57.9 65.7 58.9 68.8 60 72 61.1 74.4L62.2 76.8 63.5 77.2 64.1 78.4 63.6 79.8Q66.5 81.9 67.3 83.2 68.1 84.6 67.9 85.7 67.7 86.8 67.5 87.2L67.2 87.5Q68.1 88.6 68.1 89.2L68.2 89.7Q69.2 90.7 69.4 91.3L69.6 91.9 69 93.4Q68 93.8 50.6 93.9 33.2 93.9 32.6 93.9 31.9 93.9 31.4 93.6L30.9 93.4Q30.3 92 30.5 91.4 30.6 90.8 31.2 90.3L31.7 89.8Q31.9 88.6 32.3 88.1L32.7 87.6Q32.3 86.6 32.2 85.6 32 84.7 32.7 83.3 33.5 82 34.9 81L36.4 79.9Q36 78.5 36.1 78.4 36.1 78.2 36.3 77.8 36.5 77.3 37.1 77 37.7 76.7 39 73.9 40.3 71.1 41.1 68.3 42 65.4 42.5 63.1 42.9 60.8 43.3 57.3 43.6 53.7 43.7 49.8 43.8 45.8 43.7 44.1 43.7 42.4 43.5 42L43.3 41.7Q40.8 41.5 40.1 41.2L39.5 41 38.8 39.5Q39.3 38 39.9 37.6 40.4 37.3 40.7 36.6L41 35.9 41.8 35.5Q41.9 34.7 42.1 34.2 42.4 33.8 43 33.5 43.6 33.2 43.6 33.1 43.7 32.9 43.6 32.2 43.5 31.4 42.9 30 42.3 28.5 41 26.1 39.6 23.6 39.4 22.7 39.1 21.7 39.2 21.2 39.2 20.8 39.3 20.7L39.4 20.5Q42.1 19.7 44.1 18.7L46 17.8Q45.8 16.6 46 16.3 46.1 15.9 47 14.6 47.9 13.4 48 12.8L48.1 12.3 48 12.1Q47.8 12.2 47 12.6 46.3 13.1 45.9 13L45.5 13Q44.9 12.2 44.8 11.8 44.6 11.4 44.6 10.4 44.5 9.5 44.6 9 44.8 8.6 45.1 8.2L45.5 7.8Q46.3 7.8 46.9 8 47.5 8.3 47.7 8.3L47.9 8.2Q48.1 7.7 48.1 7.5 48 7.2 47.4 6.5 46.7 5.9 46.7 5.6L46.6 5.4Q47.2 4.7 48.1 4.4Z"/></symbol>
+<symbol id="dama" viewBox="0 0 100 100"><path d="M49.3 8.2Q49.9 8 50.6 8.1 51.3 8.3 51.7 8.8 52.2 9.3 52.3 10 52.5 10.7 52.3 11.3 52.2 11.8 51.8 12.4L51.4 13Q52.6 13.3 53.9 14 55.1 14.7 55.9 15.5 56.7 16.4 57.3 17.6 57.8 18.8 57.9 19.4L58 19.9Q61.5 19.9 62 20 62.5 20.1 62.9 20.5L63.3 20.8Q63.3 21.8 61.5 24.3 59.7 26.9 58.8 29.1 58 31.3 57.9 32.9L57.9 34.5Q58.5 35 59.7 35.4 60.8 35.7 61.2 36.2L61.6 36.6Q61.5 37.6 61.2 38 60.8 38.4 59.6 38.7L58.3 39Q57 41.3 56.9 42.6 56.8 43.9 57.2 48.5 57.6 53.1 58.7 56.9 59.8 60.6 61 63.1 62.2 65.5 62.1 66.1L62 66.7Q63.3 66.9 63.6 67 63.9 67.2 64.2 67.7 64.6 68.2 64.6 68.8 64.6 69.3 64.4 69.9 64.2 70.4 63.5 71 62.9 71.7 62.7 72.1 62.6 72.5 62.8 73.5 63 74.5 63.7 75.9 64.4 77.3 64.8 78 65.3 78.6 66.1 79.5 66.8 80.4 67.9 81L68.9 81.6Q69.1 82.4 69.2 82.6 69.2 82.8 68.9 83.6 68.6 84.4 67.9 85.2L67.2 85.9Q68.4 87.3 68.5 88 68.7 88.7 68.6 89.2 68.6 89.6 68 90.8 67.4 92 67.2 92.7 67 93.5 66.9 93.7L66.7 93.8Q33.3 93.8 33.1 93.7 32.9 93.6 32.7 92.6 32.4 91.7 32 90.7 31.5 89.6 31.5 88.5L31.5 87.3 32.7 85.9Q31.2 84.2 31 83.5 30.8 82.8 30.8 82.3 30.9 81.8 31 81.7 31.1 81.6 32 81 33 80.5 33.3 80.2 33.6 79.9 34.5 78.7 35.5 77.4 36.2 76 36.9 74.5 37.1 73.5 37.3 72.5 37.2 72.1 37.1 71.8 36.4 71.1 35.7 70.5 35.4 69.9 35.2 69.2 35.3 68.7 35.3 68.2 35.6 67.7 35.9 67.2 36.3 67 36.6 66.9 37.3 66.8L38 66.8Q37.8 65.5 39 63 40.3 60.4 41.3 56.8 42.3 53.1 42.7 48.8 43.1 44.5 43 42.9 42.9 41.2 42.3 40L41.7 38.9Q39.3 38.5 38.8 38.1L38.3 37.6 38.3 36.5Q39.1 35.6 40.2 35.4 41.4 35.1 41.7 34.8L42 34.5Q42 31.3 41.1 29.2 40.2 27 38.5 24.4 36.8 21.9 36.8 21.4L36.8 20.9Q37.5 20.2 38 20 38.5 19.9 40.2 19.9L41.9 19.9Q42.1 18.8 42.7 17.5 43.3 16.3 44.2 15.3 45.2 14.4 46.3 13.8 47.4 13.3 48 13.2L48.6 13.1Q48.5 12.4 48.1 12.1 47.7 11.7 47.6 11 47.4 10.4 47.6 9.8 47.7 9.3 48.2 8.8 48.6 8.3 49.3 8.2Z"/></symbol>
+<symbol id="torre" viewBox="0 0 100 100"><path d="M36.7 36.8Q37.7 36.6 38.1 36.7 38.6 36.8 39.2 36.7 39.8 36.6 41.5 36.6 43.2 36.7 43.7 36.8L44.1 37Q44.4 37.4 44.4 39 44.4 40.5 44.5 40.9L44.7 41.3 45.9 41.1Q46.2 40.6 46.2 38.9 46.3 37.2 46.3 37.1L46.3 36.9Q46.6 36.8 48 36.7 49.5 36.6 50.9 36.6 52.3 36.7 52.9 36.8L53.4 36.9Q53.6 37.7 53.6 39.2 53.6 40.7 53.8 41L53.9 41.3 55.3 41.2Q55.5 40.8 55.6 38.9L55.7 36.9Q56.9 36.6 58.4 36.6 60 36.6 60.4 36.7 60.9 36.8 61.6 36.7 62.2 36.6 62.7 36.7L63.3 36.9Q63.5 37.6 63.5 39.8 63.5 42 63.5 42.4 63.6 42.8 63.5 45 63.4 47.3 63.2 47.7 62.9 48.1 62.1 48.8 61.4 49.4 60.6 50.2 59.8 51.1 59.7 51.5 59.5 52 59.3 54.1 59 56.3 59 59 59 61.7 59.1 63.8 59.3 65.8 59.7 68.3 60.1 70.7 60.8 72.4 61.5 74.1 62.8 75.7 64.2 77.3 65 78.5 65.8 79.7 66.2 80.6 66.5 81.5 66.6 82.3 66.6 83 66.3 84 65.9 85 66.2 85.9 66.6 86.9 66.7 87.7 66.7 88.5 67 89.3 67.4 90.1 67.3 91.5 67.3 92.8 67.1 93.4L66.9 93.9Q34.6 93.9 33.9 93.9 33.2 93.9 33.1 93.8L32.9 93.7Q32.6 91.6 32.6 90.7 32.7 89.8 33.1 89.2 33.5 88.5 33.5 87.7 33.5 86.9 33.8 86 34.1 85.1 33.8 84 33.4 82.9 33.7 81.5 34 80.1 36.3 77 38.6 73.9 39.4 72 40.2 70.1 40.6 68 41 65.8 41.1 63.6 41.2 61.3 41 56.7 40.7 52.1 40.5 51.6 40.2 51.1 39.6 50.3 39 49.4 37.9 48.6 36.9 47.9 36.8 47.7 36.7 47.6 36.6 46.8 36.5 46 36.6 45.6 36.7 45.2 36.5 44.4 36.4 43.6 36.4 40.6 36.4 37.7 36.5 37.3L36.7 36.8Z"/></symbol>
+<symbol id="bispo" viewBox="0 0 100 100"><path d="M48.8 12.9Q49.8 12.7 51 12.9 52.1 13.2 53 13.9 53.8 14.7 54 15.6 54.2 16.4 54 17.2 53.7 18.1 52.9 18.8 52.1 19.6 52 20.2 51.8 20.8 52.1 22.1 52.4 23.4 53.5 25.1L54.6 26.9Q54.3 27.4 51.6 30.6L49 33.7Q49.9 33.8 50.3 33.7 50.7 33.6 51.1 33.3 51.6 33 53.3 30.7 54.9 28.3 55.2 28.2L55.4 28.1Q55.9 28.4 56.5 29.2 57.2 30 58 31.2 58.7 32.3 59 33.3 59.3 34.4 59.4 35.3 59.5 36.2 59.3 37.1 59.2 38 58.9 38.7 58.6 39.5 57.9 40.2L57.2 40.9Q58 41.4 58.1 41.8L58.2 42.3 57.5 43.8Q58 44.9 59.1 45.6 60.3 46.3 60.5 47L60.8 47.8Q60.1 49.1 58.9 49.5 57.8 50 57.1 50.7 56.4 51.5 55.9 53.9 55.3 56.3 55.2 58 55 59.7 55.1 61.7 55.2 63.8 55.7 66 56.2 68.2 57 69.9 57.8 71.7 58.7 72.9 59.6 74 61.1 75.3L62.5 76.6Q61.9 77.4 61.7 78.1 61.5 78.7 61.6 79.3 61.7 79.9 61.8 80.1 61.9 80.4 63.1 82.1 64.4 83.8 64.6 84.4 64.8 85.1 64.8 85.8 64.8 86.5 64.6 87.3L64.3 88 65.2 89.3Q64.8 91.8 65 92.6 65.1 93.5 65.1 93.6L65 93.8Q64.6 93.9 50 93.9 35.4 93.9 35.3 93.9 35.1 93.9 34.9 93.7L34.8 93.6Q35.1 91.8 34.9 90.5L34.7 89.2 35.6 88Q35 86.6 35 85.8 35 85.1 35.3 84.4 35.5 83.8 36.8 82.1 38 80.4 38.2 79.6 38.4 78.9 38.2 78.2 38 77.4 37.7 77L37.3 76.6Q40.3 73.9 41.2 72.8 42 71.7 42.9 69.9 43.7 68.1 44.2 65.9 44.6 63.8 44.7 61.7 44.8 59.6 44.6 57.6 44.5 55.7 44 53.6 43.5 51.5 42.7 50.7 42 50 40.9 49.5 39.8 49.1 39.4 48.4L39 47.8Q39.7 46.2 40.8 45.6 41.9 44.9 42.1 44.3L42.4 43.8 41.7 42.3Q41.9 41.4 42.3 41.2L42.6 40.9Q41.3 39.5 41 38.8 40.7 38.2 40.6 37.3 40.4 36.3 40.4 35.4 40.5 34.5 40.8 33.5 41.1 32.5 41.3 32.2 41.5 31.8 42.2 30.7 42.9 29.6 44.7 27.2 46.5 24.9 47.1 23.9 47.6 22.9 47.8 21.9 48.1 20.9 48.1 20.5 48 20.1 47.1 19.1 46.2 18.2 45.9 17.3 45.7 16.4 45.9 15.5 46.2 14.6 47 13.9 47.8 13.2 48.8 12.9Z"/></symbol>
+<symbol id="cavalo" viewBox="0 0 100 100"><path d="M39.6 23.2L39.8 22.9Q40.6 22.9 41 23 41.3 23.1 42.9 24.4L44.4 25.6Q46.3 25.4 46.6 25.5L46.9 25.7 48.2 25.3Q48.4 23.6 48.6 23.5 48.7 23.3 49.1 23.1L49.5 22.9Q50.5 23.2 51.3 24 52.1 24.7 52.5 25.4 53 26 54.1 26.5 55.1 27.1 56.4 28 57.8 28.9 59.3 30.5 60.7 32 62.6 35.1 64.5 38.1 65.3 40.1 66.1 42.1 66.8 44.5 67.5 46.9 67.6 49.5 67.7 52.1 67.7 55.6 67.7 59.2 67.4 60.5 67.1 61.8 66.7 64.6 66.4 67.5 66 69.5 65.6 71.6 65.2 72.4 64.8 73.2 63.7 74.6 62.6 76 62.4 76.5 62.2 77 62.2 77.5 62.1 78 62.5 78.8 62.9 79.5 65.1 81.5 67.3 83.5 67.7 84.4 68.1 85.4 68 86.1 67.9 86.9 67.4 87.7L66.8 88.5Q67.2 88.8 67.6 88.9L68.1 89Q68.3 89.6 68.3 91.5 68.2 93.4 68 93.6L67.9 93.8Q33.3 93.9 32.7 93.9 32 93.9 31.8 93.7L31.6 93.6Q31.6 89.4 31.7 89.2L31.7 89.1Q32.8 88.8 32.9 88.6L33 88.5Q31.8 86.9 31.7 86.1 31.6 85.4 31.7 84.9 31.9 84.5 32.2 83.9 32.4 83.3 33.3 82.5 34.2 81.6 35.6 80.6 36.9 79.5 37.3 78.8 37.6 78.1 37.6 77.5 37.6 77 36.3 74.9 35.1 72.9 35 72.1 34.9 71.3 35.1 70.4 35.3 69.4 36.1 67.6 36.9 65.8 39.4 61.6 41.8 57.4 42.6 55.8 43.3 54.1 43.2 53.5L43.2 52.9Q41.5 52.3 40.9 52.5 40.3 52.6 39.3 53.2 38.2 53.7 36.8 54.7 35.4 55.6 34.4 55.9 33.4 56.2 32.9 56 32.4 55.9 31.5 55.2 30.6 54.6 30.2 53.9 29.8 53.2 29.7 52.7 29.6 52.1 29.7 50.8 29.7 49.4 29.8 49.1 29.9 48.7 31.4 46.4 32.8 44 33.5 42.7 34.2 41.3 34.8 39.8 35.5 38.4 35.9 37 36.4 35.6 37.6 34.1 38.8 32.5 39.8 31.9 40.7 31.3 41 31L41.3 30.7Q39.3 23.8 39.3 23.7 39.3 23.5 39.6 23.2Z"/></symbol>
+<symbol id="peao" viewBox="0 0 100 100"><path d="M48.5 43.2Q49.1 43.2 49.6 43.1 50.1 43.1 51.1 43.2 52.1 43.3 53 43.7 54 44.1 54.8 44.8 55.7 45.5 56.2 46.1 56.6 46.8 57.1 47.9 57.6 49 57.7 50.3 57.8 51.7 57.7 52.4 57.6 53.2 57.4 54 57.1 54.7 56.4 55.6 55.8 56.5 54.9 57.4 53.9 58.3 53.9 58.5L53.8 58.7 54 59.4Q57 60.5 57.6 60.9 58.1 61.3 58.3 61.7L58.4 62Q57.6 63.3 56.8 63.6 56.1 64 55.1 64.2L54.1 64.5Q54.3 67.9 54.5 70 54.7 72.1 55.1 73.7 55.5 75.3 55.8 76.1 56.2 77 56.4 77.3 56.6 77.6 57.2 77.9 57.8 78.2 58.2 78.5 58.6 78.8 58.7 79.2 58.9 79.5 58.8 80 58.7 80.5 58.8 80.6 58.9 80.8 59.7 81.2 60.4 81.7 61.2 82.5 62 83.2 62.5 84.1 63.1 85.1 63.3 86.2 63.5 87.4 63.2 88.4 63 89.4 63.3 90.2 63.6 91 63.6 91.7 63.6 92.3 63.5 92.9 63.4 93.6 63.2 93.8L63.1 93.9Q37 93.9 36.8 93.8L36.5 93.7Q36.3 92.3 36.3 91.6 36.4 90.9 36.7 90.1 37 89.4 36.7 88.4 36.5 87.4 36.7 86.3 36.8 85.2 37.4 84.2 38 83.2 38.7 82.5 39.4 81.8 40.2 81.3 41 80.8 41.1 80.6 41.2 80.5 41.1 80 41 79.6 41.1 79.2 41.3 78.8 42.3 78.1 43.4 77.5 43.6 77.2 43.8 77 44.2 75.9 44.6 74.8 44.9 73.5 45.1 72.2 45.4 70.1 45.7 68.1 45.7 66.3L45.7 64.5Q43.8 64 43 63.6 42.2 63.2 41.9 62.6L41.5 62.1Q41.8 61.4 42.2 61.1 42.6 60.7 44.3 60.1L46 59.4Q46.2 58.9 46.1 58.6 46 58.3 45.1 57.6 44.3 56.8 43.7 56 43.1 55.2 42.7 54.2 42.3 53.3 42.2 52.2 42 51.2 42.1 50.1 42.3 49 42.7 48 43.1 47.1 43.8 46.1 44.6 45.1 45.3 44.6 46 44 46.9 43.7 47.9 43.3 48.5 43.2Z"/></symbol>
+<symbol id="brinquedo-rei" viewBox="0 0 100 100"><path d="M48.8 6.6Q49.7 6.3 50.8 6.6 52 6.8 52.7 7.6 53.4 8.3 53.7 9.3 54 10.3 54 11.4L54 12.5Q57.6 12.5 58.5 12.8 59.5 13.1 60.2 13.8 60.8 14.5 61.1 15.3 61.3 16.1 61.1 17.1 60.8 18.2 60.2 18.8 59.5 19.5 58.5 19.8 57.6 20 55.8 20L54 20 54 23.6Q60.2 25.1 62 25.8 63.9 26.5 64.5 26.9 65.1 27.3 65.7 27.3L66.3 27.3 67.6 29.6 66.3 31.9 64.8 31.9Q64.7 32.1 61.9 40.1 59 48.1 59.1 48.2L59.1 48.3 60.7 48.3Q62.2 50.9 62.3 51.2L62.3 51.5 60.6 54.3 58.4 54.3Q58.4 54.6 59.3 62.1 60.3 69.5 60.6 71.2 60.9 72.9 61.5 74.5 62 76.1 63 78.3 64.1 80.5 64.9 81.8 65.7 83.2 66.3 83.7 66.8 84.2 68.8 85.5 70.7 86.8 71.5 87.8 72.4 88.8 72.6 89.4 72.8 90 72.8 90.9 72.8 91.8 72.6 92.4 72.4 93 71.9 93.4 71.4 93.8 70.9 93.8 70.4 93.9 50 93.9 29.6 93.9 28.9 93.8 28.3 93.7 27.8 93.3 27.4 92.9 27.3 92.4 27.1 91.9 27.1 90.9 27.1 89.9 27.3 89.5 27.4 89.1 27.8 88.5 28.1 88 28.8 87.3 29.6 86.5 31.2 85.4 32.9 84.4 33.6 83.7 34.2 83.1 35.3 81.3 36.4 79.5 37.2 77.7 38 75.9 38.5 74.3 39 72.8 39.3 70.9 39.7 69 40.6 61.9 41.5 54.7 41.5 54.5L41.5 54.3 39.3 54.3 37.5 51.4 39.2 48.3 40.9 48.2 35.1 32 33.7 31.9 32.3 29.6 33.6 27.3Q34.8 27.3 35.3 27 35.7 26.7 37.7 25.9 39.6 25.1 42.8 24.4L45.9 23.6 45.9 20Q42.3 20 41.4 19.8 40.5 19.6 39.8 18.9 39.1 18.2 38.8 17.2 38.5 16.2 38.8 15.3 39 14.5 39.7 13.7 40.4 13 41.4 12.8 42.3 12.5 44.1 12.5L45.9 12.5Q46 10.2 46.2 9.2 46.5 8.3 47.2 7.6 47.9 6.8 48.8 6.6Z"/></symbol>
+<symbol id="brinquedo-dama" viewBox="0 0 100 100"><path d="M48.7 16.2Q49.6 16 49.9 16 50.2 16 51.2 16.2 52.1 16.4 53.1 17 54 17.7 54.6 18.6 55.2 19.5 55.4 20.6 55.6 21.6 55.4 22.7 55.2 23.7 54.6 24.7 53.9 25.7 53.3 26.1L52.7 26.5Q54.8 26.9 55.9 27.4 57 27.9 57.8 28.6 58.5 29.3 58.7 29.8L58.9 30.3Q59.3 29.3 60 28.6 60.6 27.9 61.6 27.7 62.6 27.4 63.5 27.7 64.5 27.9 65.2 28.6 65.9 29.3 66 29.6 66.1 30 66.3 30.7 66.4 31.3 66.2 32.3 65.9 33.2 65.4 33.8 64.8 34.4 64.7 35 64.7 35.6 64.5 36.3 64.3 36.9 61.4 43.8 58.6 50.8 58.6 50.9L58.6 51.1 60 51.1 61.6 54 60 56.8 57.8 56.8Q57.7 57.2 58.7 63.8 59.6 70.3 59.9 72 60.3 73.6 60.7 75 61.2 76.5 62 78 62.7 79.5 63.8 81.3 64.9 83.1 65.5 83.7 66.1 84.2 68.1 85.6 70.1 86.9 70.9 87.8 71.7 88.8 71.9 89.4 72.1 89.9 72.1 90.7 72.2 91.5 72 92.2 71.8 92.9 71.4 93.3 70.9 93.7 70.3 93.8 69.7 93.9 50 93.9 30.3 93.9 29.6 93.8 28.9 93.7 28.5 93.2 28 92.7 27.9 91.7 27.7 90.8 27.8 90.4 27.8 89.9 28 89.4 28.2 88.8 29.1 87.8 29.9 86.8 31.7 85.6 33.6 84.4 34.2 83.8 34.9 83.2 35.4 82.4 36 81.6 37.3 79.2 38.6 76.7 39.1 75.1 39.7 73.5 40 71.8 40.4 70.1 41.2 63.9 42.1 57.6 42.1 57.2L42.1 56.8 39.9 56.8 38.3 54 39.9 51.1 41.4 51Q35.6 37 35.4 36.4 35.3 35.8 35.2 35.1 35.1 34.4 34.5 33.7 33.9 33.1 33.7 32.2 33.5 31.3 33.6 30.7 33.8 30.1 33.9 29.7 34 29.3 34.7 28.6 35.4 28 36.4 27.7 37.4 27.4 38.4 27.7 39.4 28 40 28.7 40.6 29.3 40.8 29.8L41 30.3Q41.4 29.3 42.1 28.6 42.8 27.9 43.9 27.4 45 27 46.1 26.7L47.2 26.5Q45.9 25.6 45.3 24.7 44.7 23.8 44.5 22.8 44.3 21.7 44.4 20.8 44.6 19.9 44.7 19.7 44.7 19.4 45.4 18.5 46 17.6 46.9 17 47.9 16.4 48.7 16.2Z"/></symbol>
+<symbol id="brinquedo-torre" viewBox="0 0 100 100"><path d="M30.5 40.3Q32.6 38.7 38.9 38.6 45.2 38.6 46.3 39.5L47.3 40.3 47.3 46.2 46.2 47.3 53.8 47.3 52.6 46.3 52.6 40.3Q54.7 38.6 60.9 38.6 67.2 38.6 68.2 39.4L69.3 40.2 69.4 46.2 68.1 47.3 69.4 47.8Q69.9 49 69.9 50.2 70 51.4 69.8 52.2 69.7 53 70 53.5L70.2 53.9 69.1 55.8 65.6 55.9Q63.7 64.5 63.6 66.3 63.5 68.2 63.8 72.1 64.1 76.1 64.5 78.9 64.9 81.6 65.1 82.3 65.3 83 65.7 83.5 66.1 84.1 68.1 85.5 70.1 86.9 70.9 87.8 71.7 88.8 71.9 89.4 72.1 89.9 72.1 90.7 72.2 91.5 72 92.2 71.8 92.9 71.4 93.3 71 93.7 70.4 93.8 69.7 93.9 50 93.9 30.3 93.9 29.6 93.8 29 93.7 28.6 93.3 28.2 93 28 92.2 27.7 91.5 27.7 91.2 27.7 90.8 27.8 90.4 27.8 89.9 28 89.4 28.2 88.8 29.1 87.8 29.9 86.8 31.7 85.5 33.6 84.3 34.1 83.6 34.6 82.9 34.8 82.1 35.1 81.3 35.3 79.9 35.5 78.6 35.9 74.5 36.3 70.4 36.3 68.8 36.4 67.3 36.3 66 36.2 64.6 35.3 60.3L34.3 55.9 30.8 55.8 29.7 54Q30.2 53 30.1 52.1 29.9 51.3 29.9 50.2 29.9 49.2 30.2 48.5L30.5 47.8 31.8 47.3 30.5 46.2 30.5 40.3Z"/></symbol>
+<symbol id="brinquedo-bispo" viewBox="0 0 100 100"><path d="M48.9 23.5Q49.7 23.3 50.8 23.5 51.9 23.7 52.6 24.3 53.3 24.9 53.7 25.8 54.2 26.7 54.2 27.6 54.2 28.6 53.9 29.2L53.6 29.8 56 31.1 56.7 30.3Q56.8 30.4 57.5 31.5 58.2 32.7 58.4 33.1L58.5 33.4 58.4 33.5Q60.7 37.3 61.3 39.2 61.8 41 62.1 43.2 62.3 45.4 62.1 47.5 61.9 49.5 61.7 50.2 61.5 50.9 61.1 52.1 60.7 53.3 59.7 55 58.7 56.7 57.4 58.1L56.2 59.4 59.6 59.4 61.3 62.3 59.6 65.2 57.1 65.2Q58.4 71.6 58.8 73 59.1 74.5 59.6 75.9 60.1 77.2 60.6 78.6 61.2 79.9 62.1 81.4 62.9 82.9 63.5 83.5 64.1 84.2 66.1 85.5 68.1 86.9 68.6 87.4 69.1 88 69.5 88.5 69.8 89.1 70 89.5 70.1 89.9 70.1 90.8 70.1 91.7 69.9 92.3 69.7 93 69.2 93.4 68.8 93.8 68.2 93.8 67.7 93.9 50 93.9 32.2 93.9 31.5 93.7 30.8 93.5 30.4 93.2 30.1 92.9 29.9 92.3 29.8 91.8 29.8 90.8 29.9 89.7 30 89.3 30.1 88.9 30.5 88.3 30.9 87.8 31.9 86.9 32.9 86 34.4 85.1 35.8 84.2 36.4 83.6 36.9 83 37.9 81.3 38.8 79.6 39.8 77.1 40.8 74.6 41.7 69.9L42.7 65.2 40.2 65.1 38.6 62.2 40.3 59.4 43.7 59.4Q41.1 56.6 40.1 54.8L39.2 53 38.9 52.9 37.2 50 38 49Q37.6 45.1 37.8 43 38.1 40.9 38.6 39.1 39.2 37.2 40.2 35.5 41.2 33.8 42.5 32.5 43.8 31.2 45 30.5L46.3 29.8Q45.8 28.6 45.7 27.6 45.7 26.7 46.1 25.9 46.5 25.1 47.2 24.4 48 23.7 48.9 23.5Z"/></symbol>
+<symbol id="brinquedo-cavalo" viewBox="0 0 100 100"><path d="M55.7 31.1L56.8 30.6 57.5 30.9 57.8 30.8 57.9 31.1Q59.3 31.7 60 33.2 60.7 34.7 60.7 35.7L60.7 36.7Q62.7 37.7 63.4 39.3 64.2 40.8 64.2 42.7 64.2 44.5 64.1 44.7L64 44.9Q65.2 47.5 65.2 49.3 65.2 51.1 65.1 51.5L64.9 51.9Q66 54.2 66 56 66 57.7 65.8 58.1L65.6 58.5Q66.7 60.9 66.7 62.6 66.7 64.3 66.4 65L66.1 65.8Q66.8 67.4 66.8 68.9 66.8 70.5 66.2 71.8 65.5 73.1 64.7 73.6L63.8 74Q63.8 74.7 62.8 76.3L61.8 77.9 64.6 78Q64.8 78.3 65.4 79.3L65.9 80.3 64.7 82.5 63.7 82.6Q64 83.3 64.5 83.9 65 84.5 66.7 85.5 68.3 86.5 69.1 87.4 70 88.3 70.2 88.6 70.4 88.9 70.6 89.5 70.8 90 70.8 90.8 70.8 91.6 70.6 92.2 70.5 92.9 70 93.3 69.6 93.7 69 93.8 68.4 93.9 50 93.9 31.6 93.9 31 93.8 30.4 93.7 29.9 93.3 29.5 93 29.3 92.3 29.1 91.6 29.1 90.8 29.1 89.9 29.3 89.4 29.6 88.8 29.9 88.3 30.2 87.8 30.8 87.3 31.3 86.7 33.3 85.4 35.3 84.2 35.7 83.4L36.2 82.7 35.3 82.5 34 80.3 35.3 78 38.7 77.9Q37 75 36.5 72.5 36.1 69.9 36.5 67.3 37 64.7 38.2 62.8L39.3 60.8Q36.3 61.3 34.8 61 33.2 60.8 31.8 60 30.5 59.2 29.5 58 28.6 56.8 28.3 55.6L28 54.3 27.3 53.9 26.9 52.8 27.3 52Q28.5 51.5 29.3 50.2 30.2 49 30.7 48.6 31.3 48.2 32.5 46.6 33.7 45 38.4 41.6L43.2 38.2Q43 37.3 43.3 36.5 43.5 35.6 44.3 35 45 34.4 46 34.2 47 34 48.1 34.2 49.2 34.5 49.4 34.4L49.6 34.4 51.6 30.8 52.5 33.8 53.3 34Q54.6 31.6 55.7 31.1Z"/></symbol>
+<symbol id="brinquedo-peao" viewBox="0 0 100 100"><path d="M48.2 44.2Q49.9 43.9 51.6 44.2 53.3 44.4 54.9 45 56.4 45.7 57.7 46.6 59 47.6 59.4 48.1 59.8 48.5 60.5 49.5 61.2 50.5 61.9 52 62.5 53.5 62.7 55.2 62.9 56.8 62.7 58.5 62.5 60.3 61.9 61.8 61.3 63.4 60.8 64L60.4 64.6 62 67.7 60.4 70.6 58 70.6 57.9 70.8Q58.9 75.3 59.2 76.2 59.6 77.1 60.8 79.5 62 81.8 62.5 82.5 63 83.2 63.6 83.7 64.2 84.3 66.1 85.6 68.1 86.9 68.6 87.4 69.1 88 69.5 88.5 69.8 89.1 70 89.5 70.1 89.9 70.1 90.8 70.1 91.7 70 92.3 69.8 92.9 69.4 93.3 68.9 93.7 68.3 93.8 67.7 93.9 50 93.9 32.2 93.9 31.6 93.8 31 93.7 30.5 93.3 30.1 92.9 29.9 92.3 29.8 91.8 29.8 91.3 29.7 90.8 29.7 90.5 29.8 90.1 29.9 89.5 30.1 88.9 31 87.9 31.8 86.9 33.8 85.6 35.7 84.3 36.6 83.3 37.5 82.3 38.8 80 40.1 77.7 40.6 76.5 41 75.2 41.4 73.8 41.7 72.4 41.9 71.5L42 70.7 39.6 70.6 37.8 67.7 39.6 64.6Q38.5 63 37.9 61.5 37.4 60.1 37.2 58.4 37 56.8 37.2 55.2 37.4 53.6 37.6 53.1 37.8 52.6 38.2 51.5 38.7 50.4 39.7 49.1 40.8 47.8 42 46.8 43.2 45.9 44.9 45.1 46.6 44.4 48.2 44.2Z"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/></g><rect x="14" y="14" width="3" height="3" fill="currentColor"/><rect x="17.5" y="17.5" width="3" height="3" fill="currentColor"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></g></symbol>
+  <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bandeira" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 4.5c3-1.6 5.5 1.6 8.5 0S18 4 19 4v9c-1 0-2.5-.6-4.5.5s-5.5-1.6-8.5 0"/></g></symbol>
+  <symbol id="i-cubo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></g></symbol>
+  <symbol id="i-som" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-nfc" viewBox="0 0 48 48"><g class="celz a"><rect x="6" y="8" width="16" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="2"/></g><g class="celz b"><rect x="26" y="8" width="16" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="2"/></g><path d="M24 15v16" stroke="var(--voce)" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 4"/></symbol>
+</svg>
+
+<div class="bar">
+  <div class="nome">Palco <span>direção de arte · Xadrez 3D</span></div>
+  <button class="tg play" id="b-som" aria-pressed="false">▶ tocar</button>
+  <button class="tg" id="b-tags" aria-pressed="false"><span class="longo">mostrar </span>etiquetas</button>
+  <button class="tg" id="b-rm" aria-pressed="false"><span class="longo">movimento reduzido</span><span class="curto">menos movimento</span></button>
+</div>
+
+<div class="doc">
+  <section class="intro">
+    <div>
+      <h1>A luz é a <em>interface</em>.</h1>
+      <h2>A ideia</h2>
+      <p>O tabuleiro fica no escuro, no centro, e a luz conta o que está acontecendo: a vez é um brilho na borda do lado de quem joga, a chegada é uma onda, o xeque é uma palavra que atravessa a tela. Âmbar é sempre você; azul-gelo é sempre o outro, em qualquer tela.</p>
+      <p>A letra grande só aparece nos picos (a chegada, o xeque, o fim); no resto, uma sans pequena e calma, escrita como quem fala no sofá. A marca é fixa (o escuro, as duas luzes, as duas fontes); o set de peças só entra como acento: as miniaturas, os renders e os sons.</p>
+      <p class="ideia-pe">Tudo em CSS por cima do canvas, animando só transform e opacity. Nenhuma cena 3D nova, nenhum shader. Âncoras: o silêncio do Alto's Odyssey, o brilho do NameDrop, a tela VS do Street Fighter 6, o quadro do Monument Valley, a cor-função do OP-1.</p>
+      <div class="legenda-tags"><b>[V]</b> só visual (CSS/HTML/JS do site) · <b>[N]</b> precisa APK novo · <b>[P]</b> precisa protocolo ou rede · <b>[S]</b> depende do pipeline de sets</div>
+    </div>
+    <div>
+      <h2>Paleta (6 cores, cada uma com um papel)</h2>
+      <div class="sw">
+        <div><i style="background:var(--palco);box-shadow:inset 0 0 0 1px #333"></i><b>palco</b><code>#0c0c0f</code><br>o escuro de tudo</div>
+        <div><i style="background:var(--giz)"></i><b>giz</b><code>#f3eee4</code><br>texto e peças desenhadas</div>
+        <div><i style="background:var(--sussurro)"></i><b>sussurro</b><code>#8f8a82</code><br>apoio; quem não está jogando</div>
+        <div><i style="background:var(--voce)"></i><b>você</b><code>#ffb23e</code><br>sua vez, sua ação, sua vitória</div>
+        <div><i style="background:var(--outro)"></i><b>o outro</b><code>#8ec5ff</code><br>vez e chegada do outro</div>
+        <div><i style="background:var(--xeque)"></i><b>xeque</b><code>#ff4a3d</code><br>perigo e ação sem volta</div>
+      </div>
+      <h2>Fontes (52 KB, OFL, auto-hospedadas)</h2>
+      <div class="fontes">
+        <div class="linha"><span class="d">Xeque 7–5</span><small>Bricolage Grotesque 800 condensada<br>só picos: chegada, xeque, fim, placar · 56 / 88 / 132 px</small></div>
+        <div class="linha"><span class="t"><b>Sua vez.</b> Ana está pensando…</span><small>Figtree 400 / 600 · 13 / 15 / 17 / 22 px</small></div>
+      </div>
+      <div class="molas">--chega cubic-bezier(.34,1.5,.5,1) · --assenta cubic-bezier(.22,1,.36,1)<br>--t-toque 120ms · --t-ui 260ms · --t-luz 520ms · --t-pico 900ms</div>
+    </div>
+  </section>
+
+  <h2 style="margin-top:28px">O que muda na jornada</h2>
+  <ol class="jornada">
+    <li><b>Sala:</b> o QR e o código de 6 letras saem do centro. O QR vira um chip; o código some. A espera tem fim à vista: seu lugar "pronto", o lugar de cima "Quem vem? · falta 1", sua metade montada e a outra desenhada, esperando.</li>
+    <li><b>O passo do sistema entra no desenho:</b> a sala avisa que no iPhone aparece um aviso que precisa de toque (no Android o navegador abre sozinho).</li>
+    <li><b>Convite:</b> "Tiago te chamou" e um botão só. Nada de "baixando as peças · 95%".</li>
+    <li><b>Chegada:</b> o lugar vago vira "Ana", a metade dela cai no tabuleiro, os dois nomes aparecem grandes com o placar de vocês, e o 3D assume.</li>
+    <li><b>Partida:</b> sem faixas nem caixas. A vez é luz na borda + nome aceso + uma linha curta; embaixo, o último lance em uma frase. O xeque é a palavra grande, a borda vermelha e "saia do xeque".</li>
+    <li><b>Fim:</b> vitória e derrota são telas diferentes. Vitória: título grande em cima, faíscas âmbar. Derrota: o tabuleiro primeiro, luz fria, título pequeno embaixo. Revanche é o único botão grande e já diz com que cor você joga.</li>
+  </ol>
+
+  <section class="telas">
+    <!-- ======================= 1 · SALA ======================= -->
+    <div class="col" id="col-sala">
+      <h3><span>1</span>Sala do anfitrião (APK)</h3>
+      <p>Esperando o toque. Dois lugares, como na partida: o seu embaixo, pronto; o de cima vago, "falta 1". Quando a Ana entra, o lugar vira dela, a metade dela cai e a cerimônia emenda.</p>
+      <div class="fit"><div class="scaler"><div class="bez">
+      <div class="ph" id="sala">
+        <div class="pool"></div>
+        <div class="sb"><span>9:41</span><svg width="58" height="14" viewBox="0 0 58 14"><g fill="#f3eee4"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="8" rx="1"/><rect x="10" y="3" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="14" rx="1" opacity=".4"/><path d="M27 4a10 10 0 0 1 13 0l-6.5 8z" opacity=".9"/><rect x="44" y="2" width="12" height="10" rx="2" fill="none" stroke="#f3eee4" stroke-width="1.4"/><rect x="46" y="4" width="7" height="6" rx="1"/></g></svg></div>
+        <div class="sair txt" data-tag="[V]"><svg width="18" height="18"><use href="#i-voltar"/></svg><span class="in">sair</span></div>
+        <div class="bbox" id="sala-board">
+          <svg class="grid" viewBox="0 0 904 549" preserveAspectRatio="none"></svg>
+          <img class="render3d" src="assets/renders/inicial-classico-marmore-padrao.png" alt="">
+        </div>
+        <div class="onda" data-tag="[V]"></div>
+        <div class="vig"></div>
+
+        <div class="assento o" data-tag="[V]">
+          <div class="camada c1"><span class="av vago">?</span><span class="tx"><b>Quem vem?</b><span>o lugar das pretas</span></span><span class="pill falta">falta 1</span></div>
+          <div class="camada c2"><span class="av dela"><svg viewBox="0 0 100 100"><use href="#rei"/></svg></span><span class="tx"><b>Ana</b><span>pretas · chegou pelo iPhone</span></span></div>
+        </div>
+        <div class="assento m">
+          <div class="camada"><span class="av meu"><svg viewBox="0 0 100 100"><use href="#rei"/></svg></span><span class="tx"><b>Tiago</b><span>você · brancas</span></span><span class="pill pronto">pronto</span></div>
+        </div>
+        <div class="espera txt" id="sala-espera">
+          <svg class="toque" viewBox="0 0 180 78" aria-hidden="true" data-tag="[V]">
+            <defs><radialGradient id="gToque"><stop offset="0" stop-color="#fff6e6"/><stop offset=".3" stop-color="#ffb23e" stop-opacity=".85"/><stop offset=".62" stop-color="#8ec5ff" stop-opacity=".35"/><stop offset="1" stop-color="#8ec5ff" stop-opacity="0"/></radialGradient></defs>
+            <circle class="cel-luz" cx="90" cy="39" r="34" fill="url(#gToque)"/>
+            <g class="cel a"><rect x="48" y="5" width="38" height="68" rx="9" fill="#141418" stroke="#ffb23e" stroke-width="2"/><g fill="#f3eee4"><rect x="55" y="27" width="6" height="6" opacity=".55"/><rect x="67" y="27" width="6" height="6" opacity=".55"/><rect x="61" y="33" width="6" height="6" opacity=".55"/><rect x="73" y="33" width="6" height="6" opacity=".55"/><rect x="55" y="39" width="6" height="6" opacity=".55"/><rect x="67" y="39" width="6" height="6" opacity=".55"/><rect x="61" y="45" width="6" height="6" opacity=".55"/><rect x="73" y="45" width="6" height="6" opacity=".55"/></g></g>
+            <g class="cel b"><rect x="94" y="5" width="38" height="68" rx="9" fill="#101318" stroke="#8ec5ff" stroke-width="2" stroke-dasharray="5 4"/><circle cx="105" cy="17" r="4.5" fill="none" stroke="#8ec5ff" stroke-width="1.6"/></g>
+          </svg>
+          <div class="t22">Encostem as costas dos celulares</div>
+          <div class="t15">Segurem juntos um instante. O convite passa sozinho.</div>
+          <div class="t13" data-tag="[V]">No iPhone aparece um aviso no topo da tela: é só tocar nele.</div>
+          <div class="chips"><button class="chip" id="b-qr" data-tag="[V]"><svg><use href="#i-qr"/></svg>mostrar QR</button><button class="chip"><svg><use href="#i-link"/></svg>copiar link</button></div>
+        </div>
+        <div class="chegou txt hide" id="sala-chegou">
+          <div class="pico">Ana chegou</div>
+          <div class="t15">Já pode separar os celulares.</div>
+        </div>
+        <div class="vs-ana" data-tag="[V]"><span class="pico">Ana</span><span class="t13">pretas · Clássico</span></div>
+        <div class="vs-tiago"><span class="pico">Tiago</span><span class="t13">brancas · Clássico</span></div>
+        <div class="placar-vs txt hide" id="sala-placar">
+          <span class="n" style="color:var(--voce)">6</span><span class="n" style="color:var(--sussurro)">–</span><span class="n" style="color:var(--outro)">5</span>
+          <span class="t15" style="align-self:center;margin-left:6px">o placar de vocês<br>até hoje</span>
+        </div>
+        <div class="lobby-dica txt hide" id="sala-lobby">
+          <span class="t22">Escolham as peças</span>
+          <span class="t15">Cada um no seu celular. Dá pra jogar Clássico contra Brinquedo.</span>
+        </div>
+        <div class="edge b" id="sala-edge"></div>
+        <div class="flash"></div>
+        <div class="scrim" id="sala-scrim"></div>
+        <div class="folha qr" data-tag="[V]">
+          <div class="alca"></div>
+          <div class="t22">Sem NFC por perto?</div>
+          <div class="t15">Abra a câmera do outro celular e aponte para cá. O link é o mesmo do toque.</div>
+          <div class="qrbox"><svg id="qr" viewBox="0 0 29 29" shape-rendering="crispEdges"></svg></div>
+          <div class="linha"><button class="chip"><svg><use href="#i-link"/></svg>copiar link</button><button class="chip" id="b-qr-x">fechar</button></div>
+        </div>
+      </div>
+      </div></div></div>
+      <div class="prog" id="p-sala"><i></i></div>
+      <div class="ctl" id="c-sala"></div>
+      <p class="nota">QR ilustrativo. O tabuleiro e as peças da espera são SVG (silhuetas próprias); no fim, o render do jogo entra no lugar. O lugar vago diz "falta 1", não "falta a Ana": antes do toque o anfitrião não sabe quem vem.</p>
+
+      <div class="mini">
+        <div class="fit" id="fit-conv"><div class="scaler"><div class="bez">
+        <div class="ph ios" id="conv">
+          <div class="home"><i class="ic" style="left:32px;top:120px"></i><i class="ic" style="left:118px;top:120px"></i><i class="ic" style="left:204px;top:120px"></i><i class="ic" style="left:290px;top:120px"></i><i class="ic" style="left:32px;top:220px"></i><i class="ic" style="left:118px;top:220px"></i></div>
+          <div class="pool"></div>
+          <div class="ilha"></div>
+          <div class="sb"><span>9:41</span><svg width="58" height="14" viewBox="0 0 58 14"><g fill="#f3eee4"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="8" rx="1"/><rect x="10" y="3" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="14" rx="1"/><rect x="40" y="2" width="16" height="10" rx="3" fill="none" stroke="#f3eee4" stroke-width="1.4"/><rect x="42" y="4" width="10" height="6" rx="1.5"/></g></svg></div>
+          <div class="aviso" data-tag="[V]">
+            <div class="ic2"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M15.5 8.5l-2.2 4.8-4.8 2.2 2.2-4.8z" fill="#fff"/></svg></div>
+            <div class="a1">Abrir no Safari</div>
+            <div class="a2">tiagosalviatto.github.io</div>
+            <div class="a3">agora</div>
+          </div>
+          <div class="convite">
+            <div class="rei" data-tag="[P]"><svg viewBox="0 0 100 100"><use href="#rei"/></svg></div>
+            <div class="pico" data-tag="[P]">Tiago</div>
+            <div class="t22">te chamou pra uma partida</div>
+            <div class="t13">Placar de vocês: 6 a 5 para o Tiago.</div>
+            <button class="btn1" data-tag="[V]">Entrar como Ana</button>
+            <div class="t13 trocar">não é a Ana? trocar nome</div>
+            <div class="entra"></div>
+          </div>
+        </div>
+        </div></div></div>
+        <p><b>Convidado no iPhone</b>O iPhone não abre o link sozinho: aparece um aviso no topo e ela precisa tocar. No Android o navegador abre direto. Depois, uma tela só: quem chamou, em letra grande, e um botão. O nome do Tiago antes de entrar exige ler a presença da sala antes do ENTRAR <span class="et">[P]</span>. <br><br>O aviso do sistema é desenhado aqui só para mostrar o passo; o texto real é do iOS.</p>
+      </div>
+    </div>
+
+    <!-- ======================= 2 · PARTIDA ======================= -->
+    <div class="col" id="col-partida">
+      <h3><span>2</span>Partida</h3>
+      <p>O tabuleiro é o palco. A vez é luz na borda de quem joga, com a mesma força nos dois lados; o último lance fica numa frase embaixo; o ⋯ abre uma folha curta.</p>
+      <div class="fit"><div class="scaler"><div class="bez">
+      <div class="ph" id="partida">
+        <div class="pool"></div>
+        <div class="sb"><span>9:52</span><svg width="58" height="14" viewBox="0 0 58 14"><g fill="#f3eee4"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="8" rx="1"/><rect x="10" y="3" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="14" rx="1" opacity=".4"/><path d="M27 4a10 10 0 0 1 13 0l-6.5 8z" opacity=".9"/><rect x="44" y="2" width="12" height="10" rx="2" fill="none" stroke="#f3eee4" stroke-width="1.4"/><rect x="46" y="4" width="5" height="6" rx="1"/></g></svg></div>
+        <img class="tab a" src="assets/renders/meio-jogo-misto-madeira-padrao.png" alt="">
+        <img class="tab x" src="assets/renders/xeque-brinquedo-madeira.png" alt="">
+        <div class="vig"></div>
+        <div class="edge t"></div>
+        <div class="edge b"></div><div class="tagpt" style="left:196px;top:836px" data-tag="[V] luz da vez"></div><div class="tagpt" style="left:196px;top:16px" data-tag="[V] luz da vez"></div>
+        <div class="edge r"></div>
+        <div class="beam l"></div><div class="beam rr"></div>
+        <div class="hud ana">
+          <div class="l1"><div class="nome">Ana</div><div class="cap" id="cap-ana" data-tag="[S]"></div></div>
+          <div class="estado" data-tag="[V]"><span class="in"><i class="ponto in" style="background:var(--outro)"></i>está pensando…</span></div>
+        </div>
+        <div class="mais" data-tag="[V]"><svg><use href="#i-dots"/></svg></div>
+        <div class="hud eu">
+          <div class="l1"><div class="nome">Tiago</div><div class="cap" id="cap-eu"></div></div>
+          <div class="estado"><span class="in" id="estado-eu"><i class="ponto in" style="background:currentColor"></i>sua vez</span></div>
+        </div>
+        <div class="ultimo" id="ultimo" data-tag="[V]"></div>
+        <div class="cutin" data-tag="[V]"><div class="faixa"></div><div class="pico">Xeque</div></div>
+        <div class="flash"></div>
+        <div class="scrim"></div>
+        <div class="folha" data-tag="[V]">
+          <div class="alca"></div>
+          <div class="grupo" style="top:30px">Partida</div>
+          <div class="linha-m" style="top:54px"><span class="ico"><span style="font:600 15px var(--f-texto)">½</span></span><span class="tx"><b>Propor empate</b><span>a Ana decide</span></span></div>
+          <div class="linha-m perigo" style="top:114px"><span class="ico"><svg viewBox="0 0 24 24" style="color:var(--xeque)"><use href="#i-bandeira"/></svg></span><span class="tx"><b>Desistir</b><span>a vitória vai pra Ana</span></span></div>
+          <div class="grupo" style="top:192px">Na tela</div>
+          <div class="linha-m" style="top:216px"><span class="ico"><svg style="color:var(--giz)"><use href="#i-cubo"/></svg></span><span class="tx"><b>Efeito 3D</b><span>o tabuleiro segue o celular</span></span><span class="chave on"></span></div>
+          <div class="linha-m" style="top:276px"><span class="ico"><svg style="color:var(--giz)"><use href="#i-som"/></svg></span><span class="tx"><b>Som</b></span><span class="chave on"></span></div>
+          <div class="rodape"><span>Ajustes</span><span>Histórico</span><span style="margin-left:auto;color:var(--sussurro)">Sair da partida</span></div>
+        </div>
+        <div class="corte"></div>
+      </div>
+      </div></div></div>
+      <div class="prog" id="p-partida"><i></i></div>
+      <div class="ctl" id="c-partida"></div>
+      <p class="nota">Tabuleiros: renders parados do próprio jogo. O xeque é outra partida (vista das pretas); por isso há um corte.</p>
+    </div>
+
+    <!-- ======================= 3 · FIM ======================= -->
+    <div class="col" id="col-fim">
+      <h3><span>3</span>Fim</h3>
+      <p>Três tempos: impacto, resultado, próximos passos. Vitória e derrota não têm o mesmo cartão: muda a ordem, o tamanho do título, a luz e o texto.</p>
+      <div class="fit"><div class="scaler"><div class="bez">
+      <div class="ph win" id="fim">
+        <div class="pool"></div>
+        <div class="sb"><span>10:07</span><svg width="58" height="14" viewBox="0 0 58 14"><g fill="#f3eee4"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="8" rx="1"/><rect x="10" y="3" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="14" rx="1" opacity=".4"/><path d="M27 4a10 10 0 0 1 13 0l-6.5 8z" opacity=".9"/><rect x="44" y="2" width="12" height="10" rx="2" fill="none" stroke="#f3eee4" stroke-width="1.4"/><rect x="46" y="4" width="4" height="6" rx="1"/></g></svg></div>
+        <img class="tabf" src="assets/renders/mate-classico-marmore.png" alt="">
+        <div class="vig"></div>
+        <div class="faisca" id="faisca"></div>
+        <div class="impacto"><span class="pico">Xeque-mate</span></div>
+        <div class="titulo" data-tag="[V]">
+          <span class="pico win-only">Você venceu</span>
+          <span class="t15 win-only">Mate em 2 lances, com a dama. Essa foi rápida.</span>
+          <span class="tperda lose-only">A Ana levou essa.</span>
+          <span class="t15 lose-only">Mate em 2 lances. Essa ninguém viu chegando.</span>
+        </div>
+        <div class="placar" data-tag="[V]">
+          <div class="lado"><b>Tiago</b><span class="t13">você</span></div>
+          <div class="num">
+            <span class="roll" id="r-eu"><i><span>6</span><span>7</span></i></span>
+            <span class="traco">–</span>
+            <span class="roll" id="r-ana"><i><span>5</span><span>6</span></i></span>
+          </div>
+          <div class="lado d"><b>Ana</b><span class="t13">&nbsp;</span></div>
+          <div class="leg win-only">Você abriu 2 de vantagem.</div>
+          <div class="leg lose-only">6 a 6. A próxima desempata.</div>
+        </div>
+        <div class="quer" data-tag="[P]"><i></i>A Ana já quer revanche</div>
+        <div class="acoes">
+          <button class="btn1" data-tag="[V] cor da próxima">
+            <span class="l1">Revanche</span>
+            <span class="l2 win-only"><i class="pb"></i>agora você joga de brancas</span>
+            <span class="l2 lose-only"><i class="pp"></i>agora você joga de pretas</span>
+          </button>
+          <div class="links"><span>Ver o tabuleiro</span><span>Início</span></div>
+        </div>
+        <div class="flash"></div>
+      </div>
+      </div></div></div>
+      <div class="prog" id="p-fim"><i></i></div>
+      <div class="ctl" id="c-fim"><button class="tg" id="b-vit" aria-pressed="true" style="padding:6px 12px">vitória</button><button class="tg" id="b-der" aria-pressed="false" style="padding:6px 12px">derrota</button></div>
+      <p class="nota">Vitória: "Xeque-mate" atravessa, faíscas âmbar por pouco mais de um segundo, título grande em cima, o seu número sobe. Derrota (a coreografia da Mesa): sem palavra gigante nem faíscas; o tabuleiro vem primeiro e esfria, o título vem depois, pequeno, embaixo; o número dela sobe e a frase é de empate, não de alarme.</p>
+    </div>
+  </section>
+
+  <section class="custos">
+    <h2>Quanto custa</h2>
+    <p>P = horas, só CSS/HTML/SVG · M = 1 a 3 dias, JS novo ou asset novo · G = uma semana ou mais. Etiquetas: [V] só visual · [N] APK novo · [P] protocolo/rede · [S] pipeline de sets.</p>
+    <table>
+      <thead><tr><th>Elemento</th><th>Etiqueta</th><th>Custo</th><th>Depende de</th></tr></thead>
+      <tbody>
+        <tr class="grupo"><td colspan="4">Base</td></tr>
+        <tr><td>Paleta de 6 papéis + duas fontes (52 KB)</td><td class="et">[V]</td><td class="c">P</td><td>OFL.txt junto das fontes; Bricolage e Figtree no CREDITS.md e no creditos.html</td></tr>
+        <tr><td>Família de molas em variáveis CSS</td><td class="et">[V]</td><td class="c">P</td><td>Trocar as durações soltas do styles.css; manter o html.rm que já existe</td></tr>
+        <tr class="grupo"><td colspan="4">1 · Sala e convite</td></tr>
+        <tr><td>Sua metade se montando (silhuetas SVG caindo)</td><td class="et">[V]</td><td class="c">M</td><td>pecas.svg; medir stats.maxGap do tick no aparelho, com e sem a animação, antes de adotar</td></tr>
+        <tr><td>Metade do outro desenhada, respirando</td><td class="et">[V]</td><td class="c">P</td><td>Só opacidade; mesma medição do tick</td></tr>
+        <tr><td>Dois lugares: "Tiago · pronto" e "Quem vem? · falta 1"</td><td class="et">[V]</td><td class="c">P</td><td>O lugar vago vira o nome quando a presença da sala trouxer o convidado (já existe)</td></tr>
+        <tr><td>Ilustração dos dois celulares se encostando (SVG, só transform/opacity)</td><td class="et">[V]</td><td class="c">P</td><td>Substitui o "ENCOSTE" piscando; parada no movimento reduzido</td></tr>
+        <tr><td>QR atrás do chip, em folha; código de 6 letras removido</td><td class="et">[V]</td><td class="c">P</td><td>Nada; o QR continua sendo o mesmo</td></tr>
+        <tr><td>Linha "no iPhone, toque no aviso"</td><td class="et">[V]</td><td class="c">P</td><td>Nada</td></tr>
+        <tr><td>Onda de luz quando a Ana entra</td><td class="et">[V]</td><td class="c">P</td><td>Dispara na chegada pela presença da sala (já existe), segundos depois do toque</td></tr>
+        <tr><td>Onda no instante do toque</td><td class="et">[N]</td><td class="c">M</td><td>O serviço HCE avisar o JS quando o convite é lido (hoje só loga)</td></tr>
+        <tr><td>Metade dela com as silhuetas do set dela</td><td class="et">[S]</td><td class="c">M</td><td>Silhueta por set saindo do pipeline (estágio 02); hoje só Clássico e Brinquedo</td></tr>
+        <tr><td>Nomes grandes + placar de vocês na chegada</td><td class="et">[V]</td><td class="c">P</td><td>Placar por nome já existe (com o defeito: soma partidas de outros com o mesmo nome)</td></tr>
+        <tr><td>Passagem SVG → 3D (o render assume)</td><td class="et">[V]</td><td class="c">M</td><td>Só depois que a sala fecha o convite; o 3D precisa estar aquecido antes</td></tr>
+        <tr><td>Convite: "Tiago te chamou" antes de entrar</td><td class="et">[P]</td><td class="c">M</td><td>Ler o nome do anfitrião da presença da sala antes do ENTRAR (hoje o nome só chega depois)</td></tr>
+        <tr><td>Convite com um botão só ("Entrar como Ana")</td><td class="et">[V]</td><td class="c">P</td><td>Nome salvo no aparelho; sem nome, o botão vira o campo</td></tr>
+        <tr class="grupo"><td colspan="4">2 · Partida</td></tr>
+        <tr><td>Luz da vez na borda (âmbar você, gelo o outro)</td><td class="et">[V]</td><td class="c">P</td><td>Substitui a faixa SUA VEZ; um render só por troca, o canvas não muda</td></tr>
+        <tr><td>Nome aceso + linha curta ("sua vez", "está pensando…")</td><td class="et">[V]</td><td class="c">P</td><td>Garante que a vez não dependa só da cor</td></tr>
+        <tr><td>Onda no toque</td><td class="et">[V]</td><td class="c">P</td><td>CSS na coordenada do dedo; a casa continua marcada no 3D</td></tr>
+        <tr><td>Capturas como miniaturas do set</td><td class="et">[S]</td><td class="c">P/M</td><td>P para Clássico e Brinquedo (SVG prontos); sets novos precisam do pipeline</td></tr>
+        <tr><td>Xeque: "Xeque" grande, borda vermelha, clarão só na borda (opacidade máx. 0,22), "saia do xeque"</td><td class="et">[V]</td><td class="c">P</td><td>Vibração no Android pelo navigator.vibrate que já existe; nada depende dela (iPhone não vibra)</td></tr>
+        <tr><td>Último lance numa frase ("Ana moveu o bispo para e6")</td><td class="et">[V]</td><td class="c">P</td><td>O lance já existe no estado da partida; a miniatura da peça é [S] para sets novos</td></tr>
+        <tr><td>Folha ⋯ em dois grupos, sem Diagnóstico</td><td class="et">[V]</td><td class="c">P</td><td>Diagnóstico continua nos 5 toques na versão</td></tr>
+        <tr><td>Câmera mais fechada no retrato</td><td class="et">[V]</td><td class="c">M</td><td>view3d: enquadrar pela largura útil; testar com 360 px</td></tr>
+        <tr class="grupo"><td colspan="4">3 · Fim</td></tr>
+        <tr><td>Três tempos (impacto → resultado → próximos passos)</td><td class="et">[V]</td><td class="c">M</td><td>Sequência própria; pular com um toque</td></tr>
+        <tr><td>Vitória e derrota diferentes (ordem, luz, tamanho do título)</td><td class="et">[V]</td><td class="c">P</td><td>Duas folhas de estilo para a mesma tela; o tabuleiro do fim é o próprio canvas</td></tr>
+        <tr><td>Faíscas âmbar na vitória (28 elementos, ~1,2 s, uma vez)</td><td class="et">[V]</td><td class="c">P</td><td>Desligadas no movimento reduzido</td></tr>
+        <tr><td>Revanche com a cor da próxima partida</td><td class="et">[V]</td><td class="c">P</td><td>As cores já alternam (match.js:488); hoje o botão só volta ao lobby (ui.js:3139)</td></tr>
+        <tr><td>Placar da dupla subindo</td><td class="et">[V]</td><td class="c">P</td><td>Histórico por nome; corrigir antes a soma com estranhos</td></tr>
+        <tr><td>"A Ana já quer revanche" no fim</td><td class="et">[P]</td><td class="c">M</td><td>Pedido de revanche visível antes do lobby</td></tr>
+        <tr><td>Silhuetas e miniaturas automáticas para cada set novo</td><td class="et">[S]</td><td class="c">G</td><td>Estágio 02 do pipeline gerando SVG + PNG pequenos por set</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="sacrifica revisao">
+    <h2>O que mudou depois da crítica</h2>
+    <p><b>Clarões.</b> Nenhum clarão cobre a tela: xeque, chegada e vitória acendem só uma faixa de borda, com opacidade máxima de 0,22 (antes 0,82 e 0,90). O pico fica com a palavra e o som.</p>
+    <p><b>Derrota.</b> Sem "Xeque-mate" gigante e sem título de pôster. O tabuleiro vem primeiro e esfria; depois, "A Ana levou essa." em 30 px, embaixo, e "6 a 6. A próxima desempata.".</p>
+    <p><b>Partida legível.</b> Estado em 15 px semibold; quem não está na vez fica em #aaa49a (7,9:1), não some. O vazio de baixo virou o último lance.</p>
+    <p><b>Luz da vez.</b> As duas bordas acendem com a mesma força (medida na captura: área e clareza da luz âmbar e da gelo ficam a menos de 10% uma da outra), e a de cima começa abaixo da barra de status, longe do relógio.</p>
+    <p><b>Sala.</b> Saíram os anéis (não se viam). Entraram os dois lugares com "falta 1" e a ilustração dos celulares se encostando, da Brinquedo. Saiu a nota de dev de dentro do celular. Texto que sai termina de sair antes do próximo entrar.</p>
+    <p><b>Revanche.</b> O botão diz a cor da próxima ("agora você joga de pretas"), como na Mesa; "Ver o tabuleiro" no lugar de "Ver os lances".</p>
+  </section>
+
+  <section class="sacrifica">
+    <h2>O que o Palco sacrifica</h2>
+    <p><b>O calor do material.</b> Fora do tabuleiro não há madeira, feltro nem mármore. A interface é escura e neutra; quem quiser "mesa de clube" não acha aqui.</p>
+    <p><b>Legibilidade sob sol.</b> Texto pequeno sobre cena escura depende de vinheta e de brilho de tela alto. No sofá funciona; na varanda, menos.</p>
+    <p><b>Personalidade por set na interface.</b> A marca é fixa: o Brinquedo não deixa a interface mais boba, só as peças e os sons. É uma escolha, não um esquecimento.</p>
+    <p><b>Informação em luz exige redundância.</b> Toda luz tem um texto curto junto (nome aceso, "sua vez", "saia do xeque"). Sem isso, quem não distingue âmbar de vermelho se perde no xeque.</p>
+  </section>
+
+  <footer>Feito para a F5 (revisto na F5b depois da crítica de direção de arte) · renders e silhuetas do próprio jogo (Clássico/Mármore: Poly Haven, CC0) · fontes SIL OFL 1.1 · sons ZzFX (MIT, Frank Force), parâmetros de src/audio.js.</footer>
+</div>
+
+<script src="assets/zzfx.js"></script>
+<script>
+'use strict';
+/* =========================== som =========================== */
+const SONS = {
+  classico: {
+    land:     [1.6, .05, 150, 0, .005, .07, 1, 1.8, -6, 0, 0, 0, 0, .3, 0, 0, 0, .6, .015, 0, -1400],
+    capture:  [1.8, .05, 120, 0, .03, .14, 1, 2, -10, 0, 0, 0, .07, .4, 0, 0, 0, .55, .02, 0, -1200],
+    check:    [1.5, 0, 220, 0, .12, .1, 1, 1.5, 0, 0, 0, 0, .11, .2, 0, 0, 0, .7, .01, 0, -1800],
+    mate:     [1.4, 0, 82, .01, .35, .9, 0, 1, -.5, 0, 0, 0, 0, 0, 0, 0, .12, .5, .1, 0, -600],
+    turn:     [.45, 0, 600, 0, 0, .04, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, .01, 0, -2500],
+    assemble: [.7, 0, 196, .01, .12, .35, 1, 1, 0, 0, 98, .08, .1, 0, 0, 0, .05, .7, .04],
+    ready:    [.7, 0, 392, .005, .05, .25, 0, 1, 0, 0, 196, .07, 0, 0, 0, 0, 0, .6, .03],
+    ui:       [.4, 0, 300, 0, 0, .025, 1, 1, 0, 0, 0, 0, 0, .5, 0, 0, 0, 1, .005, 0, -2000],
+  },
+  brinquedo: {
+    land:     [1, .05, 420, 0, .03, .14, 0, 1, 18, 0, 0, 0, 0, 0, 12, 0, 0, .7, .02],
+    check:    [1, 0, 520, 0, .1, .1, 0, 1, 20, 0, 0, 0, .09, 0, 10, 0, 0, .7, .02],
+    assemble: [.8, 0, 523, 0, .1, .3, 0, 1, 0, 0, 262, .06, .08, 0, 0, 0, 0, .7, .03],
+    ready:    [.7, 0, 784, 0, .04, .2, 0, 1, 0, 0, 392, .06, 0, 0, 0, 0, 0, .6, .02],
+  },
+};
+let ctx = null, somLigado = false, avancando = false;
+const cache = {};
+function snd(nome, vol = .7) {
+  if (!somLigado || avancando || !ctx) return;
+  const [set, s] = nome.split('.');
+  const k = nome;
+  if (!cache[k]) cache[k] = zzfxBuffer(ctx, ...SONS[set][s]);
+  const src = ctx.createBufferSource(); src.buffer = cache[k];
+  const g = ctx.createGain(); g.gain.value = vol;
+  src.connect(g).connect(ctx.destination); src.start();
+}
+
+/* ====================== motor de sequência ====================== */
+const telas = {};
+function Seq(nome, el, cfg) {
+  const s = { nome, el, ...cfg, timers: [], t0: 0, parado: false };
+  const cort = document.createElement('div'); cort.className = 'cortina'; el.appendChild(cort);
+  s.start = (from = 0) => {
+    s.stop(); s.parado = false;
+    // o reset é instantâneo (sem transição): nada do fim da volta anterior cruza com o começo da próxima
+    el.classList.add('ff'); s.reset();
+    if (from > 0) { avancando = true; for (const [t, fn] of s.passos) if (t < from) fn(); avancando = false; }
+    void el.offsetHeight; el.classList.remove('ff');
+    cort.classList.remove('on');
+    for (const [t, fn] of s.passos) if (t >= from) s.timers.push(setTimeout(fn, t - from));
+    if (s.loop) {
+      s.timers.push(setTimeout(() => cort.classList.add('on'), Math.max(0, s.loop - 420 - from)));
+      s.timers.push(setTimeout(() => s.start(0), s.loop - from));
+    }
+    s.t0 = performance.now() - from;
+  };
+  s.stop = () => { s.timers.forEach(clearTimeout); s.timers = []; };
+  s.freeze = () => { s.stop(); s.parado = true; };
+  s.goto = (fase, extra = 0) => { const f = s.fases.find((x) => x[0] === fase); s.start((f ? f[1] : 0) + extra); };
+  telas[nome] = s;
+  // controles: fases + rever
+  const c = document.getElementById('c-' + nome);
+  if (c) {
+    s.fases.forEach(([f, t]) => { const b = document.createElement('button'); b.className = 'fase'; b.textContent = f; b.onclick = () => s.goto(f); c.appendChild(b); });
+    const r = document.createElement('button'); r.className = 'rever'; r.textContent = '↺ rever'; r.onclick = () => s.start(0); c.appendChild(r);
+  }
+  return s;
+}
+const $ = (sel, r = document) => r.querySelector(sel);
+const on = (el, ...c) => el.classList.add(...c);
+const off = (el, ...c) => el.classList.remove(...c);
+function tap(el, x, y, cor = '') { const d = document.createElement('div'); d.className = 'tap ' + cor; d.style.left = x + 'px'; d.style.top = y + 'px'; el.appendChild(d); setTimeout(() => d.remove(), 700); }
+
+/* ============================ SALA ============================ */
+const sala = $('#sala');
+(function montarTabuleiro() {
+  // geometria medida no render inicial-classico-marmore-padrao.png (904×549): limites das fileiras e das colunas
+  const Y = [69, 108, 147, 190, 236, 286, 340, 400, 467];         // de cima (8ª) para baixo (1ª)
+  const half = (y) => 284 + 0.26667 * (y - 150);                    // meia largura do tabuleiro na altura y
+  const X = (i, y) => 452 + (i - 4) / 4 * half(y);
+  const svg = $('#sala-board svg.grid');
+  let h = '';
+  // casas
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+    const y0 = Y[r], y1 = Y[r + 1];
+    const p = [[X(f, y0), y0], [X(f + 1, y0), y0], [X(f + 1, y1), y1], [X(f, y1), y1]].map((q) => q.join(',')).join(' ');
+    const clara = (r + f) % 2 === 0;
+    h += `<polygon points="${p}" fill="#f3eee4" fill-opacity="${clara ? .10 : .025}"/>`;
+  }
+  h += `<polygon points="${X(0, 69)},69 ${X(8, 69)},69 ${X(8, 467)},467 ${X(0, 467)},467" fill="none" stroke="#f3eee4" stroke-opacity=".28" stroke-width="2"/>`;
+  svg.innerHTML = h;
+  // peças
+  const box = $('#sala-board'), s = 470 / 904;
+  const fila = ['torre', 'cavalo', 'bispo', 'dama', 'rei', 'bispo', 'cavalo', 'torre'];
+  const altura = { rei: 1, dama: .93, bispo: .86, cavalo: .8, torre: .72, peao: .6 };
+  function peca(tipo, f, r, cls, d) {   // r: 0 = 8ª fileira (topo)
+    const cy = (Y[r] + Y[r + 1]) / 2, cx = (X(f, cy) + X(f + 1, cy)) / 2;
+    const tam = half(cy) * .30 * s;      // caixa 100×100 do símbolo
+    const el = document.createElement('div');
+    el.className = 'pc ' + cls; el.style.cssText = `left:${cx * s - tam / 2}px;top:${(cy + 6) * s - tam * .94}px;width:${tam}px;height:${tam}px;--d:${d}ms;z-index:${3 + r}`;
+    el.innerHTML = `<svg viewBox="0 0 100 100"><use href="#${tipo}"/></svg>`;
+    box.appendChild(el);
+  }
+  // minhas (brancas, perto): peões em onda a→h, depois a fileira de trás do centro para fora
+  for (let f = 0; f < 8; f++) peca('peao', f, 6, 'm fundo', f * 55);
+  [4, 3, 5, 2, 6, 1, 7, 0].forEach((f, i) => peca(fila[f], f, 7, 'm', 520 + i * 70));
+  // do outro (pretas, longe): contorno esperando + peça que cai na chegada
+  for (let f = 0; f < 8; f++) { peca(fila[f], f, 0, 'gh', 0); peca('peao', f, 1, 'gh', 0); }
+  [4, 3, 5, 2, 6, 1, 7, 0].forEach((f, i) => peca(fila[f], f, 0, 'o', i * 38));
+  for (let f = 0; f < 8; f++) peca('peao', f, 1, 'o', 300 + f * 30);
+})();
+(function qr() {   // QR ilustrativo (não codifica nada): padrões de canto + ruído determinístico
+  const n = 29; let seed = 7, h = '';
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const finder = (x, y) => `<path d="M${x} ${y}h7v7h-7z M${x + 1} ${y + 1}v5h5v-5z" fill-rule="evenodd"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const emCanto = (x < 8 && y < 8) || (x > 20 && y < 8) || (x < 8 && y > 20);
+    if (!emCanto && rnd() < .47) h += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+  }
+  $('#qr').innerHTML = `<g fill="#0c0c0f">${finder(0, 0)}${finder(22, 0)}${finder(0, 22)}${h}</g>`;
+})();
+const SALA_ESTADOS = ['s-board', 's-mine', 's-wait', 's-joined', 's-onda', 's-vs', 's-3d', 's-qr'];
+Seq('sala', sala, {
+  loop: 17000,
+  fases: [['montando', 0], ['esperando', 2700], ['Ana entrou', 7600], ['cerimônia', 9580], ['o 3D assume', 11800]],
+  reset() { off(sala, ...SALA_ESTADOS); on($('#sala-chegou'), 'hide'); on($('#sala-placar'), 'hide'); on($('#sala-lobby'), 'hide'); off($('#sala-espera'), 'hide'); $('#sala-edge').style.opacity = 0; $('.sair', sala).style.opacity = 1; },
+  passos: [
+    [200, () => on(sala, 's-board')],
+    [500, () => { on(sala, 's-mine'); snd('classico.assemble', .6); }],
+    [1150, () => snd('classico.assemble', .5)],
+    [1700, () => snd('classico.ready', .5)],
+    [2700, () => on(sala, 's-wait')],
+    // a Ana encostou (no APK atual: a onda sai quando ela entra pela sala, não no toque)
+    [7600, () => { on(sala, 's-onda', 's-joined'); on($('#sala-espera'), 'hide'); $('.sair', sala).style.opacity = 0; snd('classico.ready', .7); }],
+    [7900, () => { off($('#sala-chegou'), 'hide'); snd('classico.assemble', .6); }],
+    [8400, () => snd('classico.land', .5)],
+    [9300, () => on($('#sala-chegou'), 'hide')],
+    // sai primeiro, entra depois: o "Ana chegou" termina de sumir antes dos nomes grandes
+    [9580, () => { on(sala, 's-vs'); off($('#sala-placar'), 'hide'); snd('classico.check', .45); }],
+    [11800, () => { on(sala, 's-3d'); on($('#sala-placar'), 'hide'); off(sala, 's-onda'); }],
+    [13200, () => { off($('#sala-lobby'), 'hide'); snd('classico.ui', .5); }],
+  ],
+});
+$('#b-qr').onclick = () => { on(sala, 's-qr'); snd('classico.ui'); };
+$('#b-qr-x').onclick = () => off(sala, 's-qr');
+$('#sala-scrim').onclick = () => off(sala, 's-qr');
+
+/* ===================== mini convidado (iPhone) ===================== */
+const conv = $('#conv');
+Seq('conv', conv, {
+  loop: 9000, fases: [],
+  reset() { off(conv, 's-aviso', 's-conv', 's-entra'); },
+  passos: [
+    [600, () => { on(conv, 's-aviso'); snd('brinquedo.ready', .35); }],
+    [2300, () => tap(conv, 200, 95, 'g')],
+    [2550, () => on(conv, 's-conv')],
+    [5600, () => { tap(conv, 196, 719); snd('classico.ui', .4); }],
+    [5800, () => on(conv, 's-entra')],
+  ],
+});
+
+/* ============================ PARTIDA ============================ */
+const part = $('#partida');
+(function capturas() {
+  const mini = (id, cls) => `<svg viewBox="0 0 100 100" class="${cls}"><use href="#${id}"/></svg>`;
+  // Tiago (brancas, Clássico) capturou peças pretas do Brinquedo; Ana capturou peças brancas do Clássico
+  $('#cap-eu').innerHTML = mini('brinquedo-peao', 'br') + mini('brinquedo-peao', 'br') + '<span style="width:8px"></span>' + mini('brinquedo-bispo', 'br') + '<span class="mat">+1</span>';
+  $('#cap-ana').innerHTML = mini('peao', 'cl') + '<span style="width:8px"></span>' + mini('cavalo', 'cl');
+})();
+const sA = 470 / 908, oX = -38.5, oY = 290;            // render meio-jogo no celular
+const P = (x, y) => [oX + x * sA, oY + y * sA];
+const ULT = {
+  anaTorre: '<svg viewBox="0 0 100 100" class="br"><use href="#brinquedo-torre"/></svg><span><b class="o">Ana</b> moveu a torre para d8</span>',
+  euCavalo: '<svg viewBox="0 0 100 100" class="cl"><use href="#cavalo"/></svg><span><b class="v">Você</b> moveu o cavalo para g5</span>',
+  anaBispo: '<svg viewBox="0 0 100 100" class="br"><use href="#brinquedo-bispo"/></svg><span><b class="o">Ana</b> moveu o bispo para e6</span>',
+  xeque:    '<svg viewBox="0 0 100 100" class="cl"><use href="#brinquedo-bispo"/></svg><span><b class="o">Ana</b> deu xeque com o bispo</span>',
+};
+// troca de texto: sai primeiro, entra depois (nunca dois textos ao mesmo tempo)
+function ultimo(k, imediato) {
+  const u = $('#ultimo');
+  if (imediato || avancando) { u.innerHTML = ULT[k]; off(u, 'troca'); return; }
+  on(u, 'troca'); setTimeout(() => { u.innerHTML = ULT[k]; off(u, 'troca'); }, 190);
+}
+function vez(quem) {
+  off(part, 't-me', 't-other'); on(part, quem === 'eu' ? 't-me' : 't-other');
+}
+function feixe(dir) {
+  const cls = dir === 'sobe' ? ['voce', 'sobe'] : ['outro', 'desce'];
+  for (const b of part.querySelectorAll('.beam')) { b.className = b.className.replace(/ ?(voce|outro|sobe|desce)/g, ''); void b.offsetWidth; b.classList.add(...cls); }
+}
+Seq('partida', part, {
+  loop: 15400,
+  fases: [['sua vez', 0], ['vez da Ana', 1800], ['xeque', 6200], ['menu ⋯', 10400]],
+  reset() {
+    off(part, 't-me', 't-other', 'take-b', 's-xeque', 's-flash', 's-cutin', 's-treme', 's-menu', 's-corte');
+    part.querySelectorAll('.tap').forEach((d) => d.remove());
+    $('#estado-eu').innerHTML = '<i class="ponto in" style="background:currentColor"></i>sua vez';
+    ultimo('anaTorre', true);
+  },
+  passos: [
+    [0, () => vez('eu')],
+    [1100, () => { tap(part, ...P(575, 305)); snd('classico.ui', .4); }],
+    [1700, () => { tap(part, ...P(684, 214)); snd('classico.land'); ultimo('euCavalo'); }],
+    [1800, () => { feixe('sobe'); vez('outro'); }],
+    [4300, () => { tap(part, ...P(345, 128), 'o'); }],
+    [4700, () => { tap(part, ...P(333, 168), 'o'); snd('brinquedo.land', .6); ultimo('anaBispo'); }],
+    [4800, () => { feixe('desce'); vez('eu'); snd('classico.turn'); }],
+    // corte para outra partida: você de pretas, a Ana acabou de dar xeque
+    [6000, () => on(part, 's-corte')],
+    [6250, () => { on(part, 'take-b'); off(part, 't-other'); on(part, 't-me'); off(part, 's-corte'); ultimo('xeque', true); }],
+    [6600, () => { on(part, 's-flash', 's-cutin', 's-treme', 's-xeque'); $('#estado-eu').innerHTML = '<i class="ponto in" style="background:currentColor"></i>sua vez · saia do xeque'; snd('brinquedo.check', .9); }],
+    [7100, () => snd('classico.check', .5)],
+    [8100, () => off(part, 's-flash', 's-cutin', 's-treme')],
+    [9900, () => on(part, 's-corte')],
+    [10150, () => { off(part, 'take-b', 's-xeque'); off(part, 's-corte'); $('#estado-eu').innerHTML = '<i class="ponto in" style="background:currentColor"></i>sua vez'; ultimo('anaBispo', true); }],
+    [10900, () => { tap(part, 349, 76, 'g'); snd('classico.ui', .5); }],
+    [11050, () => on(part, 's-menu')],
+    [14200, () => off(part, 's-menu')],
+  ],
+});
+$('.mais', part).onclick = () => { part.classList.toggle('s-menu'); snd('classico.ui', .5); };
+$('.scrim', part).onclick = () => off(part, 's-menu');
+
+/* ============================== FIM ============================== */
+const fim = $('#fim');
+Seq('fim', fim, {
+  loop: 12000,
+  fases: [['impacto', 0], ['resultado', 1900], ['próximos passos', 3600]],
+  reset() {
+    off(fim, 'b1', 'b2', 'b3', 'b4');
+    for (const r of fim.querySelectorAll('.roll')) off(r, 'vai', 'ganho', 'perda');
+  },
+  passos: [
+    [150, () => { on(fim, 'b1'); const w = fim.classList.contains('win'); snd('classico.mate', w ? .9 : .5); if (w) setTimeout(() => snd('classico.ready', .5), 180); }],
+    [1900, () => on(fim, 'b2')],
+    [2600, () => {
+      const w = fim.classList.contains('win');
+      const r = w ? $('#r-eu') : $('#r-ana');
+      on(r, 'vai', w ? 'ganho' : 'perda');
+      snd(w ? 'classico.ready' : 'classico.ui', .6);
+    }],
+    [3600, () => { on(fim, 'b3'); snd('classico.land', .5); }],
+    [5200, () => { on(fim, 'b4'); snd('classico.ui', .4); }],
+  ],
+});
+(function faiscas() {   // 28 faíscas determinísticas (mesma semente sempre)
+  let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  let h = '';
+  for (let i = 0; i < 28; i++) {
+    const ang = -Math.PI / 2 + (r() - .5) * Math.PI * 1.5, d = 90 + r() * 150;
+    const cor = r() < .7 ? 'var(--voce)' : 'var(--giz)';
+    h += `<i style="--x:${(Math.cos(ang) * d * 1.2).toFixed(0)}px;--y:${(Math.sin(ang) * d).toFixed(0)}px;--r:${(r() * 540 - 270).toFixed(0)}deg;--a:${(r() * 120).toFixed(0)}ms;--dur:${(1000 + r() * 400).toFixed(0)}ms;--c:${cor}"></i>`;
+  }
+  $('#faisca').innerHTML = h;
+})();
+function modoFim(w) {
+  off(fim, 'win', 'lose'); on(fim, w ? 'win' : 'lose');
+  $('#b-vit').setAttribute('aria-pressed', w); $('#b-der').setAttribute('aria-pressed', !w);
+  telas.fim.start(0);
+}
+$('#b-vit').onclick = () => modoFim(true);
+$('#b-der').onclick = () => modoFim(false);
+
+/* ===================== barra de progresso por tela ===================== */
+function progresso() {
+  for (const s of Object.values(telas)) {
+    const p = document.querySelector('#p-' + s.nome + ' i');
+    if (!s.loop) continue;
+    const t = s.parado ? (s.tParado ?? 0) : performance.now() - s.t0;
+    if (!s.parado) s.tParado = t;
+    if (p) p.style.transform = `scaleX(${Math.min(1, t / s.loop)})`;
+    const c = document.getElementById('c-' + s.nome);
+    if (c) { const bs = c.querySelectorAll('.fase'); let atual = -1; s.fases.forEach(([, ft], i) => { if (t >= ft) atual = i; }); bs.forEach((b, i) => b.classList.toggle('on', i === atual)); }
+  }
+  requestAnimationFrame(progresso);
+}
+
+/* ====================== tamanho das molduras ====================== */
+function encaixar() {
+  const estreito = innerWidth < 800;
+  document.querySelectorAll('.fit').forEach((fit) => {
+    const bez = fit.querySelector('.bez');
+    const B = estreito ? 5 : 10;
+    const W = 393 + 2 * B, H = 852 + 2 * B;
+    let disp;
+    if (fit.id === 'fit-conv') { disp = estreito ? Math.min(180, innerWidth * .42) : 0.5 * W; }
+    else disp = Math.min(W, fit.parentElement.clientWidth, estreito ? (innerHeight - 24) * W / H : Infinity);
+    const k = disp / W;
+    fit.style.width = W * k + 'px'; fit.style.height = H * k + 'px';
+    fit.querySelector('.scaler').style.transform = `scale(${k})`;
+    const pr = fit.parentElement.querySelector('.prog'); if (pr && fit.id !== 'fit-conv') pr.style.width = W * k + 'px';
+  });
+}
+addEventListener('resize', encaixar);
+
+/* ============================ botões ============================ */
+const bSom = $('#b-som');
+bSom.onclick = () => {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume();
+  somLigado = !somLigado;
+  bSom.setAttribute('aria-pressed', somLigado);
+  bSom.textContent = somLigado ? '■ som ligado' : '▶ tocar';
+  if (somLigado) Object.values(telas).forEach((s) => s.start(0));
+};
+$('#b-tags').onclick = () => { const v = document.body.classList.toggle('tags'); $('#b-tags').setAttribute('aria-pressed', v); };
+const mq = matchMedia('(prefers-reduced-motion: reduce)');
+function rm(v) { document.documentElement.classList.toggle('rm', v); $('#b-rm').setAttribute('aria-pressed', v); }
+rm(mq.matches);
+$('#b-rm').onclick = () => rm(!document.documentElement.classList.contains('rm'));
+
+/* ============================ início ============================ */
+encaixar();
+Object.values(telas).forEach((s) => s.start(0));
+requestAnimationFrame(progresso);
+window.palco = { telas, modoFim, encaixar };
+</script>
+</body>
+</html>

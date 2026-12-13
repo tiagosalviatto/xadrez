@@ -9,8 +9,8 @@
   //   play(name, setId?)  'land' 'capture' 'check' 'mate' 'turn' 'assemble'
   //                       'ready' 'ui'; setId picks the set's voice ('classico'
   //                       wood and felt, low and dry; 'brinquedo' plastic, high,
-  //                       "boing" and "puf"). Unknown set = classico. Returns
-  //                       true if a sound started.
+  //                       "boing" and "puf"). Unknown set = the manifest's
+  //                       first set (classico). Returns true if a sound started.
   //   mute(bool)          persisted in localStorage 'xadrez-som' ('0' = off).
   //   muted               getter; state() for the diagnostics panel.
   //
@@ -28,38 +28,61 @@
   const MASTER = 0.7;
   const VARIANTS = 2;
 
+  // F5: the voices live in the set manifest (src/sets/manifest.js, field
+  // `voice` of each set: one ZzFX vector per name). Read when a sound is first
+  // rendered, so it also works when the manifest arrives after this file
+  // (index.html may load it as a classic script before this one; if not, this
+  // file asks for it at once, see ensureManifest; the 3D modules import it
+  // too). Before the manifest exists nothing plays (play() returns false, as
+  // before the first tap).
+  //
   // ZzFX parameters: volume, randomness, frequency, attack, sustain, release,
   // shape (0 sin, 1 tri, 2 saw, 3 tan, 4 noise, 5 square), shapeCurve, slide,
   // deltaSlide, pitchJump, pitchJumpTime, repeatTime, noise, modulation,
   // bitCrush, delay, sustainVolume, decay, tremolo, filter (<0 low-pass Hz,
   // >0 high-pass Hz).
-  const VOICES = {
-    // Wood on felt: short low knocks, low-passed (no ring), a dark toll for mate.
-    classico: {
-      land:     [1.6, .05, 150, 0, .005, .07, 1, 1.8, -6, 0, 0, 0, 0, .3, 0, 0, 0, .6, .015, 0, -1400],
-      capture:  [1.8, .05, 120, 0, .03, .14, 1, 2, -10, 0, 0, 0, .07, .4, 0, 0, 0, .55, .02, 0, -1200],
-      check:    [1.5, 0, 220, 0, .12, .1, 1, 1.5, 0, 0, 0, 0, .11, .2, 0, 0, 0, .7, .01, 0, -1800],
-      mate:     [1.4, 0, 82, .01, .35, .9, 0, 1, -.5, 0, 0, 0, 0, 0, 0, 0, .12, .5, .1, 0, -600],
-      turn:     [.45, 0, 600, 0, 0, .04, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, .01, 0, -2500],
-      assemble: [.7, 0, 196, .01, .12, .35, 1, 1, 0, 0, 98, .08, .1, 0, 0, 0, .05, .7, .04],
-      ready:    [.7, 0, 392, .005, .05, .25, 0, 1, 0, 0, 196, .07, 0, 0, 0, 0, 0, .6, .03],
-      ui:       [.4, 0, 300, 0, 0, .025, 1, 1, 0, 0, 0, 0, 0, .5, 0, 0, 0, 1, .005, 0, -2000]
-    },
-    // Plastic toy: high, bouncy ("boing" = sliding pitch with a wobble), the
-    // capture is an airy "puf", the mate a cartoon "wah-wah".
-    brinquedo: {
-      land:     [1, .05, 420, 0, .03, .14, 0, 1, 18, 0, 0, 0, 0, 0, 12, 0, 0, .7, .02],
-      capture:  [1.2, .2, 900, 0, .02, .18, 4, 1, -20, 0, 0, 0, 0, 1, 0, 0, 0, .6, .03, 0, 600],
-      check:    [1, 0, 520, 0, .1, .1, 0, 1, 20, 0, 0, 0, .09, 0, 10, 0, 0, .7, .02],
-      mate:     [1, 0, 700, .02, .45, .5, 1, 1, -12, 0, 0, 0, .16, 0, 0, 0, 0, .6, .1, .35, -2500],
-      turn:     [.5, 0, 900, 0, 0, .05, 0, 1, 40, 0, 0, 0, 0, 0, 0, 0, 0, 1, .01],
-      assemble: [.8, 0, 523, 0, .1, .3, 0, 1, 0, 0, 262, .06, .08, 0, 0, 0, 0, .7, .03],
-      ready:    [.7, 0, 784, 0, .04, .2, 0, 1, 0, 0, 392, .06, 0, 0, 0, 0, 0, .6, .02],
-      ui:       [.4, 0, 1200, 0, 0, .02, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, .005]
-    }
-  };
-  const NAMES = Object.keys(VOICES.classico);
-  const DEFAULT_SET = 'classico';
+  const NAMES = ['land', 'capture', 'check', 'mate', 'turn', 'assemble', 'ready', 'ui'];
+
+  function manifest() {
+    const m = ns.setManifest;
+    return Array.isArray(m) ? m : [];
+  }
+  // Sets with a voice of their own (prewarm renders these, once each).
+  function voiceSets() { return manifest().filter((s) => s && s.voice).map((s) => s.id); }
+  // The first set of the manifest is the default voice (and fills a name a
+  // set's voice leaves out).
+  function defaultSet() { const v = voiceSets(); return v.length ? v[0] : null; }
+  // A finish (route D: `base`, no voice of its own) speaks with its base's
+  // voice, as the registry gives it the base's other fields; it shares the
+  // base's rendered buffers. Anything else without a voice: the default.
+  function voiceOwner(setId) {
+    const m = manifest();
+    let s = m.find((x) => x && x.id === setId);
+    if (s && !s.voice && s.base) s = m.find((x) => x && x.id === s.base);
+    return s && s.voice ? s.id : null;
+  }
+  function paramsOf(setId, name) {
+    for (const s of manifest()) if (s && s.id === setId && s.voice && Array.isArray(s.voice[name])) return s.voice[name];
+    return null;
+  }
+
+  // Before F5 the voices were in this file, so UI sounds worked before (and
+  // without) the 3D modules. Keep that even when index.html has no classic
+  // <script> for the manifest before this one: ask for it now, next to this
+  // file and with the same ?v= (it publishes window.Xadrez.setManifest once;
+  // the registry's module import of the same file then changes nothing).
+  (function ensureManifest() {
+    if (ns.setManifest) return;
+    try {
+      const me = document.currentScript && document.currentScript.src;
+      const url = me && me.replace(/\/audio\.js(?=[?#]|$)/, '/sets/manifest.js');
+      if (!url || url === me) return;
+      const s = document.createElement('script');
+      s.src = url;
+      s.onerror = () => log('manifesto dos sets não baixou (os sons esperam o 3D)');
+      (document.head || document.documentElement).appendChild(s);
+    } catch (e) { /* no document (tests) */ }
+  })();
 
   let ctx = null;
   let master = null;
@@ -75,7 +98,7 @@
     try { return !!(ns.store && ns.store.get(KEY, '1') === '0'); } catch (e) { return false; }
   }
 
-  function voiceOf(setId) { return VOICES[setId] ? setId : DEFAULT_SET; }
+  function voiceOf(setId) { return voiceOwner(setId) || defaultSet(); }
 
   // The context: only created inside a tap (unlock).
   function ensure() {
@@ -119,11 +142,14 @@
 
   // Renders the sounds a game needs first, spread over idle moments (each
   // render is a few ms; the first landing must not hitch).
+  let prewarmTries = 0;
   function prewarm() {
+    // The manifest comes with the 3D modules: wait for it (up to ~20 s).
+    if (!voiceSets().length) { if (prewarmTries++ < 40) setTimeout(prewarm, 500); return; }
     const todo = [];
     // Most used first; the long ones (mate, assemble) last.
     const order = ['land', 'capture', 'turn', 'ui', 'ready', 'check', 'assemble', 'mate'];
-    for (const n of order) for (const set of Object.keys(VOICES)) todo.push([set, n]);
+    for (const n of order) for (const set of voiceSets()) todo.push([set, n]);
     const step = () => {
       const x = todo.shift();
       if (!x) return;
@@ -138,7 +164,8 @@
     let list = cache[key];
     if (list && list.length >= VARIANTS) return list;
     if (!ctx || typeof zzfxBuffer !== 'function') return null;
-    const params = VOICES[setId] && VOICES[setId][name];
+    if (!setId) return null;
+    const params = paramsOf(setId, name) || paramsOf(defaultSet(), name);
     if (!params) return null;
     list = cache[key] = list || [];
     try {
@@ -199,7 +226,7 @@
 
   ns.audio = {
     unlock, play, mute, state, NAMES,
-    sets: Object.keys(VOICES),
+    get sets() { return voiceSets(); },
     get muted() { return muted; }
   };
 })();

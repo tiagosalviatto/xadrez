@@ -24,6 +24,23 @@
   // The key is the PUBLISHABLE one (sb_publishable_...), which is not a JWT:
   // it goes only as the apikey header. A legacy anon key (eyJ...) is a JWT
   // and also goes as Authorization: Bearer.
+  //
+  // F4c: "this phone's games" only. The table holds everybody's games (and
+  // the automated tests'); list() and headToHead() used to read the latest
+  // rows / every row with the two names, so a new phone showed strangers'
+  // games and the score added up other pairs that used the same names. Now
+  // the phone keeps the set of game ids it played ('xadrez-historico-meus':
+  // {gid, room, c = my colour, w, b, t}, newest first, MINE_MAX), marked by
+  // the UI when a game starts (mark()) and by record()/remember() at the end,
+  // and the server is asked only for those (gid=in.(...), MINE_BATCH a
+  // request). A row whose room differs from the one marked is someone else's
+  // game with the same gid (gids are "<n>.<4 random chars>") and is dropped.
+  // Games from before this version: once (MIGRATED_KEY), the upload queue,
+  // what the guest remembered (local) or the database refused, and the
+  // cached rows that have this phone's name in them become "mine" (the old
+  // cache also holds strangers' rows read by the old list()).
+  // The table itself stays readable by anyone holding the publishable key
+  // (names, moves): RLS without login can't tell phones apart.
 
   const QUEUE_KEY = 'historico-fila';   // ns.store adds the 'xadrez-' prefix
   const CACHE_KEY = 'historico-cache';
@@ -32,6 +49,11 @@
   const QUEUE_MAX = 300;
   const CACHE_MAX = 200;
   const H2H_MAX = 1000;                 // rows read for a head-to-head
+  const MINE_KEY = 'historico-meus';    // F4c: the games this phone played
+  const MIGRATED_KEY = 'historico-meus-v';
+  const MINE_MAX = 1000;
+  const MINE_BATCH = 60;                // gids per gid=in.(...) request (~600 chars of URL)
+  const LIST_GIDS = 3;                  // list(limit) asks for the newest limit*LIST_GIDS gids
   const COLS = 'gid,room,white_name,black_name,white_set,black_set,winner,reason,plies,moves,started_at,ended_at,duration_s,app_version';
   const REASONS = ['mate', 'stalemate', 'insufficient', 'threefold', 'fifty', 'resign', 'agreement', 'abandoned'];
 
@@ -155,6 +177,102 @@
     if (left.length !== q.length) writeList(QUEUE_KEY, left);
   }
 
+  // -- This phone's games (F4c) -------------------------------------------------------
+
+  function readMine() {
+    let v = null;
+    if (ns.store && typeof ns.store.getJSON === 'function') v = ns.store.getJSON(MINE_KEY, null);
+    else { try { v = JSON.parse(window.localStorage.getItem('xadrez-' + MINE_KEY) || 'null'); } catch (e) { v = null; } }
+    return Array.isArray(v) ? v.filter(m => m && typeof m === 'object' && typeof m.gid === 'string' && m.gid) : [];
+  }
+
+  function writeMine(list) { writeList(MINE_KEY, list.slice(0, MINE_MAX)); }
+
+  function myName() {
+    try { return ns.store ? String(ns.store.name || '') : ''; } catch (e) { return ''; }
+  }
+
+  function sameName(a, b) { return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase(); }
+
+  // My colour in a row by this phone's name ('w' | 'b' | null when it is
+  // not there or both players have it).
+  function colorByName(w, b) {
+    const me = myName();
+    if (!me) return null;
+    const iw = sameName(w, me), ib = sameName(b, me);
+    return iw && !ib ? 'w' : ib && !iw ? 'b' : null;
+  }
+
+  // Marks a game as played here. info: {room, color ('w'|'b'), white_name,
+  // black_name}; what is missing keeps what was there. Newest first.
+  function mark(gid, info) {
+    gid = typeof gid === 'string' ? gid.trim() : '';
+    if (gid.length < 3 || gid.length > 40) return false;
+    const i = info && typeof info === 'object' ? info : {};
+    const list = readMine();
+    const k = list.findIndex(m => m.gid === gid);
+    const old = k >= 0 ? list[k] : null;
+    // A new entry is dated now (game start), or by the game's end when it is
+    // marked from a row (record/remember/migration): the migration marks
+    // hundreds at once, and list() asks for the newest gids by this date.
+    const t0 = Number(i.t) > 0 ? Number(i.t) : now();
+    const m = Object.assign({ gid, t: t0 }, old || {});
+    if (i.room) m.room = clip(i.room, 12);
+    if (i.color === 'w' || i.color === 'b') m.c = i.color;
+    if (i.white_name) m.w = cleanName(i.white_name);
+    if (i.black_name) m.b = cleanName(i.black_name);
+    if (!m.c && m.w && m.b) { const c = colorByName(m.w, m.b); if (c) m.c = c; }
+    if (old && JSON.stringify(old) === JSON.stringify(m)) return true;
+    if (k >= 0) list.splice(k, 1);
+    list.unshift(m);
+    list.sort((a, b) => (b.t || 0) - (a.t || 0));
+    writeMine(list);
+    return true;
+  }
+
+  function markRow(row) {
+    const v = row.ended_at || row.started_at || '';
+    const t = typeof v === 'number' ? v : Date.parse(String(v));
+    return mark(row.gid, { room: row.room, white_name: row.white_name, black_name: row.black_name, t: t > 0 ? t : 0 });
+  }
+
+  // Once: the games of the versions before this one (see the top).
+  function migrate() {
+    const st = ns.store;
+    const done = st && typeof st.get === 'function' ? st.get(MIGRATED_KEY, null) : null;
+    if (done) return;
+    try {
+      for (const r of readList(QUEUE_KEY)) markRow(r);
+      for (const r of readList(CACHE_KEY)) {
+        if (r.local || r.rejeitada || colorByName(r.white_name, r.black_name)) markRow(r);
+      }
+    } catch (e) { console.error(e); }
+    if (st && typeof st.set === 'function') st.set(MIGRATED_KEY, '1');
+  }
+
+  function mineMap() {
+    migrate();
+    const map = Object.create(null);
+    for (const m of readMine()) if (!map[m.gid]) map[m.gid] = m;
+    return map;
+  }
+
+  // Is this row one of my games? (same gid; same room when both are known)
+  function isMine(map, r) {
+    const m = r && map[r.gid];
+    if (!m) return false;
+    return !(m.room && r.room && m.room !== r.room);
+  }
+
+  // My colour in a game: the one marked, else by this phone's name, else null.
+  function colorIn(map, r) {
+    if (!r || typeof r.gid !== 'string') return null;
+    const m = isMine(map, r) ? map[r.gid] : null;
+    if (m && (m.c === 'w' || m.c === 'b')) return m.c;
+    return m ? colorByName(r.white_name, r.black_name) : null;
+  }
+  function colorOf(r) { return colorIn(mineMap(), r); }
+
   // -- Server -------------------------------------------------------------------------
 
   function cfg() { return ns.config || {}; }
@@ -232,6 +350,7 @@
   function record(entry) {
     const row = normalize(entry);
     if (!row) { log('histórico: partida inválida, não gravada'); return false; }
+    markRow(row);
     const q = readList(QUEUE_KEY).filter(r => r.gid !== row.gid);
     q.push(row);
     q.sort(byEndedDesc);
@@ -247,6 +366,7 @@
   function remember(entry) {
     const row = normalize(entry);
     if (!row) return false;
+    markRow(row);
     const cached = readList(CACHE_KEY).find(r => r.gid === row.gid);
     if (cached && !cached.local) return true; // the server's copy is already here
     upsert(CACHE_KEY, Object.assign(row, { local: true }), CACHE_MAX);
@@ -316,29 +436,65 @@
     return flushing;
   }
 
-  // Rows of the cache not on the server yet (remember()) and the queue.
-  function localExtras(serverGids) {
+  // Rows of the cache not on the server yet (remember()) and the queue; F4c:
+  // only this phone's games (map = mineMap()).
+  function localExtras(serverGids, map) {
     const out = [];
     for (const r of readList(QUEUE_KEY)) if (!serverGids[r.gid]) out.push(Object.assign({}, r, { pendente: true }));
     for (const r of readList(CACHE_KEY)) {
-      if (serverGids[r.gid] || out.some(x => x.gid === r.gid)) continue;
+      if (serverGids[r.gid] || out.some(x => x.gid === r.gid) || !isMine(map, r)) continue;
       out.push(r.local ? Object.assign({}, r, { pendente: true }) : Object.assign({}, r));
     }
     return out;
   }
 
-  // Last games, newest first. Promise of an array; the array also says where
-  // it came from: .source = 'server' | 'cache' (.offline = true, .error).
+  // PostgREST value, double-quoted (names may hold , . ( ) or quotes).
+  function pgValue(s) { return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
+
+  // Rows of these gids from the server, MINE_BATCH gids a request (in
+  // parallel), only those that are mine (isMine). Rejects on any failure.
+  function serverRows(cols, gids, map) {
+    if (!configured()) return Promise.reject(new Error('supabase não configurado'));
+    if (!fetcher()) return Promise.reject(new Error('sem fetch'));
+    const batches = [];
+    for (let i = 0; i < gids.length; i += MINE_BATCH) batches.push(gids.slice(i, i + MINE_BATCH));
+    return Promise.all(batches.map((b) => {
+      const q = 'select=' + cols + '&gid=in.' + encodeURIComponent('(' + b.map(pgValue).join(',') + ')') +
+        '&order=ended_at.desc&limit=' + b.length;
+      return request('GET', q).then((res) => {
+        if (res.status !== 200 || !Array.isArray(res.body)) throw new Error(errText(res));
+        return res.body;
+      });
+    })).then((parts) => {
+      const out = [];
+      for (const p of parts) for (const r of p) if (r && typeof r.gid === 'string' && isMine(map, r)) out.push(r);
+      return out;
+    });
+  }
+
+  // My games, newest first (F4c: only gids this phone played). Promise of an
+  // array; the array also says where it came from: .source = 'server' |
+  // 'cache' (.offline = true, .error) | 'none' (no game marked here: nothing
+  // to ask). .mine = how many games this phone has marked.
   function list(opts) {
     let limit = opts && Number.isInteger(opts.limit) ? opts.limit : 30;
     limit = Math.max(1, Math.min(200, limit));
-    const fromServer = configured() && fetcher()
-      ? request('GET', 'select=' + COLS + '&order=ended_at.desc&limit=' + limit).then((res) => {
-        if (res.status !== 200 || !Array.isArray(res.body)) throw new Error(errText(res));
-        return res.body;
-      })
-      : Promise.reject(new Error(configured() ? 'sem fetch' : 'supabase não configurado'));
-    return fromServer.then((rows) => {
+    const map = mineMap();
+    const mine = readMine();
+    const gids = mine.slice(0, Math.min(MINE_MAX, limit * LIST_GIDS)).map(m => m.gid);
+    const done = (rows, source, extra) => {
+      rows.sort(byEndedDesc);
+      const res = rows.slice(0, limit);
+      // F4c: my colour in each game (the UI colours the result by it).
+      for (const r of res) { const c = colorIn(map, r); if (c) r.minha = c; }
+      res.source = source;
+      res.offline = source === 'cache';
+      res.mine = mine.length;
+      if (extra) Object.assign(res, extra);
+      return res;
+    };
+    if (!gids.length) return Promise.resolve(done(localExtras(Object.create(null), map), 'none'));
+    return serverRows(COLS, gids, map).then((rows) => {
       const seen = Object.create(null);
       const clean = [];
       for (const r of rows) { const n = normalize(r); if (n && !seen[n.gid]) { seen[n.gid] = true; clean.push(n); } }
@@ -349,35 +505,22 @@
         cache.sort(byEndedDesc);
         writeList(CACHE_KEY, cache.slice(0, CACHE_MAX));
       }
-      const out = clean.concat(localExtras(seen).filter(r => r.pendente));
-      out.sort(byEndedDesc);
-      const res = out.slice(0, limit);
-      res.source = 'server';
-      res.offline = false;
-      return res;
-    }, (e) => {
-      const out = localExtras(Object.create(null));
-      out.sort(byEndedDesc);
-      const res = out.slice(0, limit);
-      res.source = 'cache';
-      res.offline = true;
-      res.error = String((e && e.message) || e);
-      return res;
-    });
+      return done(clean.concat(localExtras(seen, map).filter(r => r.pendente)), 'server');
+    }, (e) => done(localExtras(Object.create(null), map), 'cache', { error: String((e && e.message) || e) }));
   }
-
-  // PostgREST value, double-quoted (names may hold , . ( ) or quotes).
-  function pgValue(s) { return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
 
   // Score between two names: Promise of { a, b, empates, total, source }
   // (a = wins of nameA). Games ended without result ('abandoned') don't count.
+  // F4c: only games this phone played (and, of those, the ones between these
+  // two names); the server is asked only for those gids.
   function headToHead(nameA, nameB) {
     const A = cleanName(nameA), B = cleanName(nameB);
+    const map = mineMap();
     const count = (rows, source) => {
       const out = { a: 0, b: 0, empates: 0, total: 0, source };
       const seen = Object.create(null);
       for (const r of rows) {
-        if (!r || seen[r.gid] || r.reason === 'abandoned' || r.rejeitada) continue;
+        if (!r || seen[r.gid] || r.reason === 'abandoned' || r.rejeitada || !isMine(map, r)) continue;
         const wA = r.white_name === A && r.black_name === B;
         const wB = r.white_name === B && r.black_name === A;
         if (!wA && !wB) continue;
@@ -390,27 +533,22 @@
       return out;
     };
     if (A === '?' || B === '?' || A === B) return Promise.resolve({ a: 0, b: 0, empates: 0, total: 0, source: 'none' });
-    const filter = '(and(white_name.eq.' + pgValue(A) + ',black_name.eq.' + pgValue(B) + '),' +
-      'and(white_name.eq.' + pgValue(B) + ',black_name.eq.' + pgValue(A) + '))';
-    const q = 'select=gid,white_name,black_name,winner,reason,ended_at&or=' + encodeURIComponent(filter) +
-      '&order=ended_at.desc&limit=' + H2H_MAX;
-    const fromServer = configured() && fetcher()
-      ? request('GET', q).then((res) => {
-        if (res.status !== 200 || !Array.isArray(res.body)) throw new Error(errText(res));
-        return res.body;
-      })
-      : Promise.reject(new Error('offline'));
-    return fromServer.then((rows) => {
+    // The marked games of this pair (names unknown = maybe).
+    const pair = (m) => !m.w || !m.b || (m.w === A && m.b === B) || (m.w === B && m.b === A);
+    const gids = readMine().filter(pair).slice(0, H2H_MAX).map(m => m.gid);
+    if (!gids.length) return Promise.resolve(count(localExtras(Object.create(null), map), 'none'));
+    return serverRows('gid,room,white_name,black_name,winner,reason,ended_at', gids, map).then((rows) => {
       const seen = Object.create(null);
-      for (const r of rows) if (r && typeof r.gid === 'string') seen[r.gid] = true;
-      return count(rows.concat(localExtras(seen)), 'server');
-    }, () => count(localExtras(Object.create(null)), 'cache'));
+      for (const r of rows) seen[r.gid] = true;
+      return count(rows.concat(localExtras(seen, map)), 'server');
+    }, () => count(localExtras(Object.create(null), map), 'cache'));
   }
 
   function status() {
     return {
       fila: readList(QUEUE_KEY).length,
       cache: readList(CACHE_KEY).length,
+      meus: readMine().length,
       enviando: !!flushing,
       falhas: stat.failures,
       erro: stat.lastError,
@@ -430,6 +568,8 @@
 
   ns.history = {
     record, remember, flush, list, headToHead, onChange, status,
+    mark, colorOf,
+    mine: () => { migrate(); return readMine(); },
     pending: () => readList(QUEUE_KEY),
     cached: () => readList(CACHE_KEY),
     normalize,

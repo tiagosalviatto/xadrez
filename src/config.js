@@ -13,6 +13,6 @@
     supabaseUrl: 'https://jhhmjpgkovmlginxxtlw.supabase.co',
     supabaseAnonKey: 'sb_publishable_3S39L1tRACnQqmsZ7UOFyQ_5Cv-Mi7V',
     PROTO: 4,          // wire protocol: phones with a different PROTO don't pair (2 = F1 chess messages, 3 = F2 resume: hello/welcome carry gid+ply, 'abandon', start.t; 4 = F3 sets: lobby {set, ld}, start.sets {w, b})
-    VERSION: '0.5-f4b'  // shown on the menu footer and in the diagnostics panel
+    VERSION: '0.5-f4c'  // shown on the menu footer and in the diagnostics panel
   };
 })();

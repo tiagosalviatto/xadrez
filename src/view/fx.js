@@ -7,6 +7,9 @@
 //   'glint'    Clássico capture and promotion: small white-gold sparks.
 //   'confetti' Brinquedo capture / mate "puf": coloured squares that spin.
 //   'pop'      Brinquedo landing: 5 tiny light puffs.
+// Which kind each set uses per event is data (src/sets/manifest.js
+// `particles`, read through src/view/motion.js); a set may add kinds
+// (defineKind, below).
 // burst() only writes into the pool (oldest particles are reused when it is
 // full); step(now) moves them and returns true while any is alive, so the
 // view's on-demand loop stops as soon as the last one dies. clear() kills
@@ -42,6 +45,32 @@ const KINDS = {
     colors: [0xffffff, 0xfff4dc],
   },
 };
+
+// F5: the particle kinds a set's motion profile may name (manifest
+// `particles`), and new kinds declared by a set (manifest `fxKinds`, registered
+// by src/sets/registry.js before the set is used). Same fields as above;
+// shape 0 = soft round puff, 1 = spinning paper rectangle. A kind that already
+// exists is never replaced (two sets cannot fight over 'dust').
+const RANGE = (a) => Array.isArray(a) && a.length === 2 && a.every((x) => typeof x === 'number' && isFinite(x));
+const NUM = (x) => typeof x === 'number' && isFinite(x);
+export function kindNames() { return Object.keys(KINDS); }
+export function hasKind(name) { return Object.prototype.hasOwnProperty.call(KINDS, name); }
+// Returns '' when registered (or already there with the same name), else the
+// reason in Portuguese.
+export function defineKind(name, def) {
+  if (typeof name !== 'string' || !/^[a-z][a-z0-9_-]{0,23}$/.test(name)) return 'nome de partícula inválido: ' + name;
+  if (hasKind(name)) return '';
+  const d = def || {};
+  const bad = ['life', 'size', 'up', 'out'].filter((k) => !RANGE(d[k]))
+    .concat(['n', 'grav', 'drag', 'alpha', 'grow'].filter((k) => !NUM(d[k])));
+  if (!Array.isArray(d.colors) || !d.colors.length || !d.colors.every((c) => Number.isInteger(c) && c >= 0 && c <= 0xffffff)) bad.push('colors');
+  if (bad.length) return `partícula ${name}: campos inválidos (${bad.join(', ')})`;
+  KINDS[name] = Object.freeze({
+    n: Math.max(1, Math.min(FX_MAX, Math.round(d.n))), life: d.life.slice(), size: d.size.slice(), up: d.up.slice(), out: d.out.slice(),
+    grav: d.grav, drag: d.drag, alpha: Math.max(0, Math.min(1, d.alpha)), shape: d.shape === 1 ? 1 : 0, grow: d.grow, colors: d.colors.slice(),
+  });
+  return '';
+}
 
 const VERT = `
 attribute float aSize;

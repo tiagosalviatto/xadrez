@@ -1,11 +1,16 @@
-// classico.js — "Clássico" set: the Poly Haven Chess Set (CC0, Riley Queen),
-// prepared by tools/prep-classico.mjs into assets/classico/pecas-v1.glb
-// (ES module).
+// classico.js — the .glb sets (ES module). "Clássico" is the Poly Haven Chess
+// Set (CC0, Riley Queen), prepared by tools/prep-classico.mjs into
+// assets/classico/pecas-v1.glb. F5: the factory is generic: any set of kind
+// 'glb' in src/sets/manifest.js goes through createGlbSet, so a new .glb set
+// needs no code of its own.
 //
-//   import { loadGlb, createClassicoSet, CLASSICO_URL, CLASSICO_BYTES } from './classico.js?v=f4b';
-//   const gltf = await loadGlb(CLASSICO_URL, CLASSICO_BYTES, (pct) => ...);
-//   const set = createClassicoSet(THREE, gltf);
+//   import { loadGlb, createGlbSet, assetUrl } from './classico.js?v=f4c';
+//   const def = window.Xadrez.setManifest.find((s) => s.id === 'classico');
+//   const gltf = await loadGlb(assetUrl(def.file), def.bytes, (pct) => ...);
+//   const set = createGlbSet(THREE, gltf, def);
 //   const wn = set.makePiece('n', 'w');   // new Object3D, base at y=0
+// (createClassicoSet(THREE, gltf), CLASSICO_URL and CLASSICO_BYTES are kept
+// for the benches: the same thing for the 'classico' entry.)
 //
 // The download itself is driven by src/sets/registry.js (status, progress,
 // idempotence); this file only knows how to fetch + parse a .glb with real
@@ -21,9 +26,15 @@
 // never disposes anything.
 
 import * as THREE from 'three';
+import './manifest.js?v=f4c';   // publishes window.Xadrez.setManifest
 
-export const CLASSICO_URL = new URL('../../assets/classico/pecas-v1.glb', import.meta.url).href;
-export const CLASSICO_BYTES = 941120;   // used when the server hides the size (gzip, no Content-Length)
+// A manifest path (from the repo root) -> absolute URL.
+export function assetUrl(file) { return new URL('../../' + file, import.meta.url).href; }
+
+const CLASSICO_DEF = (window.Xadrez.setManifest || []).find((s) => s.id === 'classico') ||
+  { id: 'classico', name: 'CLÁSSICO', kind: 'glb', file: 'assets/classico/pecas-v1.glb', bytes: 941120, motion: 'peso' };
+export const CLASSICO_URL = assetUrl(CLASSICO_DEF.file);
+export const CLASSICO_BYTES = CLASSICO_DEF.bytes;   // used when the server hides the size (gzip, no Content-Length)
 
 const TYPES = 'pnbrqk';
 
@@ -151,10 +162,19 @@ function shortName(url) {
   return String(url).replace(/[?#].*$/, '').replace(/^.*\//, '');
 }
 
-// Turns the parsed pecas-v1.glb into a SetObj. Throws (Portuguese message) if
-// a template node is missing.
-export function createClassicoSet(THREE_, gltf) {
+// Turns a parsed .glb (12 nodes p_w..k_b) into a SetObj for manifest entry
+// `def` ({id, name, motion, knightTurn?, material?}). Throws (Portuguese
+// message) if a template node is missing.
+//
+// def.material (route D, "acabamento"): {w: {...}, b: {...}} with any of
+// color (0xRRGGBB, multiplies the base colour map), roughness, metalness
+// (0..1, multiply the file's maps) and emissive (0xRRGGBB). Applied on a clone
+// of the file's material, so the set that owns the file keeps its look; the
+// textures stay shared (no second upload).
+export function createGlbSet(THREE_, gltf, def) {
   const T3 = THREE_ || THREE;
+  const id = def.id, label = def.name;
+  const knightTurn = typeof def.knightTurn === 'number' ? def.knightTurn : KNIGHT_TURN;
   const templates = {};
   const missing = [];
   for (const c of ['w', 'b']) {
@@ -162,21 +182,44 @@ export function createClassicoSet(THREE_, gltf) {
       const node = gltf.scene.getObjectByName(t + '_' + c);
       const mesh = node && (node.isMesh ? node : node.getObjectByProperty('isMesh', true));
       if (!mesh) { missing.push(t + '_' + c); continue; }
-      templates[t + c] = mesh;
+      templates[t + c] = { geometry: mesh.geometry, material: mesh.material };
     }
   }
-  if (missing.length) throw new Error('peças Clássico incompletas (faltam ' + missing.join(', ') + ')');
+  if (missing.length) throw new Error('peças ' + label + ' incompletas (faltam ' + missing.join(', ') + ')');
 
-  // Shared materials, tuned once.
+  // Shared materials, tuned once (FrontSide: the pieces are closed solids).
+  // With def.material, each colour gets its own clone of the file's material.
+  const own = new Map();     // file material + colour -> this set's material
   const mats = new Set();
-  for (const k in templates) mats.add(templates[k].material);
   for (const k in templates) {
-    const m = templates[k].material;
-    if (m.userData.xadrezTuned) continue;
-    m.userData.xadrezTuned = true;
-    m.side = T3.FrontSide;
-    m.name = 'classico-' + k[1];
-    m.needsUpdate = true;
+    const color = k[1];
+    const src = templates[k].material;
+    const tweak = def.material && def.material[color];
+    const key = src.uuid + color;
+    let m = own.get(key);
+    if (!m) {
+      if (tweak) {
+        m = src.clone();
+        if (typeof tweak.color === 'number') m.color.setHex(tweak.color);
+        if (typeof tweak.roughness === 'number') m.roughness = tweak.roughness;
+        if (typeof tweak.metalness === 'number') m.metalness = tweak.metalness;
+        if (typeof tweak.emissive === 'number' && m.emissive) m.emissive.setHex(tweak.emissive);
+        m.userData = { xadrezTuned: true };
+        m.side = T3.FrontSide;
+        m.name = id + '-' + color;
+      } else {
+        m = src;
+        if (!m.userData.xadrezTuned) {
+          m.userData.xadrezTuned = true;
+          m.side = T3.FrontSide;
+          m.name = id + '-' + color;
+          m.needsUpdate = true;
+        }
+      }
+      own.set(key, m);
+    }
+    templates[k].material = m;
+    mats.add(m);
   }
 
   const heights = {};
@@ -191,14 +234,14 @@ export function createClassicoSet(THREE_, gltf) {
 
   function makePiece(type, color) {
     const tm = templates[type + color];
-    if (!tm) throw new Error(`classico: peça desconhecida "${type}${color}"`);
+    if (!tm) throw new Error(`${id}: peça desconhecida "${type}${color}"`);
     const root = new T3.Group();
-    root.name = `classico-${color}${type}`;
+    root.name = `${id}-${color}${type}`;
     const mesh = new T3.Mesh(tm.geometry, tm.material);
     mesh.name = 'body';
-    if (type === 'n') mesh.rotation.y = KNIGHT_TURN;
+    if (type === 'n') mesh.rotation.y = knightTurn;
     root.add(mesh);
-    root.userData = { set: 'classico', type, color, height: heights[type + color] };
+    root.userData = { set: id, type, color, height: heights[type + color] };
     return root;
   }
 
@@ -226,12 +269,17 @@ export function createClassicoSet(THREE_, gltf) {
   }
 
   return {
-    id: 'classico',
-    name: 'CLÁSSICO',
-    motion: 'peso',
+    id,
+    name: label,
+    motion: def.motion || 'peso',   // the registry replaces it with the manifest's full spec
     makePiece,
     prepare,
     dispose,
-    info: { heights, triangles },
+    info: { heights, triangles, materials: mats.size },
   };
+}
+
+// The Clássico entry of the manifest (kept for the benches).
+export function createClassicoSet(THREE_, gltf) {
+  return createGlbSet(THREE_, gltf, CLASSICO_DEF);
 }

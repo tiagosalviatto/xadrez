@@ -7,7 +7,7 @@
   <!-- ?v= forces browsers to fetch matching versions of every file after a
        release (GitHub Pages lets them cache each file for 10 minutes, which
        otherwise mixes old and new files). Bump it on every release. -->
-  <link rel="stylesheet" href="styles.css?v=f4b">
+  <link rel="stylesheet" href="styles.css?v=f4c">
   <link rel="icon" href="data:,">
   <meta name="theme-color" content="#0f1115">
   <meta name="mobile-web-app-capable" content="yes">
@@ -401,30 +401,30 @@
     <span>o jogo é feito para o celular em pé</span>
   </div>
 
-  <script src="src/config.js?v=f4b"></script>
-  <script src="src/store.js?v=f4b"></script>
+  <script src="src/config.js?v=f4c"></script>
+  <script src="src/store.js?v=f4c"></script>
   <!-- F2: match history / scoreboard (Supabase table public.partidas, with a
        localStorage queue while the table or the network is missing). -->
-  <script src="src/history.js?v=f4b"></script>
-  <script src="src/net.js?v=f4b"></script>
-  <script src="src/room.js?v=f4b"></script>
-  <script src="src/rules.js?v=f4b"></script>
-  <script src="src/match.js?v=f4b"></script>
-  <script src="src/native.js?v=f4b"></script>
-  <script src="vendor/qrcode.js?v=f4b"></script>
-  <script src="src/qr.js?v=f4b"></script>
+  <script src="src/history.js?v=f4c"></script>
+  <script src="src/net.js?v=f4c"></script>
+  <script src="src/room.js?v=f4c"></script>
+  <script src="src/rules.js?v=f4c"></script>
+  <script src="src/match.js?v=f4c"></script>
+  <script src="src/native.js?v=f4c"></script>
+  <script src="vendor/qrcode.js?v=f4c"></script>
+  <script src="src/qr.js?v=f4c"></script>
   <!-- F3: sound effects (ZzFX synth, MIT; ns.audio) -->
-  <script src="src/vendor/zzfx.js?v=f4b"></script>
-  <script src="src/audio.js?v=f4b"></script>
-  <script src="src/tick.js?v=f4b"></script>
-  <script src="src/ui.js?v=f4b"></script>
-  <script src="src/main.js?v=f4b"></script>
-  <script src="src/immersive.js?v=f4b"></script>
+  <script src="src/vendor/zzfx.js?v=f4c"></script>
+  <script src="src/audio.js?v=f4c"></script>
+  <script src="src/tick.js?v=f4c"></script>
+  <script src="src/ui.js?v=f4c"></script>
+  <script src="src/main.js?v=f4c"></script>
+  <script src="src/immersive.js?v=f4c"></script>
   <!-- three.js + chess.js + the 3D view: publishes ns.THREE/Chess/view3d and
        fires 'xadrez-ready' (src/bridge.js). Modules run after the classic
        scripts above. -->
   <!-- onerror: bridge.js itself failed to download (seen on a flaky server):
        say so now instead of after ui.js's 12 s timeout. -->
-  <script type="module" src="src/bridge.js?v=f4b" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
+  <script type="module" src="src/bridge.js?v=f4c" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
 </body>
 </html>
