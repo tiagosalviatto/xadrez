@@ -28,8 +28,8 @@ const DEAD_ZONE_DEG = 0.3;   // min change in orbit before waking the renderer
 // yaw: device left/right tilt -> camera orbit around the board.
 // sign -1 on pitch = phone more upright -> lower camera (board "on the table").
 export const TILT_DEFAULTS = Object.freeze({
-  pitchGain: 0.6, pitchSign: -1, maxPitch: 16,
-  yawGain: 0.4, yawSign: -1, maxYaw: 8,
+  pitchGain: 0.8, pitchSign: -1, maxPitch: 20,   // Tiago's pick: ALTURA MESA, FORCA 0,8
+  yawGain: 0.4, yawSign: -1, maxYaw: 8,          // Tiago's pick: LADOS MESA
 });
 const NO_SENSOR_MS = 2000;   // no valid event in this window => "sem sensor"
 

@@ -10,17 +10,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createTilt } from './tilt.js?v=f0b';
+import { createTilt } from './tilt.js?v=f0c';
 
 const V = 'f0a';
 const GLTF_URL = '../../assets/classico/raw-1k/chess_set_1k.gltf';
 const BRINQUEDO_URL = '../../src/sets/brinquedo.js?v=' + V;
 
 const FOV = 32;                    // vertical FOV, degrees
-// Camera presets, degrees above the board plane. 50 first: Tiago's test
-// (2026-12-12, Poco X8 Pro) hit every square at 50 and found it better than 62.
-const ELEVATIONS = [50, 62, 75];
-const MIN_ELEV = 24;               // the tilt never takes the camera flatter than this
+// Camera presets, degrees above the board plane. Tiago's tests (2026-12-12,
+// Poco X8 Pro): 50 beat 62 on touch, then he asked for 39 as the resting angle
+// and 20 as the flattest the tilt may go.
+const ELEVATIONS = [39, 50, 62];
+const MIN_ELEV = 20;               // the tilt never takes the camera flatter than this
 
 // Light presets, switchable with the LUZ button for an A/B on the phone.
 // NOVA (v2) is the fix for the flat white pieces; ANTIGA is v1 as tested.
@@ -71,7 +72,7 @@ const btn = {
   dpr: $('btnDpr'), tilt: $('btnTilt'), recal: $('btnRecal'), ctx: $('btnCtx'),
   light: $('btnLight'), pitch: $('btnPitch'), yaw: $('btnYaw'), gain: $('btnGain'),
 };
-const GAINS = [0.6, 0.8, 1.0, 0.4];  // pitch gain choices (FORÇA): 1.0 = board fully "on the table"
+const GAINS = [0.8, 1.0, 0.4, 0.6];  // pitch gain choices (FORÇA): 1.0 = board fully "on the table"
 
 function setLoading(text) {
   loadingEl.textContent = text || '';
@@ -755,6 +756,17 @@ const tilt = createTilt({
   onStatus() { updateButtons(); },
 });
 
+// Debug hook (console / automated checks on a PC without a gyroscope):
+// window.__spike3d.previewPitch(-19) shows what the tilt does at its extreme.
+window.__spike3d = {
+  previewPitch(p) {
+    view.pitch = p;
+    placeCamera(view.dist, view.yaw, p);
+    requestRender();
+    return Math.max(MIN_ELEV, Math.min(88, ELEVATIONS[view.elevIdx] + p));
+  },
+};
+
 // ---------------------------------------------------------------- buttons
 
 function updateButtons() {
@@ -799,7 +811,7 @@ btn.gain.addEventListener('click', () => {
   const cur = tilt.getTuning().pitchGain;
   const next = GAINS[(GAINS.indexOf(cur) + 1) % GAINS.length];
   // max pitch grows with the gain so a stronger effect is not clipped early
-  tilt.setTuning({ pitchGain: next, maxPitch: Math.round(16 + (next - 0.6) * 20) });
+  tilt.setTuning({ pitchGain: next, maxPitch: Math.round(20 + (next - 0.8) * 20) });
   updateButtons();
 });
 

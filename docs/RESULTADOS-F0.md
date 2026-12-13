@@ -25,6 +25,9 @@
 | Toque | **50° melhor que 62°**, acertou todas | câmera padrão = **50°** |
 | Giroscópio | **Invertido.** O desejado é o tabuleiro "parado na mesa": levantar o celular (topo para o rosto) deixa a câmera mais rasa, de ~50° para ~38° | sinal da altura trocado, ganho de 0,6 e limite de ±16°; botões ALTURA, LADOS e FORÇA para ajustar no aparelho |
 
+**2ª rodada (Tiago, mesmo dia):** ALTURA MESA, LADOS MESA, FORÇA 0,8. A luz nova resolveu as brancas. O Tiago pediu **câmera em repouso a 39°** e **mínimo de 20°** no giroscópio (o máximo fica em 59°).
+- Medido no PC a 393×852: a 39°, as casas têm 42×26 px no centro, 45×31 na fileira de perto e **39×23 no fundo**, cerca de 60% da altura que tinham a 50° (42×38). O teste de toque que passou foi a 50°, então **precisa ser refeito a 39°**.
+- A 20°, o tabuleiro fica bem raso e as peças do fundo cobrem as casas de trás. Como o giroscópio congela quando o dedo toca a tela, um toque pode acontecer com a câmera inclinada. Alternativa a avaliar na F1: ao tocar numa peça, a câmera volta suavemente para 39°.
 ## F0(c): set Brinquedo
 
 Pendente (cavalo visto por trás).
