@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xadrez 3D: teste do protocolo da partida</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; background: #111; color: #ccc; font: 13px/1.4 monospace; }
+    main { padding: 10px 14px; }
+    #summary { font-size: 20px; font-weight: bold; padding: 8px 0; }
+    .good { color: #4fdc7a; }
+    .bad { color: #ff6b6b; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { padding: 6px 0; border-bottom: 1px solid #222; }
+    li div { color: #999; white-space: pre-wrap; word-break: break-word; }
+    p { color: #888; }
+  </style>
+</head>
+<body>
+  <main>
+    <!-- Dev tool, no network: two copies of src/rules.js + src/match.js
+         (host and guest) talk through an in-memory bus that loses,
+         duplicates, delays and reorders messages (fixed seed). The scripts
+         are fetched as text and run twice, each with its own window.Xadrez,
+         so it needs to be served over http (python -m http.server at the
+         repo root, then open /dev/match-test.html). -->
+    <div id="summary">rodando...</div>
+    <p>protocolo da partida (src/match.js) e regras (src/rules.js) sem rede · resultado também em window.__matchTest</p>
+    <ul id="list"></ul>
+  </main>
+  <script src="match-test.js?v=f1a"></script>
+  <script type="module">
+    import { Chess } from '../vendor/chess-1.4.0.js';
+    const list = document.getElementById('list');
+    const text = (u) => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.text(); });
+    try {
+      const [rulesSrc, matchSrc] = await Promise.all([text('../src/rules.js?v=f1a'), text('../src/match.js?v=f1a')]);
+      const res = await window.MatchTest.run({
+        Chess, rulesSrc, matchSrc,
+        onResult: (d, partial) => window.MatchTest.render(partial, list)
+      });
+      window.__matchTest = res;
+      window.MatchTest.render(res, list);
+    } catch (e) {
+      document.getElementById('summary').textContent = 'ERRO: ' + e.message;
+      document.getElementById('summary').className = 'bad';
+      window.__matchTest = { passed: 0, failed: 1, details: [{ name: 'carregar', ok: false, info: e.message }] };
+    }
+  </script>
+</body>
+</html>

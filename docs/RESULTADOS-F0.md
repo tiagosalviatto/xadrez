@@ -29,6 +29,15 @@
 - Medido no PC a 393×852: a 39°, as casas têm 42×26 px no centro, 45×31 na fileira de perto e **39×23 no fundo**, cerca de 60% da altura que tinham a 50° (42×38). O teste de toque que passou foi a 50°, então **precisa ser refeito a 39°**.
 - A 20°, o tabuleiro fica bem raso e as peças do fundo cobrem as casas de trás. Como o giroscópio congela quando o dedo toca a tela, um toque pode acontecer com a câmera inclinada. Alternativa a avaliar na F1: ao tocar numa peça, a câmera volta suavemente para 39°.
 - **3ª rodada:** a 39°, o Tiago acertou todas as casas, com e sem efeito 3D, incluindo cantos e fileira do fundo. **Decisão: câmera padrão de 39°, giroscópio de 20° a 59°, ALTURA e LADOS no modo mesa, força 0,8.** A volta automática para 39° ao tocar não é necessária.
+## F0(b) no iPhone 16 (Safari)
+
+- Giroscópio: o pedido de permissão aparece e, depois de permitido, **funciona bem**.
+- O fps não foi anotado; não houve queixa de lentidão.
+
 ## F0(c): set Brinquedo
 
-Pendente (cavalo visto por trás).
+- Cavalo visto por trás: **aceitável** (Tiago). Melhorias de silhueta ficam para a F3 se sobrar tempo.
+
+## Veredito da F0
+
+**SEGUIR para a F1.** Os dois riscos que podiam derrubar o projeto (NFC com o jogo dentro do app e legibilidade/desempenho do 3D) passaram no aparelho real. A retomada depois de o Android matar o app continua aberta e fica para a F2.

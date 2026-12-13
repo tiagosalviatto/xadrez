@@ -6,7 +6,7 @@
   //   any later one after the player left full screen) asks for it. Only on
   //   Android browsers: iPhone Safari has no full screen for pages, and the
   //   Android app is already full screen.
-  // - Screen kept awake on the room and connected screens (Wake Lock API),
+  // - Screen kept awake on the room, connected and game screens (Wake Lock API),
   //   so a phone waiting for the partner doesn't dim and lock.
 
   const ua = navigator.userAgent;
@@ -37,7 +37,7 @@
 
   // -- Wake lock ------------------------------------------------------------
 
-  const AWAKE_SCREENS = ['sala', 'conectado'];
+  const AWAKE_SCREENS = ['sala', 'conectado', 'jogo'];
   let lock = null;
   let asking = false;
 

@@ -7,15 +7,29 @@
   <!-- ?v= forces browsers to fetch matching versions of every file after a
        release (GitHub Pages lets them cache each file for 10 minutes, which
        otherwise mixes old and new files). Bump it on every release. -->
-  <link rel="stylesheet" href="styles.css?v=f0b">
+  <link rel="stylesheet" href="styles.css?v=f1a">
   <link rel="icon" href="data:,">
   <meta name="theme-color" content="#0f1115">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Xadrez 3D">
+  <!-- ES modules (three.js r185, chess.js) are loaded only by src/bridge.js.
+       The import map must come before any module script. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three-r185/three.module.min.js",
+        "three/addons/": "./vendor/three-r185/addons/"
+      }
+    }
+  </script>
 </head>
 <body>
+  <!-- 3D board (src/view/view3d.js): full screen, behind the DOM screens.
+       Only shown on the JOGO screen (body.in-game). -->
+  <canvas id="board" aria-label="tabuleiro"></canvas>
+
   <main id="app">
 
     <!-- MENU -->
@@ -84,7 +98,7 @@
       </div>
     </section>
 
-    <!-- CONECTADO (both phones) -->
+    <!-- CONECTADO (both phones): the lobby. PRONTO on both starts a game. -->
     <section class="screen" id="s-conectado">
       <p class="label">CONECTADO · SALA <span id="c-code"></span></p>
       <div class="pair">
@@ -92,12 +106,15 @@
         <span class="vs">×</span>
         <div class="who"><small id="c-peer-role">PARCEIRO</small><b id="c-peer"></b></div>
       </div>
+      <p id="c-last" class="hint hidden"></p>
+      <button id="b-ready" class="btn primary big" disabled>carregando 3D…</button>
+      <p id="c-peer-ready" class="status"></p>
       <dl class="stats">
         <div><dt>latência</dt><dd id="c-rtt">-</dd></div>
         <div><dt>mensagens/s</dt><dd id="c-rate">-</dd></div>
         <div><dt>conexão</dt><dd id="c-net">-</dd></div>
       </dl>
-      <button id="b-vib" class="btn primary big">VIBRAR</button>
+      <button id="b-vib" class="btn">VIBRAR</button>
       <p id="c-vib" class="flash"></p>
       <button class="btn ghost" data-back>SAIR DA SALA</button>
 
@@ -109,6 +126,97 @@
         </div>
       </div>
     </section>
+
+    <!-- JOGO: bars over the 3D board (the canvas gets the taps in between) -->
+    <section class="screen" id="s-jogo">
+      <header id="g-top" class="gbar gtop">
+        <span id="g-dot" class="dot" title="conexão"></span>
+        <div class="gwho">
+          <b id="g-peer"></b>
+          <small id="g-peer-color"></small>
+        </div>
+        <span id="g-peer-note" class="gnote"></span>
+      </header>
+
+      <footer id="g-bottom" class="gbar gbottom">
+        <div class="gwho">
+          <b id="g-me"></b>
+          <small id="g-me-color"></small>
+        </div>
+        <div id="g-turn" class="turn"></div>
+        <button id="g-menu" class="btn gmenu" aria-label="menu">&#8943;</button>
+      </footer>
+
+      <!-- Menu ⋯ -->
+      <div id="g-sheet" class="overlay sheet hidden">
+        <div class="box stack">
+          <button id="m-draw" class="btn">OFERECER EMPATE</button>
+          <button id="m-resign" class="btn">DESISTIR</button>
+          <button id="m-tilt" class="btn">EFEITO 3D</button>
+          <button id="m-recal" class="btn hidden">RECENTRALIZAR EFEITO 3D</button>
+          <button id="m-diag" class="btn">DIAGNÓSTICO</button>
+          <button id="m-leave" class="btn">SAIR DA PARTIDA</button>
+          <button id="m-close" class="btn ghost">FECHAR</button>
+          <p id="m-note" class="hint"></p>
+        </div>
+      </div>
+
+      <!-- Promotion picker -->
+      <div id="g-promo" class="overlay sheet hidden">
+        <div class="box stack">
+          <p class="label">PROMOVER PARA</p>
+          <button class="btn primary big" data-promo="q">&#9819; DAMA</button>
+          <div class="row4">
+            <button class="btn" data-promo="r">&#9820; TORRE</button>
+            <button class="btn" data-promo="b">&#9821; BISPO</button>
+            <button class="btn" data-promo="n">&#9822; CAVALO</button>
+          </div>
+          <button id="p-cancel" class="btn ghost">CANCELAR</button>
+        </div>
+      </div>
+
+      <!-- Draw offer from the opponent -->
+      <div id="g-offer" class="overlay sheet hidden">
+        <div class="box stack">
+          <h2 id="o-title">EMPATE?</h2>
+          <p id="o-msg" class="hint"></p>
+          <button id="o-yes" class="btn primary">ACEITAR</button>
+          <button id="o-no" class="btn">RECUSAR</button>
+        </div>
+      </div>
+
+      <!-- End of the game (board stays visible above) -->
+      <div id="g-end" class="overlay sheet end hidden">
+        <div class="box stack">
+          <h2 id="e-title"></h2>
+          <p id="e-msg" class="status"></p>
+          <button id="e-again" class="btn primary">JOGAR DE NOVO</button>
+          <p class="hint small">a próxima partida troca as cores</p>
+          <button id="e-leave" class="btn ghost">SAIR DA SALA</button>
+        </div>
+      </div>
+
+      <!-- Connection lost during the game: board visible behind -->
+      <div id="g-lost" class="overlay lost hidden">
+        <div class="box stack">
+          <h2 id="l-title">CONEXÃO PERDIDA</h2>
+          <p id="l-msg" class="hint"></p>
+          <button id="l-leave" class="btn hidden">SAIR DA SALA</button>
+        </div>
+      </div>
+
+      <p id="g-toast" class="toast"></p>
+    </section>
+
+    <!-- Generic confirmation (back button, DESISTIR, SAIR...) -->
+    <div id="dlg" class="overlay hidden">
+      <div class="box stack">
+        <h2 id="dlg-title"></h2>
+        <p id="dlg-msg" class="hint"></p>
+        <button id="dlg-yes" class="btn primary"></button>
+        <button id="dlg-no" class="btn">CANCELAR</button>
+      </div>
+    </div>
 
   </main>
 
@@ -124,16 +232,26 @@
     <pre id="d-log"></pre>
   </aside>
 
-  <script src="src/config.js?v=f0b"></script>
-  <script src="src/store.js?v=f0b"></script>
-  <script src="src/net.js?v=f0b"></script>
-  <script src="src/room.js?v=f0b"></script>
-  <script src="src/native.js?v=f0b"></script>
-  <script src="vendor/qrcode.js?v=f0b"></script>
-  <script src="src/qr.js?v=f0b"></script>
-  <script src="src/tick.js?v=f0b"></script>
-  <script src="src/ui.js?v=f0b"></script>
-  <script src="src/main.js?v=f0b"></script>
-  <script src="src/immersive.js?v=f0b"></script>
+  <p id="load-err" class="loaderr hidden"></p>
+
+  <script src="src/config.js?v=f1a"></script>
+  <script src="src/store.js?v=f1a"></script>
+  <script src="src/net.js?v=f1a"></script>
+  <script src="src/room.js?v=f1a"></script>
+  <script src="src/rules.js?v=f1a"></script>
+  <script src="src/match.js?v=f1a"></script>
+  <script src="src/native.js?v=f1a"></script>
+  <script src="vendor/qrcode.js?v=f1a"></script>
+  <script src="src/qr.js?v=f1a"></script>
+  <script src="src/tick.js?v=f1a"></script>
+  <script src="src/ui.js?v=f1a"></script>
+  <script src="src/main.js?v=f1a"></script>
+  <script src="src/immersive.js?v=f1a"></script>
+  <!-- three.js + chess.js + the 3D view: publishes ns.THREE/Chess/view3d and
+       fires 'xadrez-ready' (src/bridge.js). Modules run after the classic
+       scripts above. -->
+  <!-- onerror: bridge.js itself failed to download (seen on a flaky server):
+       say so now instead of after ui.js's 12 s timeout. -->
+  <script type="module" src="src/bridge.js?v=f1a" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
 </body>
 </html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Xadrez 3D · bancada da vista 3D (F1)</title>
+  <meta name="theme-color" content="#23262d">
+  <!-- Dev bench for src/view/view3d.js: tap-tap chess against yourself, no
+       network. Uses vendor/chess-1.4.0.js directly through a tiny local
+       adapter shaped like ns.rules (contract item 2). Reports
+       window.__viewTest = {ok, errors, ...}. -->
+  <style>
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: #23262d; color: #eee;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    #top {
+      position: fixed; top: 0; left: 0; right: 0;
+      padding: calc(env(safe-area-inset-top) + 6px) 10px 6px;
+      min-height: 52px; box-sizing: border-box;
+      background: rgba(0, 0, 0, 0.4); pointer-events: none;
+    }
+    #status { font-size: 16px; font-weight: 700; }
+    #hud { font: 10px/1.3 Consolas, 'Courier New', monospace; color: #bbb; white-space: pre-wrap; }
+    #bottom {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      padding: 6px 6px calc(env(safe-area-inset-bottom) + 6px);
+      background: rgba(0, 0, 0, 0.45);
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+    }
+    button {
+      font: 700 11px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      letter-spacing: 0.3px; padding: 8px 2px; min-height: 38px;
+      background: #FFD400; color: #111; border: none; border-radius: 6px;
+      touch-action: manipulation;
+    }
+    button.on { background: #3ddc84; }
+    button.dbg { background: #666; color: #eee; }
+    #promo {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      background: rgba(20, 20, 24, 0.92); padding: 12px; border-radius: 10px;
+      display: grid; grid-template-columns: repeat(4, 56px); gap: 8px; text-align: center;
+    }
+    #promo p { grid-column: 1 / -1; margin: 0 0 4px; font-size: 13px; }
+    #promo button { font-size: 18px; min-height: 52px; }
+    #msg {
+      position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%);
+      max-width: 80%; padding: 12px 16px; text-align: center;
+      background: rgba(0, 0, 0, 0.75); border-radius: 8px; font-size: 14px; pointer-events: none;
+    }
+    .hidden { display: none !important; }
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"../vendor/three-r185/three.module.min.js","three/addons/":"../vendor/three-r185/addons/"}}
+  </script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="top">
+    <div id="status">carregando…</div>
+    <div id="hud"></div>
+  </div>
+  <div id="bottom">
+    <button id="bFlip">VIRAR</button>
+    <button id="bSkip">PULAR ANIMAÇÃO</button>
+    <button id="bTilt">ATIVAR EFEITO 3D</button>
+    <button id="bAuto">SEQUÊNCIA AUTO</button>
+    <button id="bReset">REINICIAR</button>
+    <button id="bCtx" class="dbg">PERDER CONTEXTO</button>
+  </div>
+  <div id="promo" class="hidden">
+    <p>promover para</p>
+    <button data-p="q">♛</button><button data-p="r">♜</button><button data-p="b">♝</button><button data-p="n">♞</button>
+  </div>
+  <div id="msg">carregando…</div>
+
+  <script>
+    // Errors before the module boots (no import map, missing file, syntax error).
+    window.__viewTest = { ok: false, booted: false, errors: [], warnings: [] };
+    window.addEventListener('error', function (e) {
+      var m = e.message || (e.target && (e.target.src || e.target.href)) || 'erro desconhecido';
+      window.__viewTest.errors.push(String(m));
+      var el = document.getElementById('msg'); el.textContent = 'erro: ' + m; el.className = '';
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      var m = e.reason && (e.reason.stack || e.reason.message) || String(e.reason);
+      window.__viewTest.errors.push(String(m));
+    });
+    setTimeout(function () {
+      if (!window.__viewTest.booted) {
+        var el = document.getElementById('msg');
+        el.textContent = 'o módulo 3D não iniciou em 10 s. Recarregue.'; el.className = '';
+      }
+    }, 10000);
+  </script>
+  <script type="module" src="view-test.js?v=f1a"></script>
+</body>
+</html>

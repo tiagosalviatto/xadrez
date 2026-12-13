@@ -37,6 +37,8 @@ body {
 }
 
 #app {
+  position: relative; /* above the 3D canvas */
+  z-index: 1;
   max-width: 480px;
   margin: 0 auto;
   min-height: 100vh;
@@ -98,6 +100,7 @@ h2 { margin: 0; font-size: 22px; letter-spacing: 0.06em; }
   transition: transform 80ms ease, background 120ms ease;
 }
 .btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.55; cursor: default; transform: none; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.ghost { background: transparent; color: var(--muted); }
 .btn.big { min-height: 76px; font-size: 22px; }
@@ -199,6 +202,7 @@ input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px
   position: fixed;
   inset: 0;
   z-index: 10;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -250,3 +254,122 @@ input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px
 }
 #d-live { color: var(--ok); border-bottom: 1px solid var(--line); flex: none; }
 #d-log { color: var(--muted); overflow: auto; flex: 1; }
+
+/* -- 3D board + game screen (F1) ------------------------------------------- */
+
+/* Always laid out (the view measures clientWidth/Height), only visible in a game. */
+#board {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none; /* taps and pointer moves go to the view, no scroll/zoom */
+  visibility: hidden;
+  transition: opacity 300ms ease;
+}
+body.in-game { overflow: hidden; touch-action: none; }
+body.in-game #board { visibility: visible; }
+body.g-lost #board { opacity: 0.6; }
+/* The screen container lets taps through to the canvas; bars and dialogs take them back. */
+body.in-game #app { pointer-events: none; }
+#s-jogo .gbar, #dlg { pointer-events: auto; }
+
+.gbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(15, 17, 21, 0.78);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  text-align: left;
+}
+.gtop { top: 0; padding-top: max(10px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line); }
+.gbottom { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.gwho { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 34%; }
+.gtop .gwho { max-width: 60%; }
+.gwho b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gwho small { color: var(--muted); font-size: 11px; letter-spacing: 0.12em; font-weight: 700; }
+.gnote { margin-left: auto; color: var(--accent); font-size: 13px; font-weight: 700; text-align: right; }
+.dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--ok); }
+.dot.warn { background: var(--warn); }
+.dot.bad { background: var(--bad); }
+
+.turn {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 8px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.turn.mine { background: var(--accent); color: var(--accent-ink); font-size: 16px; }
+.turn.check { background: var(--bad); color: #fff; }
+.gmenu { flex: none; width: 52px; min-height: 46px; padding: 0; font-size: 26px; line-height: 1; }
+
+/* Sheets: the board stays visible above them. */
+.overlay.sheet {
+  align-items: flex-end;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  background: rgba(8, 9, 12, 0.45);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.overlay.sheet h2 { color: var(--text); }
+.overlay.end { background: rgba(8, 9, 12, 0.2); }
+.overlay.end h2 { color: var(--accent); }
+.overlay.lost { background: rgba(8, 9, 12, 0.3); -webkit-backdrop-filter: none; backdrop-filter: none; }
+#dlg { z-index: 15; }
+#dlg h2 { color: var(--text); }
+.hint.small { font-size: 13px; }
+
+.row4 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.row4 .btn { padding: 12px 4px; font-size: 14px; letter-spacing: 0.02em; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  top: 22%;
+  z-index: 8;
+  max-width: 86%;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgba(8, 9, 12, 0.85);
+  color: var(--accent);
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+.toast.on { animation: toast 2.6s ease-out forwards; }
+@keyframes toast { 0% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+
+.loaderr {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  top: max(12px, env(safe-area-inset-top));
+  z-index: 30;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 107, 107, 0.5);
+  border-radius: var(--radius);
+  background: #2a1214;
+  color: var(--bad);
+  font-weight: 700;
+  text-align: center;
+}

@@ -8,6 +8,11 @@
   // yet: the chess protocol (start/mv/ack/st...) comes in F1, resume by game
   // id in F2.
   //
+  // F1: the lobby also carries PRONTO ({ready, lg}: lg = id of the last game
+  // this side knows, so a late "ready" from before a game can't start the
+  // next one). The chess protocol itself lives in src/match.js, which
+  // listens through subscribe() and sends through send().
+  //
   // Roles: the HOST created the room (shows code, QR and the NFC invite); the
   // GUEST opened the invite link. Both run `update(dt)` from the logic tick
   // (src/tick.js, a setInterval), never from requestAnimationFrame.
@@ -43,6 +48,8 @@
       error: null,           // shown on screen: 'supabase' | 'version' | text
       errorSticky: false,    // not cleared by a later successful join
       verRejects: 0,         // host: hellos refused for a different PROTO
+      ready: false,          // our PRONTO (set by ns.match through setReady)
+      lg: null,              // id of the last game we know (ns.match)
       t: { hello: HELLO_EVERY, lobby: 0 },
       unsub: []
     };
@@ -89,7 +96,9 @@
       if (!samePage && !seatFree) { ns.net.send('full', { to: id, tn: page }); return; }
       const fresh = !mp.peer || !samePage;
       if (!sameGuest) mp.peer = { id, name: '?' };
-      if (!samePage) mp.peer.nonce = page;
+      // A new page of the guest starts not ready: the old page's PRONTO
+      // (kept in mp.peer until the new lobby arrives) must not count.
+      if (!samePage) { mp.peer.nonce = page; mp.peer.ready = false; mp.peer.lg = null; }
       ns.net.setPeer(id, page);
       const n = cleanName(p.name);
       if (n) mp.peer.name = n;
@@ -135,6 +144,8 @@
     if (!mp.peer) return;
     const n = cleanName(p.name);
     if (n) mp.peer.name = n;
+    mp.peer.ready = !!p.ready;
+    mp.peer.lg = typeof p.lg === 'string' ? p.lg.slice(0, 24) : null;
     // Host side tells which page holds the guest seat: a guest that was
     // replaced while away finds out here.
     if (mp.role === 'guest' && typeof p.g === 'string' &&
@@ -210,7 +221,7 @@
   function sendLobby() {
     if (!mp) return;
     mp.t.lobby = 0;
-    const p = { name: mp.name };
+    const p = { name: mp.name, ready: !!mp.ready, lg: mp.lg || null };
     if (mp.role === 'host' && mp.peer) p.g = mp.peer.id + ':' + mp.peer.nonce;
     ns.net.send('lobby', p);
   }
@@ -300,6 +311,22 @@
     return (performance.now() - mp.joinedAt) / 1000;
   }
 
+  // PRONTO for the next game (ns.match). Sent at once and with every lobby.
+  function setReady(ready, lg) {
+    if (!mp) return false;
+    mp.ready = !!ready;
+    if (lg !== undefined) mp.lg = lg || null;
+    if (mp.peer && !mp.peerLeft) sendLobby();
+    return true;
+  }
+
+  // Listen to a partner message for as long as the page lives, whatever the
+  // room: fn only runs while there is a room (ns.match subscribes once, at
+  // load). Returns an unsubscribe function.
+  function subscribe(event, fn) {
+    return ns.net.on(event, (p) => { if (mp) fn(p); });
+  }
+
   // An app-level message to the partner while in the room (e.g. 'vib').
   function send(event, payload) {
     if (!mp || !mp.peer) return false;
@@ -315,6 +342,7 @@
 
   ns.room = {
     host, join, leave, update, send, waitingForHost, clearInviteUrl,
+    setReady, subscribe,
     on: listen,
     configured: () => ns.net.configured(),
     get mp() { return mp; },

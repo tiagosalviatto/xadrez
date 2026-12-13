@@ -2,7 +2,7 @@
   const ns = (window.Xadrez = window.Xadrez || {});
 
   // Logic tick: a setInterval, independent of rendering. It drives the room
-  // (handshake, lobby, lost detection), keeps the NFC invite alive while the
+  // (handshake, lobby, lost detection) and the game (ns.match), keeps the NFC invite alive while the
   // room screen is up and refreshes the DOM screens.
   //
   // Deliberately NOT requestAnimationFrame: chess sits still ~95% of the time
@@ -61,6 +61,9 @@
     }
 
     try { if (ns.room) ns.room.update(dt); } catch (e) { console.error(e); }
+    // The chess game (F1): re-sends, PRONTO, recovery after "lost". Right
+    // after the room, so it sees this tick's lost/peer state.
+    try { if (ns.match) ns.match.update(dt); } catch (e) { console.error(e); }
 
     // NFC invite: only while the host's room screen is open.
     try {
