@@ -5,7 +5,7 @@
 // animation goes through ONE function (rebuildPieces): setPosition, setSets,
 // the WebGL context restore and dispose/mount all use it.
 //
-//   import { view3d } from './view/view3d.js?v=f4a';   // also default export
+//   import { view3d } from './view/view3d.js?v=f4b';   // also default export
 //   await view3d.mount(canvas);
 //   view3d.setSets({ w: setObj, b: setObj });           // ns.sets.load(...) results
 //   view3d.setBoard(boardDef);                          // ns.boards.load(...) result
@@ -14,8 +14,9 @@
 //   await view3d.animateMove(info);                     // MoveInfo of ns.rules
 //   view3d.playCheck('e8'); view3d.playMate('e8', 'w'); view3d.playAssembly();
 //   const off = view3d.onFx((e) => audio.play(e.type, e.set));
-//   await Promise.race([view3d.prewarmAll(), sleep(3000)]); view3d.playAssembly();   // F4
+//   view3d.playAssembly();             // F4: no need to wait for prewarmAll() first
 //   view3d.setSpeed(0.5); view3d.setReducedMotion(true | false | null); view3d.getDpr();
+//   view3d.getDprInfo(); view3d.resetDpr();                                 // F4b
 //
 // Pieces: SetObj.makePiece(type, color), base at y=0. Each piece is
 // root (moves on x/z) > body (lift, hop, squash, lean, tip over) > set object
@@ -41,30 +42,42 @@
 //   their fade variants, the particles, the check disc and the highlights are
 //   compiled and DRAWN once, off-screen, while nobody watches an animation
 //   (idle time after mount / setSets / setBoard / a registry download). The
-//   first ceremony then compiles nothing. prewarmAll() -> Promise<bool>,
-//   isWarm() let the UI wait (with its own cap) before playAssembly; a
-//   ceremony asked for while still cold draws what it shows synchronously
-//   BEFORE its first frame (a pause instead of a ceremony that jumps ahead).
+//   first ceremony then compiles nothing. prewarmAll() -> Promise<bool> and
+//   isWarm() are there for benches and diagnostics; the UI does NOT wait for
+//   them (the F4 integration removed that wait): a ceremony asked for while
+//   still cold draws what it shows synchronously BEFORE its first frame (a
+//   pause instead of a ceremony that jumps ahead).
 // - Adaptive DPR: starts at min(devicePixelRatio, 2) (or the level this
-//   device remembered in localStorage 'xadrez-dpr'); while animating, a frame
-//   time average above 22 ms for a sustained stretch drops one level
-//   (2 -> 1.5 -> 1.25). Never goes back up during the session. ?dpr=N fixes
-//   it (test), ?dpr=auto forgets the remembered level. getDpr().
+//   device remembered in localStorage 'xadrez-dpr'). While animating, a frame
+//   time average above 22 ms for a sustained stretch TRIES one level down
+//   (2 -> 1.5 -> 1.25). A step that does not make the frames measurably
+//   faster is undone at once (and the session stops trying): that is how the
+//   iPhone's Low Power Mode (rAF at 30 fps whatever the work) costs one short
+//   window at the lower level, once, and nothing is saved. A steady 30 fps is
+//   NOT skipped up front: a GPU that misses every other vsync at DPR 2 shows
+//   the same cadence with an idle main thread, and lowering the DPR is the
+//   cure there (F4b verification). One that helps is kept for the session but only REMEMBERED
+//   after a sustained confirmation: in a later animation the old level is
+//   probed again; saved only if it is slow again and the lower level fast
+//   again (a passing hitch is told apart: old level fast now = back to it,
+//   nothing saved). ?dpr=N fixes it (test), ?dpr=auto forgets the remembered
+//   level. getDpr(), getDprInfo() -> {dpr, cap, saved, mode: 'auto'|'fixo',
+//   device, phase}, resetDpr() (AJUSTES: forget and go back to automatic).
 // - setReducedMotion(true|false|null): the app's option over the system's
 //   prefers-reduced-motion (null = follow the system, live).
 // - setSpeed(0.5) also shortens the turn pulse and the selection lift.
 
 import * as THREE from 'three';
-import { createBrinquedoSet } from '../sets/brinquedo.js?v=f4a';
-import { createStage, CAMERA } from './scene.js?v=f4a';
-import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=f4a';
-import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=f4a';
-import { createAnimator, ease } from './anim.js?v=f4a';
-import { createTilt } from './tilt.js?v=f4a';
-import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=f4a';
-import { createGestures } from './gestures.js?v=f4a';
-import { profileOf, setTip } from './motion.js?v=f4a';
-import { createFx } from './fx.js?v=f4a';
+import { createBrinquedoSet } from '../sets/brinquedo.js?v=f4b';
+import { createStage, CAMERA } from './scene.js?v=f4b';
+import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=f4b';
+import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=f4b';
+import { createAnimator, ease } from './anim.js?v=f4b';
+import { createTilt } from './tilt.js?v=f4b';
+import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=f4b';
+import { createGestures } from './gestures.js?v=f4b';
+import { profileOf, setTip } from './motion.js?v=f4b';
+import { createFx } from './fx.js?v=f4b';
 
 const LIFT = 0.12;             // selected piece rises this much
 const LIFT_MS = 120;
@@ -99,7 +112,23 @@ const DPR_EMA_K = 0.1;         // moving-average weight of one frame
 const DPR_MIN_FRAMES = 12;     // frames before the average means anything
 const DPR_SUSTAIN = 24;        // consecutive slow-average frames before a step down
 const DPR_CLAMP_MS = 100;      // one hitch (GC, compile, tab switch) counts as 100 ms at most
-const DPR_CONFIRM = 24;        // frames measured after a step to see if it helped
+const DPR_SETTLE = 2;          // frames ignored right after a level change (buffer reallocation)
+const DPR_WINDOW = 24;         // frames averaged by a trial / probe / reconfirm window
+const DPR_GAIN = 0.9;          // a level "helps" when its window average is below 90% of the other's
+const DPR_PROBE_AFTER_MS = 4000;   // a kept step is probed (old level again) this long later, in another animation
+const DPR_MAX_TRIALS = 3;      // steps tried per session at most
+// "Capped" cadence (diagnostic only, dprInfo().capped and the step's note):
+// the median interval is the 30 fps period, most intervals equal it (within
+// DPR_LOCK_TOL_MS of the median) and the frame's own main-thread work (logic
+// + render submit) is under half of it. Low Power Mode and a GPU that misses
+// every other vsync both look like this, so it does NOT gate the step: the
+// trial window tells them apart (no gain = undone, not saved).
+const DPR_CAP_MS = 1000 / 30;
+const DPR_CAP_TOL_MS = 3;
+const DPR_RING = 24;
+const DPR_LOCK_TOL_MS = 2.5;
+const DPR_LOCK_FRAC = 0.75;
+const DPR_IDLE_FRAC = 0.5;
 
 // Prewarm (F4).
 const WARM_DELAY_MS = 150;     // after the event that asked for it, then idle time
@@ -1230,6 +1259,7 @@ function applyReduced() {
   const was = reducedMotion;
   reducedMotion = reducedOverride !== null ? reducedOverride : !!(reducedMq && reducedMq.matches);
   if (reducedMotion && !was && stage) skipAnimation();
+  tiltCtl.setReduced(reducedMotion);   // gyroscope parallax off while reduced (F4b)
 }
 
 if (reducedMq) {
@@ -1238,16 +1268,31 @@ if (reducedMq) {
   else if (typeof reducedMq.addListener === 'function') reducedMq.addListener(onMq);
 }
 
-// ---------------------------------------------------------------- adaptive DPR (F4)
+// ---------------------------------------------------------------- adaptive DPR (F4, F4b)
 
+// Phases: 'observando' (watching for a sustained slow stretch) ->
+// 'testando' (one level down, a window measures it) -> 'mantido' (it helped;
+// kept for the session, not saved) -> 'sondando' (later animation: the old
+// level again for one window) -> 'reconfirmando' (back down, one window) ->
+// saved, 'observando' again from the new level. 'encerrado' = nothing more
+// this session (lowest level, a step that did not help, too many trials, or
+// a fixed ?dpr=N).
 const dpr = {
   fixed: null,       // ?dpr=N: this cap, no adaptation, nothing saved
   cap: DPR_STEPS[0],
   ema: 0, n: 0, slow: 0,
   prevNow: -1,       // rAF time of the previous frame when it asked for another
-  confirm: null,     // {before, cap} after a step: did it help?
+  lastWork: 0,       // ms of main-thread work (logic + step) of the last onFrame
+  inChain: false,    // the last measured frame followed an animated one
+  seq: 0,            // animation chains seen (a probe waits for another one)
+  ring: [],          // last DPR_RING [interval, work] samples
+  phase: 'observando',
+  trial: null,       // {from, to, before, after, probe, t, seq}
+  win: null,         // {skip, n, sum} of the running window
+  trials: 0,
   done: false,       // nothing more to gain this session
   steps: [],         // [{from, to, ema}] (debug)
+  log: [],           // decisions (debug)
   slowSim: null,     // _debug: fn(dpr) -> ms of busy work per animated frame
 };
 
@@ -1258,67 +1303,207 @@ function readDprPrefs() {
     try { localStorage.removeItem(DPR_KEY); } catch (err) { /* private mode */ }
   } else if (q !== null && q !== '') {
     const n = Number(q.replace(',', '.'));
-    if (isFinite(n) && n > 0) { dpr.fixed = n; dpr.cap = n; dpr.done = true; return; }
+    if (isFinite(n) && n > 0) { dpr.fixed = n; dpr.cap = n; dpr.done = true; dpr.phase = 'encerrado'; return; }
   }
-  let saved = NaN;
-  try { saved = Number(localStorage.getItem(DPR_KEY)); } catch (err) { /* private mode */ }
-  if (DPR_STEPS.includes(saved)) dpr.cap = saved;
+  const saved = savedDpr();
+  if (saved !== null) dpr.cap = saved;
 }
-readDprPrefs();
+
+function savedDpr() {
+  let v = NaN;
+  try { v = Number(localStorage.getItem(DPR_KEY)); } catch (err) { /* private mode */ }
+  return DPR_STEPS.includes(v) ? v : null;
+}
 
 function saveDpr(v) {
   try { localStorage.setItem(DPR_KEY, String(v)); } catch (err) { /* private mode */ }
 }
+readDprPrefs();
 
 function getDpr() {
   if (stage) return stage.view.dpr;
   return Math.min(window.devicePixelRatio || 1, dpr.cap);
 }
 
+// For AJUSTES / diagnostics.
+function getDprInfo() {
+  return {
+    dpr: getDpr(), cap: dpr.cap, saved: savedDpr(),
+    mode: dpr.fixed ? 'fixo' : 'auto',
+    device: window.devicePixelRatio || 1,
+    phase: dpr.phase,
+  };
+}
+
+// AJUSTES "resolução automática": forgets the remembered level (and a
+// ?dpr=N of a test URL) and starts the automatic adaptation over from the
+// top level, this session included. Redraws once at the new resolution.
+function resetDpr() {
+  try { localStorage.removeItem(DPR_KEY); } catch (err) { /* private mode */ }
+  dpr.fixed = null;
+  dprRestart(DPR_STEPS[0]);
+  diag('DPR: automático de novo (nível lembrado esquecido)');
+  if (stage) requestRender();
+  return getDprInfo();
+}
+
+function dprRestart(cap) {
+  Object.assign(dpr, {
+    cap, ema: 0, n: 0, slow: 0, prevNow: -1, inChain: false, ring: [],
+    phase: dpr.fixed ? 'encerrado' : 'observando', trial: null, win: null, trials: 0,
+    done: !!dpr.fixed, steps: [], log: [],
+  });
+  if (stage) stage.setMaxDpr(cap);
+}
+
+function dprNote(msg) {
+  dpr.log.push(msg);
+  if (dpr.log.length > 20) dpr.log.shift();
+  diag(msg);
+}
+
+// The level as the device sees it (a 1.5 cap on a 1.25 screen is 1.25).
+const dprLevel = (cap) => Math.min(window.devicePixelRatio || 1, cap);
+
+function setDprCap(cap) {
+  dpr.cap = cap;
+  dpr.win = { skip: DPR_SETTLE, n: 0, sum: 0 };
+  dpr.ring = [];
+  if (stage) stage.setMaxDpr(cap);
+}
+
+function dprStop(phase = 'encerrado') {
+  dpr.phase = phase;
+  dpr.done = true;
+  dpr.trial = null;
+  dpr.win = null;
+}
+
+function dprWatch() {
+  dpr.phase = 'observando';
+  dpr.trial = null;
+  dpr.win = null;
+  dpr.ema = 0; dpr.n = 0; dpr.slow = 0;
+  dpr.ring = [];
+  if (dpr.trials >= DPR_MAX_TRIALS) dprStop();
+}
+
+// A steady 30 fps cadence with idle frames (Low Power Mode, a 30 Hz panel,
+// or a GPU missing every other vsync). Diagnostic only, see DPR_CAP_MS.
+function cadenceCapped() {
+  const r = dpr.ring;
+  if (r.length < DPR_MIN_FRAMES) return false;
+  const iv = r.map((x) => x[0]).sort((a, b) => a - b);
+  const wk = r.map((x) => x[1]).sort((a, b) => a - b);
+  const med = iv[iv.length >> 1];
+  const medWork = wk[wk.length >> 1];
+  if (Math.abs(med - DPR_CAP_MS) > DPR_CAP_TOL_MS) return false;
+  const near = iv.filter((v) => Math.abs(v - med) <= DPR_LOCK_TOL_MS).length;
+  return near >= DPR_LOCK_FRAC * iv.length && medWork < DPR_IDLE_FRAC * med;
+}
+
 // Called from onFrame, BEFORE the render of that frame (a resized drawing
 // buffer starts blank; this frame fills it). Only frames that follow an
-// animated frame count, so nothing here runs at rest.
-function measureFrame(now) {
+// animated frame count, so nothing here runs at rest. `work` = main-thread
+// ms of the PREVIOUS frame (its logic + its render() call).
+function measureFrame(now, work) {
   const chained = dpr.prevNow >= 0;
   const iv = chained ? now - dpr.prevNow : 0;
   dpr.prevNow = -1;
-  if (dpr.done || !chained || iv <= 0 || document.hidden || !visible) return;
+  if (!chained) { dpr.inChain = false; return; }
+  if (dpr.done || iv <= 0 || document.hidden || !visible) return;
+  if (!dpr.inChain) { dpr.inChain = true; dpr.seq++; }
   const x = Math.min(DPR_CLAMP_MS, iv);
+  const w = Math.max(0, Math.min(DPR_CLAMP_MS, Number(work) || 0));
+  dpr.ring.push([x, w]);
+  if (dpr.ring.length > DPR_RING) dpr.ring.shift();
   dpr.ema = dpr.n ? dpr.ema + (x - dpr.ema) * DPR_EMA_K : x;
   dpr.n++;
-  if (dpr.n < DPR_MIN_FRAMES) return;
-  if (dpr.confirm) {
-    if (dpr.n < DPR_CONFIRM) return;
-    // Remembered only if the step really helped (an iPhone in Low Power Mode
-    // runs rAF at 30 fps whatever the resolution: no gain, nothing saved, no
-    // further steps this session).
-    if (dpr.ema < dpr.confirm.before * 0.9) {
-      if (!dpr.fixed) saveDpr(dpr.confirm.cap);
-      diag(`DPR ${dpr.confirm.cap} ajudou (média ${dpr.confirm.before.toFixed(1)} -> ${dpr.ema.toFixed(1)} ms): lembrado`);
-    } else {
-      dpr.done = true;
-      diag(`DPR ${dpr.confirm.cap} não ajudou (média ${dpr.confirm.before.toFixed(1)} -> ${dpr.ema.toFixed(1)} ms): não lembrado`);
+
+  if (dpr.phase === 'mantido') {
+    const tr = dpr.trial;
+    if (now - tr.t >= DPR_PROBE_AFTER_MS && dpr.seq !== tr.seq) {
+      dpr.phase = 'sondando';
+      dprNote(`DPR: sondando ${dprLevel(tr.from)} de novo (o ${dprLevel(tr.to)} ajudou mesmo?)`);
+      setDprCap(tr.from);
     }
-    dpr.confirm = null;
-    dpr.slow = 0;
     return;
   }
+  if (dpr.win) {
+    const wn = dpr.win;
+    if (wn.skip > 0) { wn.skip--; return; }
+    wn.sum += x;
+    wn.n++;
+    if (wn.n < DPR_WINDOW) return;
+    windowDone(wn.sum / wn.n, now);
+    return;
+  }
+  // 'observando'
+  if (dpr.n < DPR_MIN_FRAMES) return;
   if (dpr.ema > DPR_SLOW_MS) dpr.slow++;
   else dpr.slow = 0;
-  if (dpr.slow >= DPR_SUSTAIN) stepDprDown();
+  if (dpr.slow >= DPR_SUSTAIN) stepDprDown(now);
 }
 
-function stepDprDown() {
+function windowDone(avg, now) {
+  const tr = dpr.trial;
+  const lv = (c) => dprLevel(c);
+  const ms = (v) => v.toFixed(1);
+  dpr.win = null;
+  if (dpr.phase === 'testando') {
+    tr.after = avg;
+    if (avg < tr.before * DPR_GAIN) {
+      // Helped, as far as this window says: kept for the session, NOT saved
+      // (the slow stretch may simply have ended; the probe tells).
+      dpr.phase = 'mantido';
+      tr.t = now;
+      tr.seq = dpr.seq;
+      dprNote(`DPR ${lv(tr.to)} ajudou (${ms(tr.before)} -> ${ms(avg)} ms): mantido, ainda não lembrado`);
+    } else {
+      // No gain (Low Power Mode, CPU-bound, ...): back to the previous level,
+      // nothing saved, no more trials this session.
+      dprNote(`DPR ${lv(tr.to)} não ajudou (${ms(tr.before)} -> ${ms(avg)} ms): de volta a ${lv(tr.from)}, não lembrado`);
+      setDprCap(tr.from);
+      dprStop();
+    }
+  } else if (dpr.phase === 'sondando') {
+    tr.probe = avg;
+    if (avg > DPR_SLOW_MS && tr.after < avg * DPR_GAIN) {
+      dpr.phase = 'reconfirmando';
+      dprNote(`DPR ${lv(tr.from)} continua lento (${ms(avg)} ms contra ${ms(tr.after)}): de volta a ${lv(tr.to)} para reconfirmar`);
+      setDprCap(tr.to);
+    } else {
+      // The old level is fine now: the slow stretch was passing.
+      dprNote(`DPR ${lv(tr.from)} rápido de novo (${ms(avg)} ms): a lentidão era passageira, fica ${lv(tr.from)}, não lembrado`);
+      dprWatch();
+    }
+  } else if (dpr.phase === 'reconfirmando') {
+    if (avg < tr.probe * DPR_GAIN) {
+      if (!dpr.fixed) saveDpr(tr.to);
+      dprNote(`DPR ${lv(tr.to)} confirmado (${ms(tr.probe)} -> ${ms(avg)} ms): lembrado`);
+      dprWatch();
+    } else {
+      // Inconsistent (the lower level is slow too now): keep it for the
+      // session (the old one was slow a moment ago), save nothing, stop.
+      dprNote(`DPR ${lv(tr.to)} não reconfirmou (${ms(tr.probe)} -> ${ms(avg)} ms): fica na sessão, não lembrado`);
+      dprStop();
+    }
+  }
+}
+
+function stepDprDown(now) {
   const dev = window.devicePixelRatio || 1;
   const cur = Math.min(dev, dpr.cap);
   const next = DPR_STEPS.find((v) => v < dpr.cap - 1e-6 && v < cur - 1e-6);
-  if (next === undefined || !stage) { dpr.done = true; return; }
+  if (next === undefined || !stage) { dprStop(); return; }
+  const capped = cadenceCapped();
+  dpr.trials++;
   dpr.steps.push({ from: cur, to: Math.min(dev, next), ema: +dpr.ema.toFixed(1) });
-  dpr.confirm = { before: dpr.ema, cap: next };
-  dpr.cap = next;
-  diag(`DPR ${cur} -> ${Math.min(dev, next)} (quadro médio ${dpr.ema.toFixed(1)} ms)`);
+  dpr.trial = { from: dpr.cap, to: next, before: dpr.ema, after: null, probe: null, t: now, seq: dpr.seq };
+  dpr.phase = 'testando';
+  dprNote(`DPR ${cur} -> ${Math.min(dev, next)} (quadro médio ${dpr.ema.toFixed(1)} ms${capped ? ', cadência presa em 30 fps' : ''}): testando`);
   dpr.ema = 0; dpr.n = 0; dpr.slow = 0;
-  stage.setMaxDpr(next);
+  setDprCap(next);
 }
 
 
@@ -1326,7 +1511,8 @@ function stepDprDown() {
 
 function onFrame(now) {
   const rafNow = now;
-  if (debugClock === null) measureFrame(rafNow);
+  const t0 = performance.now();
+  if (debugClock === null) measureFrame(rafNow, dpr.lastWork + (stage ? stage.stats.lastRenderMs : 0));
   if (debugClock !== null) now = debugClock;
   const t = performance.now();
   if (perf) {
@@ -1349,6 +1535,7 @@ function onFrame(now) {
   // Only animation frames feed the DPR average (a gesture's frames follow
   // the finger's event rate, not the GPU).
   dpr.prevNow = anim ? rafNow : -1;
+  dpr.lastWork = performance.now() - t0;
   return more || camMore || pulseMore || fxMore;
 }
 
@@ -1715,12 +1902,13 @@ function pickCheck(opts = {}) {
 const tiltCtl = createTilt({
   onChange(yaw, pitch) { if (stage) stage.setTilt(yaw, pitch); },
 });
+tiltCtl.setReduced(reducedMotion);   // the parallax follows the view's reduced motion (system or app)
 
 const tilt = {
   enable() { tiltCtl.enable(); },             // SYNCHRONOUS: call inside the click handler
   disable() { tiltCtl.disable(); },
   recalibrate() { tiltCtl.recalibrate(); },
-  state() { return tiltCtl.getState(); },
+  state() { return tiltCtl.getState(); },    // .blocked = 'reduced' while reduced motion holds it off
 };
 
 // ---------------------------------------------------------------- public API
@@ -1941,6 +2129,8 @@ function dispose() {
 }
 
 // Not part of the contract: for dev/view-test and console debugging.
+let feedClock = 0;      // dprFeed's synthetic clock
+let feedChain = false;  // dprFeed: the last synthetic frame was animated (calls continue one chain)
 const _debug = {
   get stage() { return stage; },
   get camera() { return stage && stage.camera; },
@@ -2038,22 +2228,47 @@ const _debug = {
   get reducedOverride() { return reducedOverride; },
   dprInfo: () => ({
     dpr: getDpr(), cap: dpr.cap, fixed: dpr.fixed, device: window.devicePixelRatio || 1,
-    ema: +dpr.ema.toFixed(2), n: dpr.n, slow: dpr.slow, confirm: dpr.confirm ? { ...dpr.confirm } : null,
-    done: dpr.done, steps: dpr.steps.slice(), saved: (() => { try { return localStorage.getItem(DPR_KEY); } catch (err) { return null; } })(),
+    ema: +dpr.ema.toFixed(2), n: dpr.n, slow: dpr.slow,
+    confirm: dpr.trial ? { ...dpr.trial } : null,   // name kept from F4 (the running trial)
+    phase: dpr.phase, trials: dpr.trials, seq: dpr.seq, capped: cadenceCapped(),
+    win: dpr.win ? { ...dpr.win } : null,
+    done: dpr.done, steps: dpr.steps.slice(), log: dpr.log.slice(),
+    saved: (() => { try { return localStorage.getItem(DPR_KEY); } catch (err) { return null; } })(),
     buffer: stage ? [stage.renderer.domElement.width, stage.renderer.domElement.height] : null,
   }),
-  // Back to a fresh session at `cap` (tests only: the game never goes up).
+  // Back to a fresh session at `cap` (tests only: the game never goes up by itself).
   dprReset(cap = DPR_STEPS[0], { forget = true } = {}) {
     if (forget) { try { localStorage.removeItem(DPR_KEY); } catch (err) { /* private mode */ } }
-    Object.assign(dpr, { fixed: null, cap, ema: 0, n: 0, slow: 0, prevNow: -1, confirm: null, done: false, steps: [] });
-    if (stage) stage.setMaxDpr(cap);
+    dpr.fixed = null;
+    dprRestart(cap);
+    feedChain = false;
     return getDpr();
   },
-  // Feeds synthetic frame intervals (ms) to the DPR logic, no render.
-  dprFeed(intervals) {
-    let t = 1000;
-    for (const iv of intervals) { dpr.prevNow = t; t += iv; measureFrame(t); }
+  // Feeds synthetic frames to the DPR logic, no render. Each item: a number
+  // (interval ms; the frame counts as busy the whole interval), {iv, work}
+  // (work = main-thread ms of the frame), or null / {gap: ms} (the animation
+  // chain ends: rest for `gap` ms, default 1000). The synthetic clock keeps
+  // going across calls (a probe waits DPR_PROBE_AFTER_MS), and so does the
+  // animation chain until a gap.
+  dprFeed(items) {
+    let t = Math.max(feedClock, performance.now());
+    let chained = feedChain;
+    for (const it of items) {
+      if (it === null || (typeof it === 'object' && 'gap' in it)) {
+        t += it && isFinite(it.gap) ? it.gap : 1000;
+        dpr.prevNow = -1;
+        measureFrame(t, 0);
+        chained = false;
+        continue;
+      }
+      const iv = typeof it === 'number' ? it : Number(it.iv);
+      const work = typeof it === 'number' ? it : Number(it.work) || 0;
+      if (!chained) { dpr.prevNow = -1; measureFrame(t, 0); chained = true; }
+      dpr.prevNow = t; t += iv; measureFrame(t, work);
+    }
     dpr.prevNow = -1;
+    feedClock = t;
+    feedChain = chained;
     return getDpr();
   },
   // fn(currentDpr) -> ms of busy work added to every animated frame (null = off).
@@ -2068,7 +2283,7 @@ export const view3d = {
   setPreset, getPreset, resetView, onViewChange, playTurnPulse, isGesturing,
   projectSquare, pickCheck,
   setSets, getSets, setBoard, getBoard, playCheck, playMate, playAssembly, setSpeed, onFx,
-  prewarmAll, isWarm, getDpr, setReducedMotion, isReducedMotion, getSpeed,
+  prewarmAll, isWarm, getDpr, getDprInfo, resetDpr, setReducedMotion, isReducedMotion, getSpeed,
   PRESETS, PRESET_ORDER,
   _debug,
 };
@@ -2078,6 +2293,6 @@ export {
   setPreset, getPreset, resetView, onViewChange, playTurnPulse, isGesturing,
   projectSquare, pickCheck,
   setSets, getSets, setBoard, getBoard, playCheck, playMate, playAssembly, setSpeed, onFx,
-  prewarmAll, isWarm, getDpr, setReducedMotion, isReducedMotion, getSpeed,
+  prewarmAll, isWarm, getDpr, getDprInfo, resetDpr, setReducedMotion, isReducedMotion, getSpeed,
 };
 export default view3d;

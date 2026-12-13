@@ -2,7 +2,7 @@
 // primitives (no asset files). ES module that does NOT import 'three': the
 // caller passes the THREE namespace in.
 //
-//   import { createBrinquedoSet } from './sets/brinquedo.js?v=f4a';
+//   import { createBrinquedoSet } from './sets/brinquedo.js?v=f4b';
 //   const set = createBrinquedoSet(THREE);   // same object on every call
 //   const wn = set.makePiece('n', 'w');       // new Object3D, base at y=0
 //

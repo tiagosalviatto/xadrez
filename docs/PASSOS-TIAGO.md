@@ -2,7 +2,7 @@
 
 O que só você pode fazer: contas, celulares e decisões. Cada bloco é publicado no site antes de entrar aqui. **Faça os blocos na ordem.**
 
-> **Antes de qualquer teste:** feche o app no Poco (tire dos recentes) e abra de novo, e recarregue o Safari no iPhone. Confira no rodapé do menu que os **dois** mostram a mesma versão. Versões diferentes não se conectam. Se um ainda mostrar a versão antiga, espere uns minutos e repita: o site guarda cache por até 10 min.
+> **Antes de qualquer teste:** feche o app no Poco (tire dos recentes) e abra de novo, e recarregue o Safari no iPhone. Confira no rodapé do menu que os **dois** mostram a mesma versão: assim você testa o código novo nos dois. (O que impede a conexão é só o protocolo de rede diferente, que aparece como "versão diferente"; versões com o mesmo protocolo, como 0.4 e 0.5, jogam juntas.) Se um ainda mostrar a versão antiga, espere uns minutos e repita: o site guarda cache por até 10 min.
 
 ---
 

@@ -43,6 +43,11 @@
   // / CONVITE (ns.net.health). The shader prewarm is the view's own (idle
   // time, and a cold ceremony warms what it shows first): the UI only reports
   // view3d.isWarm() in ?diag.
+  //
+  // F4b: the lobby chip EFEITO 3D (#c-tilt, the same tiltClick as the
+  // game's ⋯; "desligado (movimento reduzido)" from tilt.state().blocked),
+  // AJUSTES QUALIDADE GRÁFICA + REDEFINIR (view3d.getDprInfo / resetDpr) and
+  // the "gire o celular" overlay (#rotate) for a phone browser in landscape.
 
   const $ = (id) => document.getElementById(id);
   const ua = navigator.userAgent;
@@ -663,6 +668,10 @@
     $('c-mix-dele').disabled = locked;
     $('c-mix-meu').disabled = locked;
     toggle('b-vib', devMode);
+    // F4b: EFEITO 3D chip (same state as the game's ⋯).
+    const tiltSt = tiltNow();
+    watchTilt(tiltSt);
+    updateTiltChip(tiltSt);
 
     // PRONTO (F1). Disabled while the 3D (three.js + chess.js) still loads:
     // a game can't start without ns.Chess, and the board must be there. F3:
@@ -713,6 +722,7 @@
     const last = st && st.result && st.names ? resultLine(st) + ' · próxima: cores trocadas' : '';
     setText('c-last', last ? 'última partida: ' + last : '');
     toggle('c-last', !!last);
+    fitLastLine(!!last);
 
     // The CSS opening over the board area while there is no 3D yet (or the
     // ceremony waits a moment for the chosen set).
@@ -725,8 +735,40 @@
     document.body.classList.toggle('lobby-wait', !!intro);
 
     // The panel may change height (last-game line): keep the board between the bars.
+    // F4b: the top bar too (the EFEITO 3D chip takes 2 lines while reduced
+    // motion holds it off; without this the view kept the old top inset).
     const ph = Math.round($('c-panel').getBoundingClientRect().height);
-    if (ph !== lobbyPanelH) { lobbyPanelH = ph; setInsetsNow(); }
+    const th = $('c-top').offsetHeight;
+    if (ph !== lobbyPanelH || th !== lobbyTopH) { lobbyPanelH = ph; lobbyTopH = th; setInsetsNow(); }
+  }
+
+  // F4b: the "última partida" line only where the board keeps its band
+  // between the bars (camera.js FIT.BAND_MIN = 0.4 of the height; under it the
+  // view drops the insets and the board slides under the bars). Measured, not
+  // a fixed max-height: it depends on the names, the chip's lines and the
+  // compact layout (<= 760 px). Hidden by a class (.nofit); the cost of the
+  // line is measured when it is hidden, so it comes back when it fits again.
+  const LAST_BAND = 0.405;   // BAND_MIN plus a little for the rounding of the insets
+  let lastNoFit = false, lastCost = 0;
+  function lobbyBand() {
+    const H = $('board').clientHeight || window.innerHeight;
+    const t = $('c-top'), p = $('c-panel');
+    return { H, band: H - (t.offsetTop + t.offsetHeight) - (H - p.offsetTop) };
+  }
+  function fitLastLine(want) {
+    const el = $('c-last');
+    if (!want) { if (lastNoFit) { lastNoFit = false; el.classList.remove('nofit'); } return; }
+    const { H, band } = lobbyBand();
+    if (!H) return;
+    if (!lastNoFit) {
+      if (!el.offsetHeight || band >= H * LAST_BAND) return;   // fits (or the CSS hides it)
+      el.classList.add('nofit');
+      lastNoFit = true;
+      lastCost = lobbyBand().band - band;
+    } else if (band - lastCost >= H * LAST_BAND) {
+      el.classList.remove('nofit');
+      lastNoFit = false;
+    }
   }
 
   function readyClick() {
@@ -963,6 +1005,7 @@
   // The lobby scene, once per visit: start position, no highlights, my side.
   let lobbyShown = false;
   let lobbyPanelH = 0;
+  let lobbyTopH = 0;
   let lastPeerReady = null;
   function lobbyScene() {
     const v = V();
@@ -1165,7 +1208,7 @@
   }
 
   function openSettings() {
-    if (!ajOpen) log('AJUSTES aberto');
+    if (!ajOpen) { log('AJUSTES aberto'); dprNote = ''; }
     ajOpen = true;
     sheetOpen = false;
     toggle('ajustes', true);
@@ -1191,6 +1234,56 @@
       ? 'no aparelho agora: ' + (systemReduced() ? 'ligado' : 'desligado')
       : 'animações viram um deslize curto; sem pulos nem confete');
     setText('aj-ver', 'v' + ns.config.VERSION);
+    renderDprRow();
+  }
+
+  // F4b: QUALIDADE GRÁFICA: AUTOMÁTICA + REDEFINIR (view3d.resetDpr: forget
+  // the level this phone remembered and adapt again from the top). The
+  // current resolution comes from view3d.getDprInfo() when the view has it:
+  // {dpr, cap, saved, mode: 'auto'|'fixo', device, phase}.
+  let dprNote = '';  // "redefinida" right after the tap
+
+  function fmtX(n) {
+    return typeof n === 'number' && isFinite(n) ? String(Math.round(n * 100) / 100).replace('.', ',') + '×' : '?';
+  }
+
+  function dprInfo() {
+    const v = V();
+    try { return v && typeof v.getDprInfo === 'function' ? v.getDprInfo() : null; } catch (e) { return null; }
+  }
+
+  function renderDprRow() {
+    const v = V();
+    const canReset = !!(v && typeof v.resetDpr === 'function');
+    const info = dprInfo();
+    const fixed = !!(info && info.mode === 'fixo');
+    setText('aj-dpr-mode', fixed ? 'FIXA' : 'AUTOMÁTICA');
+    const btn = $('aj-dpr-reset');
+    if (btn.disabled !== !canReset) btn.disabled = !canReset;
+    let sub = '';
+    if (!ns.ready) sub = 'o 3D ainda está carregando';
+    else if (!canReset) sub = 'esta versão do 3D não ajusta a qualidade';
+    else if (info) {
+      sub = 'agora: ' + fmtX(info.dpr) + ' (tela ' + fmtX(info.device) + ')';
+      if (fixed) sub += ' · fixada pelo endereço';
+      else if (typeof info.saved === 'number' && isFinite(info.saved) && info.saved > 0) sub += ' · lembrada: ' + fmtX(info.saved);
+    } else {
+      try { if (typeof v.getDpr === 'function') sub = 'agora: ' + fmtX(v.getDpr()); } catch (e) { /* ignore */ }
+    }
+    if (dprNote) sub = dprNote + (sub ? ' · ' + sub : '');
+    setText('aj-dpr-sub', sub);
+  }
+
+  function dprResetClick() {
+    const v = V();
+    if (!v || typeof v.resetDpr !== 'function') return;
+    let info = null;
+    try { info = v.resetDpr(); } catch (e) { console.error(e); }
+    if (!info) info = dprInfo();
+    log('AJUSTES: qualidade gráfica redefinida' + (info ? ' (dpr ' + info.dpr + ', teto ' + info.cap + ')' : ''));
+    dprNote = 'redefinida';
+    sound('ui', mySet);
+    renderSettings();
   }
 
   function settingClick(key, val) {
@@ -2021,21 +2114,42 @@
 
   // EFEITO 3D: enable()/disable() first and synchronously (iOS: the
   // permission prompt needs the click's user activation; no await before it).
+  // F4b: the one routine for the game's ⋯ (#m-tilt) and the lobby chip
+  // (#c-tilt). The message goes where it can be seen: the game's toast, or
+  // the lobby's flash line.
   function tiltClick() {
     const tilt = ns.view3d && ns.view3d.tilt;
     const s = tilt ? tilt.state() : null;
     if (tilt) { if (s.listening || s.status === 'pedindo permissão') tilt.disable(); else tilt.enable(); }
     if (!tilt) return;
     const now = tilt.state();
-    log('EFEITO 3D → ' + now.status + ' (permissão ' + now.permission + ')');
+    log('EFEITO 3D → ' + now.status + ' (permissão ' + now.permission + ')' +
+      (now.blocked ? ' · bloqueado: ' + now.blocked : '') + (screen === 'conectado' ? ' [lobby]' : ''));
     sheetOpen = false;
-    if (now.listening) toast('EFEITO 3D LIGADO');
-    else if (now.status === 'desligado') toast('EFEITO 3D DESLIGADO');
+    if (now.listening && now.blocked === 'reduced') notice('MOVIMENTO REDUZIDO: EFEITO 3D DESLIGADO');
+    else if (now.listening) notice('EFEITO 3D LIGADO');
+    else if (now.status === 'desligado') notice('EFEITO 3D DESLIGADO');
     update();
+  }
+
+  // A short message on the screen that is up: the game's toast or the
+  // lobby's flash line (#g-toast is inside the JOGO screen).
+  function notice(text) {
+    if (screen === 'conectado') flash(text); else toast(text);
+  }
+
+  // The gyroscope state, or null (3D not loaded, or an older view).
+  function tiltNow() {
+    try {
+      const t = ns.ready && ns.view3d ? ns.view3d.tilt : null;
+      return t && typeof t.state === 'function' ? t.state() : null;
+    } catch (e) { return null; }
   }
 
   function tiltLabel(s) {
     if (!s) return 'EFEITO 3D';
+    // F4b: reduced motion holds the parallax off (tilt.js getState().blocked).
+    if (s.blocked === 'reduced') return 'EFEITO 3D: DESLIGADO (MOVIMENTO REDUZIDO)';
     if (s.listening) return s.status === 'sem sensor' ? 'EFEITO 3D: SEM SENSOR (DESLIGAR)' : 'EFEITO 3D: LIGADO';
     switch (s.status) {
       case 'pedindo permissão': return 'EFEITO 3D: PEDINDO PERMISSÃO…';
@@ -2052,10 +2166,44 @@
     const prev = lastTiltStatus;
     lastTiltStatus = s.status;
     if (prev === null) return;
-    if (s.status === 'negado') toast('EFEITO 3D NEGADO: NO IPHONE, FECHE E ABRA O SAFARI PARA PEDIR DE NOVO');
-    else if (s.status === 'sem sensor') toast('O GIROSCÓPIO NÃO MANDOU DADOS');
-    else if (s.status === 'erro na permissão') toast('ERRO AO PEDIR O GIROSCÓPIO');
-    else if (s.status === 'sem API') toast('ESTE NAVEGADOR NÃO TEM GIROSCÓPIO');
+    if (s.status === 'negado') notice('EFEITO 3D NEGADO: NO IPHONE, FECHE E ABRA O SAFARI PARA PEDIR DE NOVO');
+    else if (s.status === 'sem sensor') notice('O GIROSCÓPIO NÃO MANDOU DADOS');
+    else if (s.status === 'erro na permissão') notice('ERRO AO PEDIR O GIROSCÓPIO');
+    else if (s.status === 'sem API') notice('ESTE NAVEGADOR NÃO TEM GIROSCÓPIO');
+    // F4b: the outcomes that only come after the click (the permission
+    // prompt answered; reduced motion holding it off).
+    else if (s.status === 'movimento reduzido') notice('MOVIMENTO REDUZIDO: EFEITO 3D DESLIGADO');
+    else if (prev === 'pedindo permissão' && s.listening) notice('EFEITO 3D LIGADO');
+  }
+
+  // F4b: the lobby chip (Jornada 4): "EFEITO 3D: LIGADO / DESLIGADO", and
+  // "DESLIGADO (movimento reduzido)" while reduced motion holds it off.
+  function chipText(s) {
+    if (!s) return ['EFEITO 3D', ''];
+    if (s.blocked === 'reduced') return ['EFEITO 3D: DESLIGADO', '(movimento reduzido)'];
+    if (s.listening) return [s.status === 'sem sensor' ? 'EFEITO 3D: SEM SENSOR' : 'EFEITO 3D: LIGADO', ''];
+    switch (s.status) {
+      case 'pedindo permissão': return ['EFEITO 3D: PEDINDO…', ''];
+      case 'negado': return ['EFEITO 3D: NEGADO', ''];
+      case 'sem API': return ['EFEITO 3D: SEM GIROSCÓPIO', ''];
+      case 'erro na permissão': return ['EFEITO 3D: ERRO', ''];
+      default: return ['EFEITO 3D: DESLIGADO', ''];
+    }
+  }
+
+  function updateTiltChip(s) {
+    const [t, sub] = chipText(s);
+    setText('c-tilt-t', t);
+    setText('c-tilt-s', sub);
+    toggle('c-tilt-s', !!sub);
+    const on = !!(s && s.listening && !s.blocked && s.status !== 'sem sensor');
+    setClass('c-tilt', 'chip' + (on ? ' on' : s && (s.blocked || s.status === 'negado' || s.status === 'sem sensor') ? ' warn' : ''));
+    const btn = $('c-tilt');
+    if (btn.disabled !== !s) btn.disabled = !s;
+    // Pressed = what the chip shows (a choice held off by reduced motion
+    // reads DESLIGADO, so it is not "pressed" for a screen reader either).
+    const pressed = String(!!(s && s.listening && !s.blocked));
+    if (btn.getAttribute('aria-pressed') !== pressed) btn.setAttribute('aria-pressed', pressed);
   }
 
   // -- JOGO screen refresh ------------------------------------------------------------
@@ -2106,7 +2254,7 @@
     setText('g-peer-note', note);
 
     // Menu ⋯
-    const tiltState = ns.view3d && ns.ready ? ns.view3d.tilt.state() : null;
+    const tiltState = tiltNow();
     watchTilt(tiltState);
     toggle('g-sheet', sheetOpen);
     if (sheetOpen) {
@@ -2115,7 +2263,9 @@
       $('m-resign').disabled = !playing;
       $('m-tilt').disabled = !tiltState;
       setText('m-tilt', tiltLabel(tiltState));
-      toggle('m-recal', !!(tiltState && tiltState.listening));
+      // F4b: not while reduced motion holds the effect off (the label says
+      // DESLIGADO; recentring would do nothing and the sheet got taller).
+      toggle('m-recal', !!(tiltState && tiltState.listening && !tiltState.blocked));
       setText('m-leave', playing ? 'SAIR DA PARTIDA' : 'VOLTAR À SALA');
       setText('m-note', !playing ? '' : st.drawOffer && st.drawOffer.from === 'me'
         ? 'empate oferecido: esperando ' + pName
@@ -2783,6 +2933,64 @@
 
   // -- Setup ----------------------------------------------------------------
 
+  // -- "Gire o celular" (F4b; docs/plano.md, Jornada) -----------------------------
+  // A phone browser (the guest, or a host on the iPhone) turned to landscape
+  // gets a full-screen "gire o celular" over everything. Nothing underneath
+  // changes: the screens, the game and the room keep running. Not in the APK
+  // (locked in portrait; its user agent has 'XadrezApp/'), not on big screens
+  // (tablet, PC: shortest screen side >= 600 px), not in an iframe
+  // (dev/duo.html).
+  // Landscape = screen.orientation.type when the browser has it (the
+  // device's orientation: a virtual keyboard doesn't change it), else
+  // window.orientation (old iOS), else the orientation media query, which
+  // the keyboard CAN flip (it shortens the viewport). In every case the page
+  // must also be wider than the phone's short side, which only a real turn
+  // does: the keyboard shortens the viewport, it never widens it (and a
+  // split-screen window shaped like a portrait phone stays without it).
+  const ROT_BIG = 600;        // shortest screen side (CSS px) of a tablet/PC
+  const ROT_WIDE = 1.15;      // fallback: innerWidth > short side x this = turned
+  let rotateOn = false;
+
+  function rotateInfo() {
+    const scr = window.screen || {}; // not `screen`: this file's current screen name
+    const sw = scr.width || 0, sh = scr.height || 0;
+    const short = Math.min(sw, sh);
+    const so = scr.orientation;
+    const app = !!(ns.native && ns.native.inApp) || /XadrezApp\//.test(ua);
+    const applies = !inFrame && !app && short > 0 && short < ROT_BIG;
+    // Layout width: a keyboard never changes it, a pinch zoom neither.
+    const w = Math.max(window.innerWidth || 0, document.documentElement.clientWidth || 0);
+    const wide = w > short * ROT_WIDE;
+    let how, turned;
+    if (so && typeof so.type === 'string' && so.type) { how = 'screen.orientation'; turned = so.type.indexOf('landscape') === 0; }
+    else if (typeof window.orientation === 'number') { how = 'window.orientation'; turned = Math.abs(window.orientation) === 90; }
+    else {
+      how = 'matchMedia';
+      try { turned = matchMedia('(orientation: landscape)').matches; } catch (e) { turned = window.innerWidth > window.innerHeight; }
+    }
+    return { on: rotateOn, applies, landscape: !!turned && wide, turned: !!turned, wide, how, type: so && so.type || null, sw, sh, w, iw: window.innerWidth, ih: window.innerHeight, app, inFrame };
+  }
+
+  function checkRotate() {
+    const r = rotateInfo();
+    const want = r.applies && r.landscape;
+    if (want === rotateOn) return;
+    rotateOn = want;
+    toggle('rotate', want);
+    document.body.classList.toggle('rotate-on', want);
+    log('"gire o celular" ' + (want ? 'mostrado' : 'escondido') + ' (' + r.how + (r.type ? ' ' + r.type : '') + ', ' + r.iw + 'x' + r.ih + ')');
+  }
+
+  function initRotate() {
+    // iOS reports the new orientation a little after the event: check again.
+    const soon = () => { checkRotate(); setTimeout(checkRotate, 350); };
+    window.addEventListener('resize', soon);
+    window.addEventListener('orientationchange', soon);
+    window.addEventListener('pageshow', soon);
+    try { const so = window.screen && window.screen.orientation; if (so && typeof so.addEventListener === 'function') so.addEventListener('change', soon); } catch (e) { /* ignore */ }
+    checkRotate();
+  }
+
   function init() {
     applyPrefs(); // F4: html.rm now; the view's part in onReady
     const appVer = ns.native.version();
@@ -2844,6 +3052,9 @@
     // Compatibility click of a board tap that lands on an overlay it opened (bug C2).
     window.addEventListener('click', onGhostClick, true);
     $('m-tilt').addEventListener('click', tiltClick); // tilt.enable() synchronously inside
+    $('c-tilt').addEventListener('click', tiltClick); // F4b: lobby chip, the same routine
+    $('aj-dpr-reset').addEventListener('click', dprResetClick);
+    initRotate();
     $('m-draw').addEventListener('click', offerDrawClick);
     $('m-resign').addEventListener('click', () => { sheetOpen = false; update(); resignAsk(); });
     $('m-recal').addEventListener('click', () => {
@@ -3015,7 +3226,10 @@
       audio() { return ns.audio && ns.audio.state ? ns.audio.state() : null; },
       animating() { return animating; },
       // F4
-      settings() { return { anim: prefs.anim, rm: prefs.rm, vib: prefs.vib, muted: ns.audio ? !!ns.audio.muted : null, open: ajOpen, vibRow: !$('aj-vib').classList.contains('hidden'), html: document.documentElement.classList.contains('rm'), view: viewPrefsNote }; },
+      settings() { return { anim: prefs.anim, rm: prefs.rm, vib: prefs.vib, muted: ns.audio ? !!ns.audio.muted : null, open: ajOpen, vibRow: !$('aj-vib').classList.contains('hidden'), html: document.documentElement.classList.contains('rm'), view: viewPrefsNote, dpr: { mode: $('aj-dpr-mode').textContent, sub: $('aj-dpr-sub').textContent, canReset: !$('aj-dpr-reset').disabled } }; },
+      // F4b
+      tiltChip() { return { text: $('c-tilt').textContent, cls: $('c-tilt').className, disabled: $('c-tilt').disabled, pressed: $('c-tilt').getAttribute('aria-pressed'), state: tiltNow() }; },
+      rotate() { return rotateInfo(); },
       setting(key, val) { settingClick(key, val); return this.settings(); },
       openSettings() { openSettings(); return true; },
       captures() { return { me: $('g-cap-me').dataset.text || '', peer: $('g-cap-peer').dataset.text || '', meCls: $('g-cap-me').className, peerCls: $('g-cap-peer').className, meGlyphs: $('g-cap-me').querySelectorAll('i').length, peerGlyphs: $('g-cap-peer').querySelectorAll('i').length, meAdv: ($('g-cap-me').querySelector('.adv') || {}).textContent || '', peerAdv: ($('g-cap-peer').querySelector('.adv') || {}).textContent || '', info: capInfo }; },

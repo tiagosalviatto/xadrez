@@ -7,7 +7,7 @@
   <!-- ?v= forces browsers to fetch matching versions of every file after a
        release (GitHub Pages lets them cache each file for 10 minutes, which
        otherwise mixes old and new files). Bump it on every release. -->
-  <link rel="stylesheet" href="styles.css?v=f4a">
+  <link rel="stylesheet" href="styles.css?v=f4b">
   <link rel="icon" href="data:,">
   <meta name="theme-color" content="#0f1115">
   <meta name="mobile-web-app-capable" content="yes">
@@ -131,7 +131,11 @@
           <span class="vs">×</span>
           <div class="who right"><small id="c-peer-role">PARCEIRO</small><b id="c-peer"></b></div>
         </div>
-        <p class="lmeta"><span id="c-dot" class="dot"></span><span>SALA <span id="c-code"></span></span><span id="c-rtt"></span></p>
+        <p class="lmeta"><span id="c-dot" class="dot"></span><span>SALA <span id="c-code"></span></span><span id="c-rtt"></span>
+          <!-- F4b: EFEITO 3D chip (Jornada 4), on the meta line so it costs
+               no height (camera.js BAND_MIN). Same routine as the ⋯'s
+               EFEITO 3D (tiltClick: requestPermission inside the click). -->
+          <button id="c-tilt" class="chip" type="button" aria-pressed="false" disabled><b id="c-tilt-t">EFEITO 3D</b><small id="c-tilt-s" class="hidden"></small></button></p>
         <p id="c-peer-ready" class="status"></p>
       </header>
 
@@ -346,6 +350,12 @@
             <button class="seg-btn" role="radio" data-aj="vibracao" data-v="0">DESLIGADA</button>
           </div>
         </div>
+        <!-- F4b: adaptive resolution (view3d.getDprInfo / resetDpr) -->
+        <div id="aj-dpr" class="aj-row">
+          <small>QUALIDADE GRÁFICA</small>
+          <div class="aj-line"><b id="aj-dpr-mode" class="aj-val">AUTOMÁTICA</b><button id="aj-dpr-reset" class="seg-btn aj-reset" type="button">REDEFINIR</button></div>
+          <span id="aj-dpr-sub" class="aj-sub"></span>
+        </div>
         <button id="aj-close" class="btn primary">FECHAR</button>
         <p id="aj-ver" class="hint small"></p>
       </div>
@@ -377,30 +387,44 @@
 
   <p id="load-err" class="loaderr hidden"></p>
 
-  <script src="src/config.js?v=f4a"></script>
-  <script src="src/store.js?v=f4a"></script>
+  <!-- F4b: "gire o celular" (Jornada: guest in the browser turned to
+       landscape; the APK is locked in portrait). Over everything, state kept
+       underneath. Shown by src/ui.js (checkRotate). -->
+  <div id="rotate" class="rotate hidden" role="alert" aria-live="assertive">
+    <svg class="rot-ico" viewBox="0 0 96 96" aria-hidden="true">
+      <rect class="rot-phone" x="30" y="14" width="36" height="62" rx="7"/>
+      <line class="rot-ear" x1="43" y1="21" x2="53" y2="21"/>
+      <path class="rot-arrow" d="M78 40a32 32 0 0 0-14-26"/>
+      <path class="rot-head" d="M78 40l-7-3M78 40l3-7"/>
+    </svg>
+    <b>GIRE O CELULAR PARA JOGAR</b>
+    <span>o jogo é feito para o celular em pé</span>
+  </div>
+
+  <script src="src/config.js?v=f4b"></script>
+  <script src="src/store.js?v=f4b"></script>
   <!-- F2: match history / scoreboard (Supabase table public.partidas, with a
        localStorage queue while the table or the network is missing). -->
-  <script src="src/history.js?v=f4a"></script>
-  <script src="src/net.js?v=f4a"></script>
-  <script src="src/room.js?v=f4a"></script>
-  <script src="src/rules.js?v=f4a"></script>
-  <script src="src/match.js?v=f4a"></script>
-  <script src="src/native.js?v=f4a"></script>
-  <script src="vendor/qrcode.js?v=f4a"></script>
-  <script src="src/qr.js?v=f4a"></script>
+  <script src="src/history.js?v=f4b"></script>
+  <script src="src/net.js?v=f4b"></script>
+  <script src="src/room.js?v=f4b"></script>
+  <script src="src/rules.js?v=f4b"></script>
+  <script src="src/match.js?v=f4b"></script>
+  <script src="src/native.js?v=f4b"></script>
+  <script src="vendor/qrcode.js?v=f4b"></script>
+  <script src="src/qr.js?v=f4b"></script>
   <!-- F3: sound effects (ZzFX synth, MIT; ns.audio) -->
-  <script src="src/vendor/zzfx.js?v=f4a"></script>
-  <script src="src/audio.js?v=f4a"></script>
-  <script src="src/tick.js?v=f4a"></script>
-  <script src="src/ui.js?v=f4a"></script>
-  <script src="src/main.js?v=f4a"></script>
-  <script src="src/immersive.js?v=f4a"></script>
+  <script src="src/vendor/zzfx.js?v=f4b"></script>
+  <script src="src/audio.js?v=f4b"></script>
+  <script src="src/tick.js?v=f4b"></script>
+  <script src="src/ui.js?v=f4b"></script>
+  <script src="src/main.js?v=f4b"></script>
+  <script src="src/immersive.js?v=f4b"></script>
   <!-- three.js + chess.js + the 3D view: publishes ns.THREE/Chess/view3d and
        fires 'xadrez-ready' (src/bridge.js). Modules run after the classic
        scripts above. -->
   <!-- onerror: bridge.js itself failed to download (seen on a flaky server):
        say so now instead of after ui.js's 12 s timeout. -->
-  <script type="module" src="src/bridge.js?v=f4a" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
+  <script type="module" src="src/bridge.js?v=f4b" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
 </body>
 </html>

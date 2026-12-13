@@ -17,7 +17,7 @@ Site: **https://tiagosalviatto.github.io/xadrez/**. Se algo falhar, veja
    fundo escuro quadriculado (o antigo era um cavalo branco).
 3. Poco: **NFC ligado**. iPhone: desbloqueado, fora da Câmera e da Wallet.
 4. Feche o app do Poco nos recentes e abra de novo; recarregue o Safari do iPhone.
-5. No rodapé do menu, os **dois** mostram **v0.5-f4** (o Poco mostra também **· app 0.5**).
+5. No rodapé do menu, os **dois** mostram **v0.5-f4b** (o Poco mostra também **· app 0.5**).
    Se um ainda mostrar a versão antiga, espere uns minutos e repita o passo 4: o site guarda
    cache por até 10 min.
 
@@ -110,7 +110,32 @@ Comece outra partida e jogue uns 6 lances.
    versão) logo depois de chegar à SALA e, de novo, no lobby. Procure no log uma linha
    "tick parado por X s" depois de "vista 3D montada": anote o X (acima de 3 s o convite
    por NFC pode expirar). Na linha "tela", anote o "(3D …)": 2 é o normal; 1.5 ou 1.25
-   quer dizer que o jogo baixou a resolução por lentidão (fica guardado no aparelho).
+   quer dizer que o jogo baixou a resolução por lentidão (só fica guardado no aparelho se a
+   lentidão se confirmar; o passo 4 da seção 7b apaga).
+
+## 7b. Ajustes finos (F4b)
+
+1. **Gire o celular (iPhone):** com a trava de rotação desligada, no lobby e depois no meio
+   de uma partida, deite o iPhone. Aparece **GIRE O CELULAR PARA JOGAR** cobrindo tudo.
+   Peça ao Poco para fazer um lance nesse tempo e volte o iPhone para em pé: a tela é a
+   mesma de antes e o lance do Poco já está lá. No Poco (app) o aviso nunca aparece. Ao
+   digitar o **nome** com o teclado aberto, o aviso **não** pode aparecer.
+2. **Chip EFEITO 3D (lobby):** na linha de cima do lobby (ao lado de **SALA** e do ms) há
+   o botão **EFEITO 3D: DESLIGADO**. No iPhone, toque nele: o iOS pergunta se pode usar
+   **movimento e orientação** → **Permitir**. O chip vira **EFEITO 3D: LIGADO**, aparece o
+   aviso "EFEITO 3D LIGADO" e o tabuleiro mexe um pouco quando você inclina o celular. Na
+   partida, **⋯** mostra o mesmo estado. Toque no chip de novo: desliga e a câmera volta ao
+   lugar. Anote se o pedido de permissão **não** apareceu (se você já negou antes, o chip
+   mostra **NEGADO**: tire o Safari dos recentes, abra o site de novo e toque no chip).
+3. **Efeito 3D com Reduzir Movimento:** com o efeito ligado, ligue Ajustes → Acessibilidade
+   → Movimento → **Reduzir Movimento** e volte ao jogo. O chip mostra **EFEITO 3D:
+   DESLIGADO (movimento reduzido)**, o tabuleiro para de mexer ao inclinar e o **⋯** não
+   mostra **RECENTRALIZAR**. Desligue o Reduzir Movimento: o efeito volta sozinho, sem pedir
+   permissão de novo. No Poco, o mesmo com **AJUSTES → MOVIMENTO REDUZIDO: LIGADO**.
+4. **REDEFINIR qualidade:** **AJUSTES** (lobby ou ⋯) → linha **QUALIDADE GRÁFICA:
+   AUTOMÁTICA**, com "agora: 2× (tela …×)" embaixo (e "lembrada: 1,5×" se o aparelho tiver
+   guardado uma resolução menor). Toque **REDEFINIR**: a linha mostra "redefinida" e, se
+   havia "lembrada", ela some. Anote o que aparecia antes de tocar, nos dois celulares.
 
 ## 8. Convidado Android (se houver um 2º Android)
 
@@ -132,4 +157,5 @@ Comece outra partida e jogue uns 6 lances.
 - Relógio, desfazer e pedir empate por regra (os empates automáticos acontecem sozinhos).
 - iPhone não convida por NFC (só QR). Anfitrião no navegador funciona, mas sem retomada.
 - App Android instalado por APK, sem loja.
-- Os dois celulares precisam estar na mesma versão do jogo.
+- Os dois celulares precisam estar no mesmo protocolo de rede (`PROTO`). Versões do jogo
+  diferentes com o mesmo `PROTO` jogam juntas; com `PROTO` diferente aparece "versão diferente".

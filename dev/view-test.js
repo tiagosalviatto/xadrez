@@ -34,7 +34,7 @@
 //   pickCheck, scenarios, runScenarios(opts), applyCombo(i), fx (events)}.
 
 import * as THREE from 'three';
-import { view3d } from '../src/view/view3d.js?v=f4a';
+import { view3d } from '../src/view/view3d.js?v=f4b';
 import { Chess } from '../vendor/chess-1.4.0.js';
 
 const T = window.__viewTest;
@@ -488,7 +488,7 @@ const setCache = {};
 
 async function loadRegistry() {
   try {
-    reg = await import('../src/sets/registry.js?v=f4a');
+    reg = await import('../src/sets/registry.js?v=f4b');
     if (!reg.sets || !reg.boards) reg = null;
   } catch (err) {
     reg = null;
@@ -503,11 +503,11 @@ async function loadSet(id) {
   if (reg) {
     s = await reg.sets.load(id);
   } else if (id === 'brinquedo') {
-    const m = await import('../src/sets/brinquedo.js?v=f4a');
+    const m = await import('../src/sets/brinquedo.js?v=f4b');
     s = { motion: 'elastico', ...m.createBrinquedoSet(THREE) };
   } else {
     try {
-      const m = await import('../src/sets/classico.js?v=f4a');
+      const m = await import('../src/sets/classico.js?v=f4b');
       s = m.createClassicoSet(THREE, await m.loadGlb(m.CLASSICO_URL, m.CLASSICO_BYTES));
     } catch (err) {
       const b = await loadSet('brinquedo');
@@ -985,6 +985,8 @@ async function runF4(out) {
       const top = Math.min(dev, 2);
       const lvl = (v) => Math.min(dev, v);
       const steps = [];
+      // F4b: frame time that depends on the level (a GPU that a lower DPR helps).
+      const feedRule = (n, f) => { for (let i = 0; i < n; i++) D.dprFeed([f(view3d.getDpr())]); };
       D.dprReset(2);
       D.dprFeed(fill(80, 16));
       steps.push('16 ms: ' + view3d.getDpr());
@@ -993,23 +995,46 @@ async function runF4(out) {
       steps.push('30 ms: ' + view3d.getDpr() + ' (média ' + info().steps.slice(-1)[0].ema + ' ms)');
       if (view3d.getDpr() !== lvl(1.5)) r.problems.push('não baixou para 1,5 com 30 ms');
       D.dprFeed(fill(40, 30));
-      steps.push('sem ganho: parado=' + info().done + ' salvo=' + info().saved);
+      steps.push('sem ganho: ' + view3d.getDpr() + ' parado=' + info().done + ' salvo=' + info().saved);
       if (!info().done || info().saved !== null) r.problems.push('sem ganho mas salvou ou continuou');
+      if (view3d.getDpr() !== top) r.problems.push('sem ganho e não voltou ao DPR anterior');
       D.dprFeed(fill(100, 40));
-      if (view3d.getDpr() !== lvl(1.5)) r.problems.push('baixou de novo depois de parar');
+      if (view3d.getDpr() !== top) r.problems.push('baixou de novo depois de parar');
+      // Helped: kept for the session, saved only after the probe (old level
+      // slow again in a later animation) and the reconfirmation.
       D.dprReset(2);
-      feedUntilStep(30);
-      D.dprFeed(fill(40, 14));
-      steps.push('com ganho: salvo=' + info().saved);
-      if (info().saved !== '1.5') r.problems.push('com ganho não salvou 1.5 (' + info().saved + ')');
+      feedRule(80, (d) => (d > 1.6 ? 30 : 14));
+      steps.push('com ganho: ' + view3d.getDpr() + ' salvo=' + info().saved);
+      if (view3d.getDpr() !== lvl(1.5)) r.problems.push('com ganho não ficou em 1,5');
+      if (info().saved !== null) r.problems.push('gravou sem confirmação sustentada');
+      D.dprFeed([{ gap: 5000 }]);
+      feedRule(80, (d) => (d > 1.6 ? 30 : 14));
+      steps.push('confirmado: ' + view3d.getDpr() + ' salvo=' + info().saved);
+      if (info().saved !== '1.5') r.problems.push('lentidão sustentada não salvou 1.5 (' + info().saved + ')');
       D.dprFeed(fill(120, 8));
       if (view3d.getDpr() !== lvl(1.5)) r.problems.push('subiu no meio da partida');
       if (dev > 1.25) {
-        feedUntilStep(30);
-        D.dprFeed(fill(40, 12));
+        feedRule(80, (d) => (d > 1.3 ? 30 : 12));
+        D.dprFeed([{ gap: 5000 }]);
+        feedRule(80, (d) => (d > 1.3 ? 30 : 12));
         steps.push('segundo degrau: ' + view3d.getDpr() + ' salvo=' + info().saved);
         if (view3d.getDpr() !== 1.25 || info().saved !== '1.25') r.problems.push('segundo degrau errado');
       }
+      // A passing slowdown: the step looks like it helped, the probe finds
+      // the old level fast again -> back to it, nothing saved.
+      D.dprReset(2);
+      feedUntilStep(30);
+      D.dprFeed(fill(40, 14));
+      D.dprFeed([{ gap: 5000 }]);
+      D.dprFeed(fill(40, 14));
+      steps.push('passageira: ' + view3d.getDpr() + ' salvo=' + info().saved);
+      if (view3d.getDpr() !== top || info().saved !== null) r.problems.push('lentidão passageira ficou baixa ou foi gravada');
+      // iPhone Low Power Mode: rAF at 30 fps, idle frames -> one trial, no
+      // gain, undone at once, nothing saved, no more trials this session.
+      D.dprReset(2);
+      D.dprFeed(Array.from({ length: 300 }, () => ({ iv: 33.33, work: 2 })));
+      steps.push('30 fps ociosos: ' + view3d.getDpr() + ' parado=' + info().done + ' salvo=' + info().saved);
+      if (view3d.getDpr() !== top || info().saved !== null || !info().done || info().steps.length > 1) r.problems.push('30 fps constantes (Pouco Consumo) ficaram baixos, gravaram ou continuaram tentando');
       D.dprReset(2);
       D.dprFeed([...fill(30, 16), 2500, ...fill(40, 16)]);
       steps.push('um engasgo de 2,5 s: ' + view3d.getDpr());

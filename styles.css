@@ -626,7 +626,12 @@ body.in-lobby #app { pointer-events: none; }
   border-top: 1px solid var(--line);
   animation: lpanel-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-@keyframes lpanel-in { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+/* F4b: a short lift + fade. It used to slide up 40% of the panel's height:
+   a tap during the slide was hit-tested at pointerdown on one button and its
+   click, after the panel had moved, on another (measured in headless Chrome:
+   pointerdown #c-mix-dele, click #b-vib 159 px lower). 10 px is less than
+   half of the smallest lobby button, so a tap can't change buttons. */
+@keyframes lpanel-in { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 .lpair { display: flex; align-items: center; gap: 10px; }
 .lpair .who { gap: 2px; }
 .lpair .who b { font-size: 18px; }
@@ -882,3 +887,98 @@ html.rm .ghint { transform: translateX(-50%); }
 html.rm .intro-row i { animation: turn-fade 200ms ease-out both; animation-delay: 0s; }
 html.rm .intro-board { animation: turn-fade 200ms ease-out both; }
 html.rm .lpanel { animation: turn-fade 200ms ease-out both; }
+
+/* -- F4b ----------------------------------------------------------------------- */
+
+/* Lobby chip EFEITO 3D: on the meta line (SALA · ms), so it adds almost no
+   height to the top bar (the lobby must leave >= 40% of the screen to the
+   board: camera.js BAND_MIN). The visible pill is small; ::after makes the
+   touch target ~36 px tall without taking layout space. */
+.lmeta { flex-wrap: wrap; row-gap: 3px; }
+.chip {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(23, 26, 33, 0.85);
+  color: var(--muted);
+  font: 700 10px/1.15 var(--font);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.chip::after { content: ""; position: absolute; inset: -9px -5px; }
+.chip b { font-weight: 700; }
+.chip small { font-size: 9px; font-weight: 600; letter-spacing: 0.02em; color: var(--faint); }
+.chip.on { border-color: var(--accent); color: var(--accent); background: rgba(242, 193, 78, 0.1); }
+.chip.warn { border-color: rgba(242, 193, 78, 0.45); }
+.chip:disabled { opacity: 0.45; cursor: default; }
+.chip:active:not(:disabled) { transform: scale(0.97); }
+
+/* Measured (F4b, headless, after a game): with the "última partida" line
+   (2 lines, ~36 px) the free band fell under BAND_MIN (0.4 of the height) at
+   360x640 (0.378, before the chip), 360/375x681 and 360-393x761-780 (0.376
+   to 0.394), and the board lost its framing between the bars. A fixed
+   max-height can't follow the names, the chip's 2 lines and the compact
+   layout: src/ui.js (fitLastLine) measures the band and hides the line
+   with .nofit only where it doesn't fit. */
+#c-last.nofit { display: none; }
+
+/* The lobby's flash line (EFEITO 3D messages, VIBRAR...): centred without
+   a transform. Its "flash" animation sets transform (scale), which replaced
+   the translateX(-50%): the text started at the middle of the screen and
+   wrapped in the right half. */
+.lflash { left: 0; right: 0; margin: 0 auto; width: max-content; transform: none; }
+
+/* AJUSTES: QUALIDADE GRÁFICA (value + REDEFINIR on one line). */
+.aj-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.aj-val { font-size: 14px; letter-spacing: 0.06em; }
+.aj-row .seg-btn.aj-reset { min-height: 40px; padding: 4px 16px; color: var(--text); }
+.aj-row .seg-btn.aj-reset:disabled { opacity: 0.4; cursor: default; }
+
+/* "Gire o celular": over everything (load error, diagnostics, dialogs).
+   The page underneath keeps running and keeps its state. */
+.rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: var(--bg);
+  text-align: center;
+  touch-action: none;
+}
+.rotate b { color: var(--accent); font-size: 20px; letter-spacing: 0.08em; }
+.rotate span { color: var(--muted); font-size: 14px; }
+.rot-ico { width: 88px; height: 88px; fill: none; stroke: var(--text); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.rot-ico .rot-arrow, .rot-ico .rot-head { stroke: var(--accent); }
+.rot-ico .rot-phone { transform-origin: 48px 45px; animation: rot-turn 2.4s ease-in-out infinite; }
+@keyframes rot-turn {
+  0%, 20% { transform: rotate(-90deg); }
+  50%, 100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rot-ico .rot-phone { animation: none; } }
+html.rm .rot-ico .rot-phone { animation: none; }
+body.rotate-on { overflow: hidden; }
+
+
+/* The game's ⋯ sheet taller than the screen (measured at 360x640 with the
+   effect on: OFERECER EMPATE 45 px above the top, out of reach; 360x600
+   even with it off): it scrolls inside instead (same as .hlist). */
+.overlay.sheet .box {
+  max-height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}

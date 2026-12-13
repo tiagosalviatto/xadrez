@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createRig, FIT, LIMITS, PRESETS } from './camera.js?v=f4a';
+import { createRig, FIT, LIMITS, PRESETS } from './camera.js?v=f4b';
 
 // Kept for the bench / console (the numbers now live in camera.js).
 export const CAMERA = Object.freeze({

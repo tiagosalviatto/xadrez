@@ -2,7 +2,7 @@
 // prepared by tools/prep-classico.mjs into assets/classico/pecas-v1.glb
 // (ES module).
 //
-//   import { loadGlb, createClassicoSet, CLASSICO_URL, CLASSICO_BYTES } from './classico.js?v=f4a';
+//   import { loadGlb, createClassicoSet, CLASSICO_URL, CLASSICO_BYTES } from './classico.js?v=f4b';
 //   const gltf = await loadGlb(CLASSICO_URL, CLASSICO_BYTES, (pct) => ...);
 //   const set = createClassicoSet(THREE, gltf);
 //   const wn = set.makePiece('n', 'w');   // new Object3D, base at y=0

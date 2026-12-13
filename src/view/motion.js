@@ -35,7 +35,7 @@
 // speed (anim.js multiplies them by view3d.setSpeed).
 
 import * as THREE from 'three';
-import { ease } from './anim.js?v=f4a';
+import { ease } from './anim.js?v=f4b';
 
 const DEG = Math.PI / 180;
 const _ax = new THREE.Vector3();

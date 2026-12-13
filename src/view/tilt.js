@@ -19,6 +19,13 @@
 //   orbits the board (yawSign -1), gain 0.4, max 8 deg.
 // - Frozen while a finger is on the screen, so a tap never changes square.
 // - Paused (listener removed, permission kept) while the view is invisible.
+// - Reduced motion (F4b): while it is in force (the system's
+//   prefers-reduced-motion, live, or the app's MOVIMENTO REDUZIDO through
+//   setReduced(), which view3d.setReducedMotion feeds) the parallax is OFF:
+//   listener removed, camera back to neutral, nothing rendered. The user's
+//   choice (listening) and the permission are kept, so it comes back by
+//   itself, with a fresh neutral pose, when reduced motion ends.
+//   getState().blocked = 'reduced' (null otherwise) says why.
 
 const ALPHA = 0.12;          // low-pass factor per sensor event
 const DEAD_ZONE_DEG = 0.3;   // min change in orbit before waking the renderer
@@ -31,8 +38,9 @@ const NO_SENSOR_MS = 2000;   // no valid event in this window => "sem sensor"
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export function createTilt({ onChange, onStatus } = {}) {
-  const reducedMotion = typeof matchMedia === 'function' &&
-    matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let reducedExt = null;       // setReduced(): true / false wins, null = follow reducedMq
+  let blocked = null;          // 'reduced' while the parallax is held off
   const hasApi = typeof DeviceOrientationEvent !== 'undefined';
   const hasPermissionApi = hasApi && typeof DeviceOrientationEvent.requestPermission === 'function';
 
@@ -53,6 +61,17 @@ export function createTilt({ onChange, onStatus } = {}) {
   function setStatus(s) {
     status = s;
     if (onStatus) onStatus(getState());
+  }
+
+  function reducedNow() {
+    return reducedExt !== null ? reducedExt : !!(reducedMq && reducedMq.matches);
+  }
+
+  // Camera back to neutral, once (no frame if it already is).
+  function toNeutral() {
+    if (emitted.yaw === 0 && emitted.pitch === 0) return;
+    emitted = { yaw: 0, pitch: 0 };
+    if (onChange) onChange(0, 0);
   }
 
   // Screen-relative axes: x = left/right tilt, y = forward/back tilt.
@@ -81,7 +100,7 @@ export function createTilt({ onChange, onStatus } = {}) {
     eventCount++;
     if (e.beta == null || e.gamma == null) return;   // desktop Chrome sends one null event
     validCount++;
-    if (document.hidden || paused) return;
+    if (document.hidden || paused || blocked) return;
     if (status === 'sem sensor' || status === 'aguardando sensor') setStatus('ativo');
     const raw = readAxes(e);
     if (neutral === null) {
@@ -98,7 +117,7 @@ export function createTilt({ onChange, onStatus } = {}) {
   }
 
   function attach() {
-    if (attached) return;
+    if (attached || blocked) return;
     attached = true;
     window.addEventListener('deviceorientation', onOrientation);
   }
@@ -112,15 +131,53 @@ export function createTilt({ onChange, onStatus } = {}) {
   function start() {
     if (listening) return;
     listening = true;
+    resume();
+  }
+
+  // Listening again from scratch: fresh neutral pose, "sem sensor" watch.
+  function resume() {
     neutral = null;
     filt = null;
     validCount = 0;
+    clearTimeout(noSensorTimer);
+    if (blocked) { setStatus('movimento reduzido'); return; }
     if (!paused) attach();
     setStatus('aguardando sensor');
-    clearTimeout(noSensorTimer);
     noSensorTimer = setTimeout(() => {
-      if (listening && validCount === 0 && !paused) setStatus('sem sensor');
+      if (listening && validCount === 0 && !paused && !blocked) setStatus('sem sensor');
     }, NO_SENSOR_MS);
+  }
+
+  // Applies the effective reduced-motion state (called on every change).
+  function applyReduced() {
+    const want = reducedNow() ? 'reduced' : null;
+    if (want === blocked) return;
+    blocked = want;
+    if (blocked) {
+      detach();
+      clearTimeout(noSensorTimer);
+      toNeutral();
+      if (listening) setStatus('movimento reduzido');
+      else if (onStatus) onStatus(getState());
+    } else if (listening) {
+      resume();
+    } else if (onStatus) {
+      onStatus(getState());
+    }
+  }
+
+  // true / false = the app's decision (view3d passes its effective
+  // reduced-motion state); null = follow the system setting, live.
+  function setReduced(v) {
+    reducedExt = v === null || v === undefined ? null : !!v;
+    applyReduced();
+    return blocked;
+  }
+
+  if (reducedMq) {
+    const onMq = () => { if (reducedExt === null) applyReduced(); };
+    if (typeof reducedMq.addEventListener === 'function') reducedMq.addEventListener('change', onMq);
+    else if (typeof reducedMq.addListener === 'function') reducedMq.addListener(onMq);
   }
 
   // Must run synchronously inside a click handler (see header).
@@ -165,6 +222,7 @@ export function createTilt({ onChange, onStatus } = {}) {
   function recalibrate() {
     neutral = null;
     filt = null;
+    if (blocked) { toNeutral(); return; }
     emitted = { yaw: 0, pitch: 0 };
     if (onChange) onChange(0, 0);
   }
@@ -178,12 +236,15 @@ export function createTilt({ onChange, onStatus } = {}) {
   function setPaused(v) {
     paused = !!v;
     if (paused) detach();
-    else if (listening) attach();
+    else if (listening && !blocked) attach();
   }
 
   function getState() {
     return {
-      status, permission, listening, hasApi, hasPermissionApi, reducedMotion,
+      status, permission, listening, hasApi, hasPermissionApi,
+      reducedMotion: !!blocked,   // reduced motion in force (system or app)
+      blocked,                    // 'reduced' = parallax held off by reduced motion; null = not blocked
+      active: listening && attached && !paused && !blocked,
       paused, frozen, eventCount, validCount,
       yaw: emitted.yaw, pitch: emitted.pitch,
     };
@@ -192,7 +253,7 @@ export function createTilt({ onChange, onStatus } = {}) {
   // Change gains/signs live. Re-emits from the current filter.
   function setTuning(partial) {
     tuning = { ...tuning, ...partial };
-    if (filt && neutral) {
+    if (filt && neutral && !blocked) {
       emitted = compute();
       if (onChange) onChange(emitted.yaw, emitted.pitch);
     }
@@ -200,5 +261,7 @@ export function createTilt({ onChange, onStatus } = {}) {
 
   function getTuning() { return { ...tuning }; }
 
-  return { enable, disable, recalibrate, setFrozen, setPaused, getState, setTuning, getTuning };
+  applyReduced();   // the system setting at creation (no camera change: nothing emitted yet)
+
+  return { enable, disable, recalibrate, setFrozen, setPaused, setReduced, getState, setTuning, getTuning };
 }

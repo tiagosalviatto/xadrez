@@ -49,8 +49,10 @@ nunca convida por NFC: a Apple não deixa um app comum virar etiqueta NFC.
 - **O convidado volta sozinho** se o Safari recarregar, se abrir o link numa aba nova ou numa
   aba privada com o **mesmo nome**.
 - Depois de 10 min sem o outro, aparece **ENCERRAR SEM RESULTADO**.
-- Um terceiro aparelho vê "sala ocupada". Celulares com **versões diferentes** do jogo não
-  se conectam: feche o app dos recentes e recarregue o Safari.
+- Um terceiro aparelho vê "sala ocupada". Só não se conectam celulares com **protocolo de rede
+  diferente** (`PROTO`, ver [Versões](#versões-proto-e-v)): aparece "versão diferente"; feche o
+  app dos recentes e recarregue o Safari. Versões do jogo com o mesmo `PROTO` (ex.: 0.4 e 0.5)
+  jogam juntas.
 
 ### Histórico
 
@@ -156,13 +158,13 @@ Parâmetros na URL do jogo:
 
 ## Versões, PROTO e `?v=`
 
-- **`VERSION`** (em `src/config.js`, hoje `0.5-f4`): aparece no rodapé do menu e no
+- **`VERSION`** (em `src/config.js`, hoje `0.5-f4b`): aparece no rodapé do menu e no
   diagnóstico. No app, o rodapé mostra também a versão do APK (`· app 0.5`).
 - **`PROTO`** (hoje `4`): versão do protocolo de rede. Sobe a cada mudança de mensagem, de
   versão do chess.js ou de formato dos sets. Celulares com `PROTO` diferente não se
-  conectam ("versão diferente").
+  conectam ("versão diferente"); `VERSION` diferente com o mesmo `PROTO` conecta e joga.
 - **`?v=`**: o GitHub Pages deixa o navegador guardar cada arquivo por 10 minutos. A cada
-  versão, **todo** `?v=` muda junto, com o mesmo valor (hoje `f4a`): os scripts e o CSS no
+  versão, **todo** `?v=` muda junto, com o mesmo valor (hoje `f4b`): os scripts e o CSS no
   `index.html` **e** todo `import` de `src/view/*.js` e `src/sets/*.js`, em todos os
   arquivos. Sem isso, um celular pode misturar arquivos velhos e novos.
 - **Modelos 3D** levam a versão no nome (`pecas-v1.glb`): um arquivo publicado nunca é
