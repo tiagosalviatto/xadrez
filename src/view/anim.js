@@ -2,29 +2,48 @@
 //
 // Two kinds of motion:
 // - free tweens (tween()): independent, e.g. lifting the selected piece.
-// - jobs (enqueue()): a move animation is a TIMELINE of tracks, played one
-//   job at a time (FIFO). A track is {at, dur, fn}: fn(p) gets progress 0..1
-//   from `at` ms after the job starts, and fn(1) must leave the final state
-//   (idempotent). That makes skip trivial and exact: apply fn(1) to every
-//   remaining track in time order.
+// - jobs (enqueue()): a move / check / mate / assembly animation is a
+//   TIMELINE of tracks, played one job at a time (FIFO). A track is
+//   {at, dur, fn}: fn(p) gets progress 0..1 from `at` ms after the job starts,
+//   and fn(1) must leave the final state (idempotent). That makes skip trivial
+//   and exact: apply fn(1) to every remaining track in time order.
+//
+// F3 additions:
+// - event tracks {at, event: true, skipPrio, fn(p, skipped)}: fired ONCE when
+//   the job reaches `at` (sound / vibration / particles in sync with the
+//   picture). On skip they are NOT replayed one by one (a burst of 5 sounds
+//   is noise): only the pending event with the highest skipPrio > 0 fires,
+//   with skipped = true.
+// - speed: every job's at/dur is multiplied by it when the job starts
+//   (1 = normal, 0.5 = "rápida"). Free tweens are not scaled.
+// - per-job promise (enqueue resolves when THAT job ends), FIFO queue, skip,
+//   cancel: unchanged from F1.
 //
 // Driven by the view's on-demand loop: step(now) returns true while anything
 // still needs frames. Nothing here touches the network or game logic.
 
 export const ease = {
   linear: (t) => t,
+  inQuad: (t) => t * t,
   outQuad: (t) => 1 - (1 - t) * (1 - t),
   inOutQuad: (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2),
-  inOutCubic: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  inCubic: (t) => t * t * t,
   outCubic: (t) => 1 - Math.pow(1 - t, 3),
+  inOutCubic: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  outBack: (t, s = 1.70158) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2),
+  // Damped spring around 0: 1 at t=0, decays to exactly 0 at t=1 with
+  // `bounces` half-oscillations (multiply by an amplitude, add to the rest).
+  spring: (t, bounces = 2.5, decay = 5) => (t >= 1 ? 0 : Math.exp(-decay * t) * Math.cos(bounces * Math.PI * t)),
 };
 
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+export const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export function createAnimator(requestRender) {
   const tweens = new Set();     // {t0, ms, fn, easing, resolve}
   const queue = [];             // pending jobs {build, resolve}
   let current = null;           // running job {tracks, t0, onEnd, resolve}
+  let speed = 1;
+  const planned = [];           // planned length (ms, after speed) of the last jobs started
 
   // ---------------------------------------------------------------- free tweens
 
@@ -64,7 +83,14 @@ export function createAnimator(requestRender) {
       return null;
     }
     const tracks = (plan.tracks || []).slice().sort((a, b) => a.at - b.at);
-    for (const t of tracks) t.done = false;
+    for (const t of tracks) {
+      t.done = false;
+      if (speed !== 1) { t.at *= speed; t.dur = (t.dur || 0) * speed; }
+    }
+    let end = 0;
+    for (const t of tracks) end = Math.max(end, t.at + (t.dur || 0));
+    planned.push(Math.round(end));
+    if (planned.length > 32) planned.shift();
     return { tracks, t0: now, onEnd: plan.onEnd, resolve: job.resolve };
   }
 
@@ -73,13 +99,20 @@ export function createAnimator(requestRender) {
     job.resolve(true);
   }
 
-  // Applies the final state of every remaining track, in time order.
+  // Applies the final state of every remaining track, in time order; of the
+  // pending events only the most important one fires (skipped = true).
   function finishJob(job) {
+    let best = null;
     for (const t of job.tracks) {
       if (t.done) continue;
       t.done = true;
+      if (t.event) {
+        if ((t.skipPrio || 0) > 0 && (!best || t.skipPrio > best.skipPrio)) best = t;
+        continue;
+      }
       try { t.fn(1); } catch (err) { console.error('[view3d] track:', err); }
     }
+    if (best) { try { best.fn(1, true); } catch (err) { console.error('[view3d] evento:', err); } }
     endJob(job);
   }
 
@@ -90,7 +123,7 @@ export function createAnimator(requestRender) {
       if (t.done) continue;
       if (el < t.at) { pending++; continue; }
       let p = t.dur > 0 ? clamp01((el - t.at) / t.dur) : 1;
-      try { t.fn(p); } catch (err) { console.error('[view3d] track:', err); p = 1; }
+      try { t.fn(p, false); } catch (err) { console.error('[view3d] track:', err); p = 1; }
       if (p >= 1) t.done = true;
       else pending++;
     }
@@ -148,5 +181,11 @@ export function createAnimator(requestRender) {
 
   const busy = () => !!current || queue.length > 0;
 
-  return { tween, enqueue, step, skip, cancel, busy };
+  function setSpeed(k) {
+    const v = Number(k);
+    speed = isFinite(v) && v > 0 ? Math.min(3, Math.max(0.1, v)) : 1;
+    return speed;
+  }
+
+  return { tween, enqueue, step, skip, cancel, busy, setSpeed, get speed() { return speed; }, planned: () => planned.slice() };
 }

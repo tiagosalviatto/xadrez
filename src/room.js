@@ -35,6 +35,12 @@
   //   which ns.match re-sends: a killed host may have lost its last write),
   //   then re-locks onto that page (mp.hostNew tells ns.match the host came
   //   back on a new page).
+  //
+  // F3 (PROTO 4): the lobby also carries this side's set choice and how far
+  // it has loaded what it needs: {set, ld} (setLobbyInfo). The partner's
+  // arrive as mp.peer.set (id or null) and mp.peer.ld (0..100 or null). A new
+  // set, or ld crossing 100 either way, goes out at once; other ld changes
+  // ride the 1 s lobby.
 
   const LOST_AFTER = 8;       // seconds of silence before "connection lost"
   const SEAT_GRACE = 15;      // a silent guest keeps its seat this long before another id may take it
@@ -46,6 +52,9 @@
   function PROTO() { return (ns.config && ns.config.PROTO) || 1; }
   function log(msg) { if (ns.diag) ns.diag.log(msg); }
   function cleanName(s) { return ns.store ? ns.store.cleanName(s) : String(s || '').slice(0, 16); }
+  // A set id on the wire (F3): short lowercase id ('classico', 'brinquedo').
+  // Unknown ids pass (a newer page may have more sets); the UI decides.
+  function isSetId(s) { return typeof s === 'string' && /^[a-z][a-z0-9_-]{0,15}$/.test(s); }
   function sameName(a, b) {
     const x = cleanName(a).toLowerCase();
     return !!x && x === cleanName(b).toLowerCase();
@@ -74,6 +83,8 @@
       verRejects: 0,         // host: hellos refused for a different PROTO
       ready: false,          // our PRONTO (set by ns.match through setReady)
       lg: null,              // id of the last game we know (ns.match)
+      set: null,             // F3: our set choice (id), sent in the lobby
+      ld: null,              // F3: 0..100, how much of the sets we need is loaded
       game: null,            // F2: running game, set by ns.match (setGame): { gid, ply, minPly, peerId, peerName, active }
       reopened: false,       // host: host(name, code) reopened a saved room code
       auto: false,           // guest: joined without a user gesture (join(code, name, {auto:true}))
@@ -148,7 +159,7 @@
       if (!sameGuest) mp.peer = { id, name: '?' };
       // A new page of the guest starts not ready: the old page's PRONTO
       // (kept in mp.peer until the new lobby arrives) must not count.
-      if (!samePage) { mp.peer.nonce = page; mp.peer.ready = false; mp.peer.lg = null; }
+      if (!samePage) { mp.peer.nonce = page; mp.peer.ready = false; mp.peer.lg = null; mp.peer.ld = null; }
       mp.peer.gid = claims ? g.gid : null; // ns.match: this page came back for the game
       ns.net.setPeer(id, page);
       const n = cleanName(p.name);
@@ -199,6 +210,9 @@
     if (n) mp.peer.name = n;
     mp.peer.ready = !!p.ready;
     mp.peer.lg = typeof p.lg === 'string' ? p.lg.slice(0, 24) : null;
+    // F3: set choice and load progress (absent = an older page: unknown).
+    mp.peer.set = isSetId(p.set) ? p.set : null;
+    mp.peer.ld = typeof p.ld === 'number' && isFinite(p.ld) ? Math.max(0, Math.min(100, Math.round(p.ld))) : null;
     // Host side tells which page holds the guest seat: a guest that was
     // replaced while away finds out here.
     if (mp.role === 'guest' && typeof p.g === 'string' &&
@@ -308,6 +322,8 @@
     if (!mp) return;
     mp.t.lobby = 0;
     const p = { name: mp.name, ready: !!mp.ready, lg: mp.lg || null };
+    if (mp.set) p.set = mp.set;
+    if (mp.ld != null) p.ld = mp.ld;
     if (mp.role === 'host' && mp.peer) p.g = mp.peer.id + ':' + mp.peer.nonce;
     ns.net.send('lobby', p);
   }
@@ -410,6 +426,28 @@
     return true;
   }
 
+  // F3: this side's lobby info, {set?, ld?} (the UI calls it every tick; only
+  // changes count). A new set, or ld reaching or leaving 100, is sent at once
+  // (the partner's PRONTO gate and status line follow it); smaller ld steps
+  // ride the 1 s lobby.
+  function setLobbyInfo(info) {
+    if (!mp || !info) return false;
+    let now = false;
+    if (info.set !== undefined) {
+      const s = isSetId(info.set) ? info.set : null;
+      if (s !== mp.set) { mp.set = s; now = true; }
+    }
+    if (info.ld !== undefined) {
+      const l = typeof info.ld === 'number' && isFinite(info.ld) ? Math.max(0, Math.min(100, Math.round(info.ld))) : null;
+      if (l !== mp.ld) {
+        if ((l === 100) !== (mp.ld === 100)) now = true;
+        mp.ld = l;
+      }
+    }
+    if (now && mp.peer && !mp.peerLeft) sendLobby();
+    return true;
+  }
+
   // F2: the running game, from ns.match (null = none). See the top comment.
   function setGame(info) {
     if (!mp) return false;
@@ -439,7 +477,7 @@
 
   ns.room = {
     host, join, leave, update, send, waitingForHost, clearInviteUrl,
-    setReady, subscribe, setGame,
+    setReady, subscribe, setGame, setLobbyInfo, isSetId,
     on: listen,
     configured: () => ns.net.configured(),
     get mp() { return mp; },

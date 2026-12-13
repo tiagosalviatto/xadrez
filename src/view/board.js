@@ -1,7 +1,12 @@
-// board.js — procedural "Madeira" board + square highlights (ES module).
+// board.js — the two boards ("Madeira" procedural, "Mármore" from a .glb)
+// + square highlights (ES module).
 //
 // Convention: 1 square = 1 unit, board centred on the origin, playing surface
 // at y=0, a1 at (x=-3.5, z=+3.5), h8 at (+3.5, -3.5), white on +z.
+//
+// Both builders return the same shape (what view3d keeps in world.board):
+//   { id, group, object3d (= group), setOrientation(color), dispose() }
+// src/sets/registry.js wraps them as BoardDef {id, name, build(renderer)}.
 //
 // The whole top (64 squares + frame + labels) is ONE plane with ONE canvas
 // texture (1024 px): maple light squares, walnut dark squares, both with a
@@ -202,7 +207,149 @@ export function createBoard(renderer) {
     side.geometry.dispose();
   }
 
-  return { group, setOrientation, dispose };
+  return { id: 'madeira', group, object3d: group, setOrientation, dispose };
+}
+
+// ---------------------------------------------------------------- Mármore
+
+// assets/tabuleiros/marmore-v1.glb (Poly Haven "Chess Set" board, CC0), made
+// by tools/prep-classico.mjs: node "board", centred, top at y=0, 1 unit = 1
+// square, dark corner square at (-x,+z) = a1, 9.557 x 9.557 (frame 0.78).
+export const MARMORE_URL = new URL('../../assets/tabuleiros/marmore-v1.glb', import.meta.url).href;
+export const MARMORE_BYTES = 528172;
+const MARBLE = {
+  half: 4.7785,              // measured half width of the glb (checked by dev/asset-test)
+  label: 'rgba(232, 226, 212, 0.86)',
+  // Art pass (F3): the raw Poly Haven squares are pure white (~sRGB 230) and
+  // near black (~40), the same values as the pieces, so a white piece on a
+  // light square and a black piece on a dark one lost their outline. The base
+  // colour is remapped in the shader (linear space): out = lo + texel * k.
+  // Squares: texel 0.02 (dark) -> ~sRGB (96,104,100) grey-green marble, 0.79
+  // (light) -> ~(228,220,205) ivory, both in the middle range between the
+  // pieces, like the Madeira board. Frame and sides stay dark (only a little
+  // lifted) so the board keeps its edge. The veins keep their relative
+  // contrast. No new texture, no extra pass, one program.
+  squares: { lo: [0.0995, 0.1226, 0.1138], k: [0.836, 0.731, 0.627] },
+  frame: { lo: [0.022, 0.032, 0.028], k: [0.55, 0.6, 0.58] },
+  // Texture atlas of marmore-v1.glb: the frame and the sides use the region
+  // u < 0.897 and v > 0.372 (the big dark square of the image); the 64
+  // squares are the rows above it and the column on the right (measured on
+  // the mesh UVs; tied to this file version).
+  frameUV: [0.897, 0.372],
+  // The polished marble mirrored the bright "ceiling" of the RoomEnvironment
+  // when seen from above (DE CIMA): dark squares turned milky grey and the
+  // white pieces dissolved into them. Its environment reflection is scaled.
+  envSpec: 0.35,
+};
+const f4 = (v) => v.toFixed(4);
+const vec3 = (a) => 'vec3(' + a.map(f4).join(', ') + ')';
+
+// Patches the shared marble material once (shader remap + reflection scale).
+function tuneMarbleMaterial(m) {
+  const S = MARBLE.squares, F = MARBLE.frame;
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+	float xzFrame = step( vMapUv.x, ${f4(MARBLE.frameUV[0])} ) * step( ${f4(MARBLE.frameUV[1])}, vMapUv.y );
+	diffuseColor.rgb = mix( ${vec3(S.lo)} + diffuseColor.rgb * ${vec3(S.k)},
+		${vec3(F.lo)} + diffuseColor.rgb * ${vec3(F.k)}, xzFrame );
+#endif`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+#if defined( RE_IndirectSpecular )
+	radiance *= ${f4(MARBLE.envSpec)};
+#endif`);
+  };
+  m.customProgramCacheKey = () => 'xadrez-marmore-v1';
+}
+
+// Builds one Mármore board from the parsed glb. Geometry, material and the
+// big textures stay shared with the template (never disposed here); only the
+// label overlay belongs to this board.
+export function createMarbleBoard(renderer, gltf) {
+  const node = gltf && gltf.scene && gltf.scene.getObjectByName('board');
+  const tmpl = node && (node.isMesh ? node : node.getObjectByProperty('isMesh', true));
+  if (!tmpl) throw new Error('tabuleiro Mármore sem o nó "board"');
+  const m = tmpl.material;
+  if (!m.userData.xadrezTuned) {
+    m.userData.xadrezTuned = true;
+    m.side = THREE.FrontSide;          // closed box: the back faces are never seen
+    m.name = 'marmore';
+    tuneMarbleMaterial(m);
+    m.needsUpdate = true;
+  }
+  const maxAniso = renderer && renderer.capabilities ? renderer.capabilities.getMaxAnisotropy() : 1;
+  for (const key of ['map', 'normalMap', 'roughnessMap']) {
+    if (m[key] && m[key].anisotropy < Math.min(8, maxAniso)) {
+      m[key].anisotropy = Math.min(8, maxAniso);
+      m[key].needsUpdate = true;
+    }
+  }
+  const mesh = new THREE.Mesh(tmpl.geometry, m);
+  mesh.name = 'board-marble';
+
+  // a-h / 1-8 labels on the frame, as on the Madeira board: a transparent
+  // canvas on a plane just above the top (1 extra draw call).
+  const half = MARBLE.half;
+  const LT = 512;
+  const ppu = LT / (2 * half);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = LT;
+  const g = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, maxAniso);
+  const labelMat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, depthWrite: false, toneMapped: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  });
+  const labels = new THREE.Mesh(new THREE.PlaneGeometry(2 * half, 2 * half).rotateX(-Math.PI / 2), labelMat);
+  labels.position.y = 0.001;
+  labels.renderOrder = 1;
+  labels.name = 'board-labels';
+
+  function drawLabels(color) {
+    g.clearRect(0, 0, LT, LT);
+    const flip = color === 'b';
+    g.fillStyle = MARBLE.label;
+    g.font = `600 ${Math.round(0.22 * ppu)}px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    // Close to the squares (the frame is wider than Madeira's and its outer
+    // part leaves the screen at the default zoom).
+    const edge = 4.24;
+    const put = (text, wx, wz) => {
+      g.save();
+      g.translate((wx + half) * ppu, (wz + half) * ppu);
+      if (flip) g.rotate(Math.PI);
+      g.fillText(text, 0, 0);
+      g.restore();
+    };
+    for (let f = 0; f < 8; f++) put(FILES[f], f - 3.5, flip ? -edge : edge);
+    for (let r = 0; r < 8; r++) put(String(r + 1), flip ? edge : -edge, 3.5 - r);
+    tex.needsUpdate = true;
+  }
+
+  const group = new THREE.Group();
+  group.name = 'board';
+  group.add(mesh, labels);
+
+  let orientation = null;
+  function setOrientation(color) {
+    const c = color === 'b' ? 'b' : 'w';
+    if (c === orientation) return;
+    orientation = c;
+    drawLabels(c);
+  }
+  setOrientation('w');
+
+  function dispose() {
+    tex.dispose();
+    labelMat.dispose();
+    labels.geometry.dispose();
+  }
+
+  return { id: 'marmore', group, object3d: group, setOrientation, dispose };
 }
 
 // ---------------------------------------------------------------- highlights

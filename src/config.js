@@ -12,7 +12,7 @@
   ns.config = {
     supabaseUrl: 'https://jhhmjpgkovmlginxxtlw.supabase.co',
     supabaseAnonKey: 'sb_publishable_3S39L1tRACnQqmsZ7UOFyQ_5Cv-Mi7V',
-    PROTO: 3,          // wire protocol: phones with a different PROTO don't pair (2 = F1 chess messages, 3 = F2 resume: hello/welcome carry gid+ply, 'abandon', start.t)
-    VERSION: '0.3-f2'  // shown on the menu footer and in the diagnostics panel
+    PROTO: 4,          // wire protocol: phones with a different PROTO don't pair (2 = F1 chess messages, 3 = F2 resume: hello/welcome carry gid+ply, 'abandon', start.t; 4 = F3 sets: lobby {set, ld}, start.sets {w, b})
+    VERSION: '0.4-f3'  // shown on the menu footer and in the diagnostics panel
   };
 })();

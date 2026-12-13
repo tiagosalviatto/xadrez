@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Xadrez 3D · bancada da vista 3D (F1b)</title>
+  <title>Xadrez 3D · bancada da vista 3D (F3)</title>
   <meta name="theme-color" content="#23262d">
   <!-- Dev bench for src/view/view3d.js: tap-tap chess against yourself, no
        network. Uses vendor/chess-1.4.0.js directly through a tiny local
@@ -11,7 +11,11 @@
        window.__viewTest = {ok, errors, ...}.
        F1b: 2 fingers move the camera; on the PC, SHIFT + drag = tilt/orbit
        and the mouse wheel = zoom at the cursor. ?pickcheck runs the tap
-       self-test at boot (window.__viewTest.pickCheck). -->
+       self-test at boot (window.__viewTest.pickCheck).
+       F3: SETS cycles Brinquedo / Clássico / misto (src/sets/registry.js when
+       present), TABULEIRO Madeira / Mármore, CERIMÔNIA plays the assembly,
+       RÁPIDA toggles setSpeed(0.5). ?cenarios runs every animation scenario
+       (window.__viewTest.scenarios); ?auto the 19-move sequence. -->
   <style>
     html, body {
       margin: 0; height: 100%; overflow: hidden;
@@ -79,6 +83,10 @@
     <button id="bPulse">PULSO</button>
     <button id="bCheck" class="dbg">AUTOTESTE TOQUE</button>
     <button id="bHud" class="dbg on">HUD CÂMERA</button>
+    <button id="bSets">SETS: BRINQUEDO</button>
+    <button id="bBoard">TABULEIRO: MADEIRA</button>
+    <button id="bAsm">CERIMÔNIA</button>
+    <button id="bSpeed">RÁPIDA: NÃO</button>
   </div>
   <div id="promo" class="hidden">
     <p>promover para</p>
@@ -105,6 +113,6 @@
       }
     }, 10000);
   </script>
-  <script type="module" src="view-test.js?v=f1b"></script>
+  <script type="module" src="view-test.js?v=f3a"></script>
 </body>
 </html>

@@ -44,6 +44,16 @@
   // (reason 'abandoned'), also told to the partner ('abandon', reliable).
   // The host records every finished game in ns.history (Supabase queue);
   // the guest only keeps it in the local cache (ns.history.remember).
+  //
+  // F3 (PROTO 4), sets. Each side announces its set in the lobby (room.js
+  // setLobbyInfo -> mp.set / mp.peer.set). The host fixes the set of each
+  // color when it draws the colors: start carries sets {w, b} (the set of the
+  // player of that color). state.sets keeps them; they are saved with the
+  // game (and come back on resume), go to the history (white_set/black_set)
+  // and to the 'start' event. A start without sets (never sent by PROTO 4,
+  // kept for robustness) means the default set for both. ns.match.startGate
+  // (optional function, set by the UI) holds the host's start while it
+  // returns false (e.g. a set this phone needs is still downloading).
 
   const RESEND = 1;        // s between re-sends of an unacknowledged message
   const REASONS = ['mate', 'stalemate', 'insufficient', 'threefold', 'fifty', 'resign', 'agreement', 'abandoned'];
@@ -51,7 +61,7 @@
   const SAVE_V = 1;                    // format of the saved game
   const SAVE_MAX_MS = 24 * 3600 * 1000; // older saved games don't resume
   const ABANDON_AFTER = 600;           // s without the partner before abandon() (ENCERRAR SEM RESULTADO)
-  const SETS = { w: 'brinquedo', b: 'brinquedo' }; // F3 brings the set choice; history records these
+  const DEFAULT_SET = 'classico';      // F3: a side that announced no set plays with this one
 
   const state = {
     phase: 'idle',       // idle | ready | playing | ended
@@ -65,7 +75,8 @@
     pending: false,      // my last move not acknowledged yet
     meReady: false,
     peerReady: false,
-    startedAt: 0         // ms (Date.now) when the game started (host's clock)
+    startedAt: 0,        // ms (Date.now) when the game started (host's clock)
+    sets: null           // F3: { w, b } set ids of this game (fixed by the host at the start)
   };
 
   const handlers = Object.create(null);
@@ -101,6 +112,12 @@
   function gidN(g) { const n = parseInt(String(g || '').split('.')[0], 10); return n > 0 ? n : 0; }
   function now() { return Date.now(); }
   function plyColor(n) { return n % 2 === 1 ? 'w' : 'b'; } // who made ply n (1-based)
+  function isSetId(s) { return typeof s === 'string' && /^[a-z][a-z0-9_-]{0,15}$/.test(s); }
+  // A {w, b} of set ids, or the default for what is missing/invalid.
+  function cleanSets(x) {
+    const o = x && typeof x === 'object' ? x : {};
+    return { w: isSetId(o.w) ? o.w : DEFAULT_SET, b: isSetId(o.b) ? o.b : DEFAULT_SET };
+  }
   function curMoves() { return state.game ? state.game.moves() : (pendingBuild ? pendingBuild.slice() : []); }
 
   function emit(type, data) {
@@ -201,6 +218,7 @@
     if (!s.moves.every(isUci)) return null;
     if (!(typeof s.savedAt === 'number' && s.savedAt > 0)) return null;
     if (s.result != null && validResult(s.result) === undefined) return null;
+    s.sets = cleanSets(s.sets); // F3; a save from 0.3 has none: the default set
     return s;
   }
 
@@ -232,7 +250,8 @@
       startedAt: state.startedAt || now(),
       savedAt: now(),
       peerName,
-      peerId: host ? gamePeerId : ((m.peer && m.peer.id) || null)
+      peerId: host ? gamePeerId : ((m.peer && m.peer.id) || null),
+      sets: cleanSets(state.sets)
     };
     return st.setJSON(SAVE_KEY, rec);
   }
@@ -266,15 +285,16 @@
 
   function iso(ms) { try { return new Date(ms).toISOString(); } catch (e) { return new Date().toISOString(); } }
 
-  function historyRow(gid, room, names, result, moves, startedAt, endedAt) {
+  function historyRow(gid, room, names, sets, result, moves, startedAt, endedAt) {
+    const ss = cleanSets(sets);
     const start = startedAt > 0 ? startedAt : endedAt;
     return {
       gid,
       room: room || null,
       white_name: (names && names.w) || '?',
       black_name: (names && names.b) || '?',
-      white_set: SETS.w,
-      black_set: SETS.b,
+      white_set: ss.w,
+      black_set: ss.b,
       winner: result.winner,
       reason: result.reason,
       plies: moves.length,
@@ -289,7 +309,7 @@
   function recordSaved(s, result) {
     const h = ns.history;
     if (!h || typeof h.record !== 'function') return;
-    try { h.record(historyRow(s.gid, s.code, s.names, result, s.moves, s.startedAt, s.savedAt)); } catch (e) { console.error(e); }
+    try { h.record(historyRow(s.gid, s.code, s.names, s.sets, result, s.moves, s.startedAt, s.savedAt)); } catch (e) { console.error(e); }
   }
 
   // At the end of every game: the host records it (server queue), the guest
@@ -300,7 +320,7 @@
     const h = ns.history;
     const m = mp();
     if (!h || !m || !state.result || !state.gid) return;
-    const row = historyRow(state.gid, m.code, state.names, state.result, curMoves(), state.startedAt, now());
+    const row = historyRow(state.gid, m.code, state.names, state.sets, state.result, curMoves(), state.startedAt, now());
     try {
       if (m.role === 'host') {
         if (recordedGid === state.gid || typeof h.record !== 'function') return;
@@ -410,6 +430,7 @@
     state.result = null;
     state.meReady = false;
     state.peerReady = false;
+    state.sets = null;
     gameCount = 0;
     lastWhite = null;
     lobbyLg = null;
@@ -431,7 +452,7 @@
   // false = could not build the game (ns.Chess not loaded yet: src/bridge.js
   // is a module and may finish after the room is up). Nothing changes then,
   // so the host's re-sent start tries again.
-  function begin(gid, white, names, startedAt) {
+  function begin(gid, white, names, startedAt, sets) {
     let game;
     try { game = ns.rules.create(); } catch (e) { log('partida não iniciada: ' + e.message); return false; }
     resetGame();
@@ -443,6 +464,7 @@
     state.gid = gid;
     state.white = white;
     state.names = names;
+    state.sets = cleanSets(sets);
     state.myColor = (white === 'host') === host ? 'w' : 'b';
     state.game = game;
     state.result = null;
@@ -453,8 +475,9 @@
     persist();
     syncRoomGame();
     setLobby(false);
-    log('partida ' + gid + ': eu jogo de ' + (state.myColor === 'w' ? 'brancas' : 'pretas'));
-    emit('start', { myColor: state.myColor, names });
+    log('partida ' + gid + ': eu jogo de ' + (state.myColor === 'w' ? 'brancas' : 'pretas') +
+      ' · sets ' + state.sets.w + '/' + state.sets.b);
+    emit('start', { myColor: state.myColor, names, sets: { w: state.sets.w, b: state.sets.b } });
     changed();
     return true;
   }
@@ -466,15 +489,20 @@
     const hostName = m.name || '?';
     const guestName = (m.peer && m.peer.name) || '?';
     const names = white === 'host' ? { w: hostName, b: guestName } : { w: guestName, b: hostName };
+    // F3: each player's set goes with the color that player got.
+    const hostSet = isSetId(m.set) ? m.set : DEFAULT_SET;
+    const guestSet = m.peer && isSetId(m.peer.set) ? m.peer.set : DEFAULT_SET;
+    const sets = white === 'host' ? { w: hostSet, b: guestSet } : { w: guestSet, b: hostSet };
     const gid = (gameCount + 1) + '.' + Math.floor(rng() * 0x100000).toString(36);
-    if (!begin(gid, white, names)) return;
+    if (!begin(gid, white, names, undefined, sets)) return;
     gameCount++;
     lastWhite = white;
     queue('start', 'start', startPayload());
   }
 
   function startPayload() {
-    return { gid: state.gid, white: state.white, names: state.names, t: state.startedAt };
+    const ss = cleanSets(state.sets);
+    return { gid: state.gid, white: state.white, names: state.names, t: state.startedAt, sets: { w: ss.w, b: ss.b } };
   }
 
   // -- Messages ----------------------------------------------------------------
@@ -488,7 +516,7 @@
       ? { w: String(p.names.w || '?').slice(0, 16), b: String(p.names.b || '?').slice(0, 16) }
       : { w: '?', b: '?' };
     if (pendingBuild) return; // a resumed game still loading: the start comes again
-    if (!begin(p.gid, p.white, names, p.t)) return; // no sack: the start comes again
+    if (!begin(p.gid, p.white, names, p.t, p.sets)) return; // no sack: the start comes again
     send('sack', { gid: p.gid });
     // This start may be a re-send for a reloaded page, in the middle of the
     // game: the host answers the sack with one st, which may be lost. Asking
@@ -834,7 +862,7 @@
       setLobby(false);
     }
 
-    if (host && state.phase === 'ready' && state.meReady && state.peerReady && connected()) {
+    if (host && state.phase === 'ready' && state.meReady && state.peerReady && connected() && gateOpen()) {
       hostStart();
       return;
     }
@@ -894,6 +922,13 @@
       if (needT >= RESEND) askState();
     }
     if (dirty) changed();
+  }
+
+  // F3: the UI's optional hold on the host's start (sets still loading).
+  function gateOpen() {
+    const g = ns.match && ns.match.startGate;
+    if (typeof g !== 'function') return true;
+    try { return !!g(); } catch (e) { console.error(e); return true; }
   }
 
   // -- Resume (F2) ----------------------------------------------------------------
@@ -956,6 +991,7 @@
     state.gid = s.gid;
     state.white = s.white;
     state.names = names;
+    state.sets = cleanSets(s.sets);
     state.myColor = s.myColor;
     state.game = null;
     state.result = null;
@@ -974,7 +1010,7 @@
     awaySince = now();
     log('retomando a partida ' + s.gid + ' (' + s.moves.length + ' lances, ' + m.role + ')');
     setLobby(false);
-    emit('start', { myColor: state.myColor, names, resumed: true });
+    emit('start', { myColor: state.myColor, names, sets: { w: state.sets.w, b: state.sets.b }, resumed: true });
     if (!buildPending()) { syncRoomGame(); changed(); }
     return true;
   }
@@ -1012,7 +1048,8 @@
     state, on, setReady, play, resign, offerDraw, answerDraw, backToRoom, update,
     canPlay, canOfferDraw, debug,
     savedGame, resume, discardSaved, abandon, lostFor,
-    ABANDON_AFTER,
+    ABANDON_AFTER, DEFAULT_SET,
+    startGate: null, // F3: optional () => bool, set by the UI (see gateOpen)
     rng: null // tests may set a seeded random() here
   };
   subscribe();

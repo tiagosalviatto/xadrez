@@ -334,6 +334,11 @@ body.in-game #app { pointer-events: none; }
 .gbottom { gap: 8px; }
 .gbottom .gwho { max-width: 31%; }
 .gwho small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Art pass (F3): at 360 px "BRANCAS · VOCÊ" was cut to "BRANCAS · VO…". */
+@media (max-width: 380px) {
+  .gbottom .gwho { max-width: 36%; }
+  .gwho small { letter-spacing: 0.05em; }
+}
 
 /* VISÃO: small two-line button beside the menu (current camera preset). */
 .gview {
@@ -585,4 +590,213 @@ body.in-game #app { pointer-events: none; }
   color: var(--warn);
   font: 700 10px var(--font);
   letter-spacing: 0.1em;
+}
+
+/* -- F3: lobby over the 3D board, carousels, sound, CSS opening ---------------- */
+
+/* The board shows in the lobby too; between its bars the taps reach the canvas. */
+body.in-lobby { overflow: hidden; touch-action: none; }
+body.in-lobby #board { visibility: visible; }
+body.in-lobby #app { pointer-events: none; }
+#s-conectado .lbar, #s-conectado .lflash { pointer-events: auto; }
+#s-conectado { justify-content: flex-start; }
+
+.lbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(15, 17, 21, 0.8);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.ltop {
+  top: 0;
+  gap: 4px;
+  padding-top: max(10px, env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line);
+}
+.lpanel {
+  bottom: 0;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  animation: lpanel-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes lpanel-in { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+.lpair { display: flex; align-items: center; gap: 10px; }
+.lpair .who { gap: 2px; }
+.lpair .who b { font-size: 18px; }
+.who.right { text-align: right; }
+.lpair .vs { font-size: 18px; }
+.lmeta {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--faint);
+  font: 600 11px var(--mono);
+  letter-spacing: 0.08em;
+}
+.lmeta .dot { width: 8px; height: 8px; }
+.ltop .status { font-size: 14px; text-align: center; min-height: 1.25em; }
+.lpanel .hint.small { text-align: center; }
+.lflash {
+  position: fixed;
+  left: 50%;
+  top: 34%;
+  z-index: 6;
+  max-width: 86%;
+  padding: 0 10px;
+  transform: translateX(-50%);
+  text-align: center;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  pointer-events: none !important;
+}
+
+/* Carousel: ◄ NAME ► with big side buttons; the middle says what is chosen
+   and how far it has loaded. */
+.carousel { display: flex; align-items: stretch; gap: 8px; }
+.car-btn { flex: none; width: 56px; min-height: 50px; padding: 0; font-size: 18px; }
+.car-mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(23, 26, 33, 0.85);
+}
+.car-mid small { color: var(--faint); font-size: 10px; letter-spacing: 0.16em; font-weight: 700; }
+.car-mid b { font-size: 17px; letter-spacing: 0.06em; }
+.car-sub { min-height: 1.1em; color: var(--muted); font-size: 11px; font-weight: 600; }
+.car-sub.warn { color: var(--warn); }
+.car-sub.bad { color: var(--bad); }
+.carousel.locked .car-btn { opacity: 0.4; }
+.car-mid.swap b { animation: car-swap 260ms ease-out; }
+@keyframes car-swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Mix: two-option segmented switch. */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.seg-btn {
+  min-height: 42px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font: 700 11px/1.2 var(--font);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+.seg-btn[aria-checked="true"] { border-color: var(--accent); color: var(--accent); background: rgba(242, 193, 78, 0.1); }
+
+.lpanel .btn.big { min-height: 60px; font-size: 20px; }
+.lrow { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
+.btn.small { min-height: 42px; padding: 8px 10px; font-size: 13px; letter-spacing: 0.04em; }
+
+/* Sound button: speaker icon (waves = on, cross = off). */
+.btn.sound { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.lrow .btn.sound { width: auto; }
+.ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ico path:first-child { fill: currentColor; stroke: none; }
+.sound .cross { display: none; }
+.sound.off .wave { display: none; }
+.sound.off .cross { display: inline; }
+.sound.off { color: var(--muted); }
+
+/* -- The CSS opening (connection ceremony, part 1) ---------------------------
+   Two ranks of pieces drop into place one by one over a checkered strip,
+   then breathe gently. transform/opacity only (compositor). */
+.intro-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.intro { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.intro-row { display: flex; gap: 2px; line-height: 1; }
+.intro-row i {
+  display: block;
+  width: 34px;
+  font-style: normal;
+  font-size: 30px;
+  text-align: center;
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "Apple Symbols", var(--font);
+  animation: intro-drop 560ms cubic-bezier(0.34, 1.56, 0.64, 1) both,
+             intro-breathe 2.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 70ms), calc(1400ms + var(--i) * 90ms);
+}
+.intro-row.back i { color: var(--accent); text-shadow: 0 2px 10px rgba(242, 193, 78, 0.35); }
+.intro-row.pawns i {
+  color: var(--muted);
+  font-size: 24px;
+  animation-delay: calc(560ms + var(--i) * 55ms), calc(1500ms + var(--i) * 90ms);
+}
+.intro-board {
+  width: 280px;
+  height: 14px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #3a3f4b 0 35px, #23272f 35px 70px);
+  transform-origin: left center;
+  animation: intro-board 700ms ease-out both;
+}
+@keyframes intro-drop {
+  from { opacity: 0; transform: translateY(-28px) scale(0.7); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes intro-breathe {
+  0%, 100% { transform: none; }
+  50% { transform: translateY(-3px); }
+}
+@keyframes intro-board { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .intro-row i { animation: turn-fade 200ms ease-out both; animation-delay: 0s; }
+  .intro-board { animation: turn-fade 200ms ease-out both; }
+  .lpanel { animation: turn-fade 200ms ease-out both; }
+}
+#conv-intro { margin-bottom: 18px; }
+/* Lobby: over the board area while the 3D isn't up. */
+.lobby-intro {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 32%;
+  z-index: 4;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+.lobby-intro .status { font-size: 14px; text-align: center; padding: 0 20px; }
+.lobby-intro.out { opacity: 0; }
+
+/* HISTÓRICO rows: the sets of the game. */
+.hrow .hsets { color: var(--faint); font-size: 11px; letter-spacing: 0.04em; }
+/* Lobby: the board stays hidden under the opening until the ceremony starts. */
+body.lobby-wait #board { opacity: 0; }
+
+/* Short screens (iPhone Safari with its bars ~664 px, 360x640 Android): the
+   lobby bars must leave >= 40% of the height free, or view3d ignores the
+   insets (camera.js BAND_MIN, meant for landscape) and frames the board on
+   the whole screen: my own pieces end up behind the panel. */
+@media (max-height: 760px) {
+  .ltop { gap: 2px; padding: 6px 12px; padding-top: max(6px, env(safe-area-inset-top)); }
+  .lpair .who b { font-size: 16px; }
+  .lpair .vs { font-size: 16px; }
+  .ltop .status { font-size: 13px; }
+  .lpanel { gap: 6px; padding: 8px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .car-btn { width: 50px; min-height: 40px; font-size: 16px; }
+  .car-mid small { font-size: 9px; }
+  .car-mid b { font-size: 15px; }
+  .car-sub { font-size: 10px; }
+  .seg-btn { min-height: 34px; font-size: 10px; }
+  .lpanel .btn.big { min-height: 48px; font-size: 18px; }
+  .lpanel .btn.small { min-height: 36px; padding: 6px 10px; }
+}
+@media (max-height: 600px) {
+  #c-last { display: none; }
+  .car-sub:empty { display: none; }
+  .lrow .btn.small { padding: 6px; font-size: 12px; white-space: nowrap; }
 }

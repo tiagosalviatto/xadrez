@@ -37,3 +37,7 @@ giradas 180 graus em y, escala normalizada (1 unidade = 1 casa; pecas x0,82259
 para o rei ter 1,35 casa), normais e UV quantizadas (KHR_mesh_quantization),
 texturas reamostradas e recomprimidas em JPEG q85 (512 px nas pecas, 1024 px no
 tabuleiro). Mesma licenca CC0 1.0. Como regenerar: tools/README.md.
+
+No jogo (F3, codigo; os .glb acima nao mudam): src/sets/classico.js desenha
+as pecas so pelo lado de fora (FrontSide no lugar de doubleSided) e
+src/view/board.js desenha as legendas a-h/1-8 por cima do tabuleiro Marmore.

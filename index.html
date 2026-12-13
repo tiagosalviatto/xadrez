@@ -7,7 +7,7 @@
   <!-- ?v= forces browsers to fetch matching versions of every file after a
        release (GitHub Pages lets them cache each file for 10 minutes, which
        otherwise mixes old and new files). Bump it on every release. -->
-  <link rel="stylesheet" href="styles.css?v=f2a">
+  <link rel="stylesheet" href="styles.css?v=f3a">
   <link rel="icon" href="data:,">
   <meta name="theme-color" content="#0f1115">
   <meta name="mobile-web-app-capable" content="yes">
@@ -87,8 +87,17 @@
       <button class="btn ghost" data-back>VOLTAR</button>
     </section>
 
-    <!-- CONVITE (guest opened ?room=XXXXXX) -->
+    <!-- CONVITE (guest opened ?room=XXXXXX). F3: the CSS opening (pieces
+         lining up) plays here while three.js and the sets download: the 3D
+         doesn't exist yet. Pure CSS, no JS frame loop. -->
     <section class="screen" id="s-convite">
+      <div id="conv-intro" class="intro-wrap">
+        <div class="intro" aria-hidden="true">
+        <div class="intro-row back"><i style="--i:0">&#9820;</i><i style="--i:1">&#9822;</i><i style="--i:2">&#9821;</i><i style="--i:3">&#9819;</i><i style="--i:4">&#9818;</i><i style="--i:5">&#9821;</i><i style="--i:6">&#9822;</i><i style="--i:7">&#9820;</i></div>
+        <div class="intro-row pawns"><i style="--i:0">&#9823;&#xFE0E;</i><i style="--i:1">&#9823;&#xFE0E;</i><i style="--i:2">&#9823;&#xFE0E;</i><i style="--i:3">&#9823;&#xFE0E;</i><i style="--i:4">&#9823;&#xFE0E;</i><i style="--i:5">&#9823;&#xFE0E;</i><i style="--i:6">&#9823;&#xFE0E;</i><i style="--i:7">&#9823;&#xFE0E;</i></div>
+        <div class="intro-board"></div>
+      </div>
+      </div>
       <p class="label">CONVITE</p>
       <div class="code small">SALA <span id="conv-code"></span></div>
       <div id="conv-ask" class="stack">
@@ -98,30 +107,67 @@
       </div>
       <div id="conv-wait" class="stack hidden">
         <p id="conv-status" class="status"></p>
+        <p id="conv-load" class="hint small"></p>
         <button class="btn ghost" data-back>VOLTAR AO MENU</button>
       </div>
     </section>
 
-    <!-- CONECTADO (both phones): the lobby. PRONTO on both starts a game. -->
+    <!-- CONECTADO = LOBBY (F3, both phones): the 3D board behind, in the
+         starting position with the chosen sets (taps between the bars reach
+         the canvas: one skips the assembly ceremony). Carousels SET and
+         TABULEIRO (the board is a local preference), the mix switch, the
+         partner's status and PRONTO. PRONTO on both starts a game. -->
     <section class="screen" id="s-conectado">
-      <p class="label">CONECTADO · SALA <span id="c-code"></span></p>
-      <div class="pair">
-        <div class="who"><small id="c-me-role">VOCÊ</small><b id="c-me"></b></div>
-        <span class="vs">×</span>
-        <div class="who"><small id="c-peer-role">PARCEIRO</small><b id="c-peer"></b></div>
+      <header id="c-top" class="lbar ltop">
+        <div class="lpair">
+          <div class="who"><small id="c-me-role">VOCÊ</small><b id="c-me"></b></div>
+          <span class="vs">×</span>
+          <div class="who right"><small id="c-peer-role">PARCEIRO</small><b id="c-peer"></b></div>
+        </div>
+        <p class="lmeta"><span id="c-dot" class="dot"></span><span>SALA <span id="c-code"></span></span><span id="c-rtt"></span></p>
+        <p id="c-peer-ready" class="status"></p>
+      </header>
+
+      <!-- While the 3D board isn't up yet (guest still downloading): the
+           same CSS opening as on CONVITE, over the board area. -->
+      <div id="c-intro" class="intro-wrap lobby-intro hidden">
+        <div class="intro" aria-hidden="true">
+          <div class="intro-row back"><i style="--i:0">&#9820;</i><i style="--i:1">&#9822;</i><i style="--i:2">&#9821;</i><i style="--i:3">&#9819;</i><i style="--i:4">&#9818;</i><i style="--i:5">&#9821;</i><i style="--i:6">&#9822;</i><i style="--i:7">&#9820;</i></div>
+          <div class="intro-row pawns"><i style="--i:0">&#9823;&#xFE0E;</i><i style="--i:1">&#9823;&#xFE0E;</i><i style="--i:2">&#9823;&#xFE0E;</i><i style="--i:3">&#9823;&#xFE0E;</i><i style="--i:4">&#9823;&#xFE0E;</i><i style="--i:5">&#9823;&#xFE0E;</i><i style="--i:6">&#9823;&#xFE0E;</i><i style="--i:7">&#9823;&#xFE0E;</i></div>
+          <div class="intro-board"></div>
+        </div>
+        <p id="c-intro-msg" class="status ok blink"></p>
       </div>
-      <p id="c-last" class="hint hidden"></p>
-      <button id="b-ready" class="btn primary big" disabled>carregando 3D…</button>
-      <p id="c-peer-ready" class="status"></p>
-      <dl class="stats">
-        <div><dt>latência</dt><dd id="c-rtt">-</dd></div>
-        <div><dt>mensagens/s</dt><dd id="c-rate">-</dd></div>
-        <div><dt>conexão</dt><dd id="c-net">-</dd></div>
-      </dl>
-      <button id="b-vib" class="btn">VIBRAR</button>
-      <p id="c-vib" class="flash"></p>
-      <button id="c-hist" class="btn">HISTÓRICO</button>
-      <button class="btn ghost" data-back>SAIR DA SALA</button>
+
+      <p id="c-vib" class="flash lflash"></p>
+
+      <footer id="c-panel" class="lbar lpanel">
+        <p id="c-last" class="hint small hidden"></p>
+        <div class="carousel" id="c-set">
+          <button id="c-set-prev" class="btn car-btn" aria-label="set de peças anterior">&#9664;</button>
+          <div class="car-mid"><small>PEÇAS</small><b id="c-set-name"></b><span id="c-set-sub" class="car-sub"></span></div>
+          <button id="c-set-next" class="btn car-btn" aria-label="próximo set de peças">&#9654;</button>
+        </div>
+        <div class="carousel" id="c-board">
+          <button id="c-board-prev" class="btn car-btn" aria-label="tabuleiro anterior">&#9664;</button>
+          <div class="car-mid"><small>TABULEIRO</small><b id="c-board-name"></b><span id="c-board-sub" class="car-sub"></span></div>
+          <button id="c-board-next" class="btn car-btn" aria-label="próximo tabuleiro">&#9654;</button>
+        </div>
+        <!-- Local preference ('xadrez-mix'): the partner's pieces in its own
+             set (default) or everything in mine. -->
+        <div class="seg" role="radiogroup" aria-label="peças do outro jogador">
+          <button id="c-mix-dele" class="seg-btn" role="radio" aria-checked="true">PEÇAS DO OUTRO<br>NO SET DELE</button>
+          <button id="c-mix-meu" class="seg-btn" role="radio" aria-checked="false">TUDO NO<br>MEU SET</button>
+        </div>
+        <button id="b-ready" class="btn primary big" disabled>carregando 3D…</button>
+        <div class="lrow">
+          <button id="c-hist" class="btn small">HISTÓRICO</button>
+          <button id="c-sound" class="btn small sound" aria-label="som"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M16 9l6 6M22 9l-6 6"/></svg><span id="c-sound-text">SOM</span></button>
+          <button class="btn small ghost" data-back>SAIR DA SALA</button>
+        </div>
+        <!-- ?dev only: the F0 vibration test. -->
+        <button id="b-vib" class="btn small hidden">VIBRAR</button>
+      </footer>
 
       <div id="c-overlay" class="overlay hidden">
         <div class="box stack">
@@ -161,6 +207,7 @@
           <button id="m-resign" class="btn">DESISTIR</button>
           <button id="m-tilt" class="btn">EFEITO 3D</button>
           <button id="m-recal" class="btn hidden">RECENTRALIZAR EFEITO 3D</button>
+          <button id="m-sound" class="btn sound"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M16 9l6 6M22 9l-6 6"/></svg><span id="m-sound-text">SOM</span></button>
           <button id="m-hist" class="btn">HISTÓRICO</button>
           <button id="m-diag" class="btn">DIAGNÓSTICO</button>
           <button id="m-leave" class="btn">SAIR DA PARTIDA</button>
@@ -279,27 +326,30 @@
 
   <p id="load-err" class="loaderr hidden"></p>
 
-  <script src="src/config.js?v=f2a"></script>
-  <script src="src/store.js?v=f2a"></script>
+  <script src="src/config.js?v=f3a"></script>
+  <script src="src/store.js?v=f3a"></script>
   <!-- F2: match history / scoreboard (Supabase table public.partidas, with a
        localStorage queue while the table or the network is missing). -->
-  <script src="src/history.js?v=f2a"></script>
-  <script src="src/net.js?v=f2a"></script>
-  <script src="src/room.js?v=f2a"></script>
-  <script src="src/rules.js?v=f2a"></script>
-  <script src="src/match.js?v=f2a"></script>
-  <script src="src/native.js?v=f2a"></script>
-  <script src="vendor/qrcode.js?v=f2a"></script>
-  <script src="src/qr.js?v=f2a"></script>
-  <script src="src/tick.js?v=f2a"></script>
-  <script src="src/ui.js?v=f2a"></script>
-  <script src="src/main.js?v=f2a"></script>
-  <script src="src/immersive.js?v=f2a"></script>
+  <script src="src/history.js?v=f3a"></script>
+  <script src="src/net.js?v=f3a"></script>
+  <script src="src/room.js?v=f3a"></script>
+  <script src="src/rules.js?v=f3a"></script>
+  <script src="src/match.js?v=f3a"></script>
+  <script src="src/native.js?v=f3a"></script>
+  <script src="vendor/qrcode.js?v=f3a"></script>
+  <script src="src/qr.js?v=f3a"></script>
+  <!-- F3: sound effects (ZzFX synth, MIT; ns.audio) -->
+  <script src="src/vendor/zzfx.js?v=f3a"></script>
+  <script src="src/audio.js?v=f3a"></script>
+  <script src="src/tick.js?v=f3a"></script>
+  <script src="src/ui.js?v=f3a"></script>
+  <script src="src/main.js?v=f3a"></script>
+  <script src="src/immersive.js?v=f3a"></script>
   <!-- three.js + chess.js + the 3D view: publishes ns.THREE/Chess/view3d and
        fires 'xadrez-ready' (src/bridge.js). Modules run after the classic
        scripts above. -->
   <!-- onerror: bridge.js itself failed to download (seen on a flaky server):
        say so now instead of after ui.js's 12 s timeout. -->
-  <script type="module" src="src/bridge.js?v=f1b" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
+  <script type="module" src="src/bridge.js?v=f3a" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
 </body>
 </html>

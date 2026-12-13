@@ -22,6 +22,19 @@
   // (save, resume protocol, abandon) is ns.match; the history queue is
   // ns.history: this file only calls their public API and survives either
   // one missing (old/partial deploy).
+  //
+  // F3: CONECTADO is the LOBBY (docs/plano.md, Jornada step 4): the 3D board
+  // behind it in the starting position with the chosen sets, carousels SET
+  // and TABULEIRO (ns.sets / ns.boards from src/sets/registry.js, live in the
+  // scene through view3d.setSets / setBoard), the mix switch, the partner's
+  // status ({set, ld} of its lobby, room.setLobbyInfo) and PRONTO, enabled
+  // once the sets this phone needs are loaded. The connection ceremony: a
+  // CSS opening on CONVITE while the 3D downloads, then view3d.playAssembly
+  // on both phones when the pair forms (first lobby entry of each pairing).
+  // Sounds and vibration follow view3d.onFx (ns.audio, src/audio.js); a
+  // move that checks or mates plays view3d.playCheck / playMate, and the end
+  // card waits for the mate. Every view/registry call is guarded: an older
+  // view or no registry leaves the lobby working with what exists.
 
   const $ = (id) => document.getElementById(id);
   const ua = navigator.userAgent;
@@ -95,7 +108,10 @@
     if (prev !== name) {
       closeDlg(); // a question about the old screen must not survive it
       const inGame = name === 'jogo';
+      const inLobby = name === 'conectado';
       document.body.classList.toggle('in-game', inGame);
+      document.body.classList.toggle('in-lobby', inLobby);
+      if (!inLobby) document.body.classList.remove('lobby-wait');
       if (!inGame) {
         document.body.classList.remove('g-lost');
         resumeWait = null;
@@ -108,8 +124,15 @@
         startPulseGid = null;
         hideGestureHint();
       }
-      if (ns.ready && ns.view3d) ns.view3d.setVisible(inGame);
+      if (ns.ready && ns.view3d) ns.view3d.setVisible(inGame || inLobby);
+      if (inLobby) {
+        lobbyShown = false; // the lobby scene (start position, sets) is set again
+        notePairing('conectado');
+        setInsetsNow();
+        setTimeout(setInsetsNow, 300);
+      } else if (assembling && V()) V().skipAnimation(); // the ceremony never outlives the lobby
       if (inGame) {
+        notePairing('jogo');
         setInsetsNow();
         applyView();
         setTimeout(setInsetsNow, 300); // iOS settles the bar sizes late
@@ -175,6 +198,7 @@
   }
 
   function startHost(name) {
+    preload('COMEÇAR');
     ns.room.host(name);
     listenRoom();
     show('sala');
@@ -182,13 +206,19 @@
 
   function startGuest(name) {
     if (!inviteCode) { show('menu'); return; }
+    preload('ENTRAR');
     ns.room.join(inviteCode, name);
     listenRoom();
     show('convite');
   }
 
   // App-level messages of this stub, for the lifetime of the room.
+  // F3: the pair forms on the guest's 'welcome' / the host's accepted
+  // 'hello': both land in the lobby on that very message (not on the next
+  // tick), so the two ceremonies start ~one latency apart.
   function listenRoom() {
+    ns.room.on('welcome', () => { try { update(); } catch (e) { console.error(e); } });
+    ns.room.on('hello', () => { try { update(); } catch (e) { console.error(e); } });
     ns.room.on('vib', (p) => {
       const ms = Math.max(20, Math.min(1000, (p && p.ms) | 0 || 200));
       const ok = ns.native.vibrate(ms);
@@ -306,6 +336,7 @@
       return true;
     }
     pendingResume = null;
+    preload('CONTINUAR');
     const myName = ns.store.cleanName(s.names && s.myColor ? s.names[s.myColor] : '') || ns.store.name || 'JOGADOR';
     const peer = savedPeer(s);
     log('retomando a partida ' + s.gid + ' com ' + peer + ' (' + (s.role === 'host' ? 'anfitrião' : 'convidado') +
@@ -424,6 +455,10 @@
     if (screen === 'conectado' && mp.role === 'host' && !mp.peer) { show('sala'); return; }
     if (screen === 'sala' && !mp) { show('menu'); return; }
 
+    // F3: my set + load progress to the partner; sets/board on the view.
+    if (mp) pushLobbyInfo();
+    syncLook();
+
     if (screen === 'menu') updateMenu(false);
     else if (screen === 'sala') updateSala(mp, net);
     else if (screen === 'convite') updateConvite(mp, net);
@@ -499,6 +534,15 @@
       return;
     }
     if (!mp) return;
+    // F3: what the opening is hiding (three.js, then the pieces).
+    let ld = '';
+    if (loadFailed) ld = 'o 3D não carregou: recarregue a página';
+    else if (!ns.ready) ld = 'preparando o tabuleiro 3D…';
+    else {
+      const sst = setStat(mySet);
+      ld = sst.state === 'ready' ? 'tabuleiro 3D pronto ✓' : sst.state === 'error' ? 'as peças não baixaram' : 'baixando as peças · ' + pctOf(sst) + '%';
+    }
+    setText('conv-load', ld);
     let msg, cls = 'status ok';
     const waited = ns.room.waitingForHost();
     if (mp.error === 'supabase') { msg = 'SUPABASE NÃO CONFIGURADO — preencha src/config.js'; cls = 'status bad'; }
@@ -520,10 +564,8 @@
     setText('c-peer', peerName);
     setText('c-peer-role', mp.role === 'host' ? 'CONVIDADO' : 'ANFITRIÃO');
     const s = net.stats;
-    setText('c-rtt', s.rtt == null ? '-' : Math.round(s.rtt) + ' ms (média ' + Math.round(s.rttAvg) + ')');
-    setText('c-rate', '↑ ' + s.sentRate + '  ↓ ' + s.recvRate);
+    setText('c-rtt', s.rtt == null ? '' : Math.round(s.rtt) + ' ms');
     const sil = net.peerSilence();
-    setText('c-net', net.status + (sil === Infinity ? '' : ' · ouvido há ' + sil.toFixed(1) + ' s'));
 
     let title = '', msg = '';
     if (mp.displaced) {
@@ -541,12 +583,55 @@
     toggle('c-overlay', !!title);
     setText('c-ov-title', title);
     setText('c-ov-msg', msg);
+    const online = !!mp.peer && !mp.peerLeft && !mp.lost;
+    setClass('c-dot', !online ? 'dot bad' : (net.status !== 'joined' || sil > 4) ? 'dot warn' : 'dot');
+
+    // F3: the 3D preview and the ceremony.
+    lobbyScene();
+    maybeAssemble();
+
+    const st = mst();
+    const reg = SR();
+    const locked = !!(st && st.meReady);
+
+    // Carousels.
+    const setList = listOf(reg, FB_SETS);
+    const boardList = listOf(BR(), FB_BOARDS);
+    toggle('c-set', !!reg);
+    toggle('c-board', !!BR());
+    setText('c-set-name', nameOf(setList, mySet));
+    const ss = setStat(mySet);
+    // PRONTO with a set still missing (the partner switched sets after my
+    // PRONTO): say so here, or the start is held with no visible reason.
+    const need = neededSets();
+    const setsOk = setsReady(need);
+    const needBad = need.find(id => setStat(id).state === 'error');
+    let sub = subText(ss);
+    let subBad = ss.state === 'error', subWarn = ss.state === 'loading';
+    if (locked && !setsOk) {
+      sub = needBad ? 'peças do outro não baixaram' : 'baixando peças do outro · ' + loadedPct(need) + '%';
+      subBad = !!needBad; subWarn = !needBad;
+    } else if (locked) sub = 'cancele o PRONTO para trocar';
+    else if (needBad && needBad !== mySet) { sub = 'as peças do outro não baixaram'; subBad = true; }
+    setText('c-set-sub', sub);
+    setClass('c-set-sub', 'car-sub' + (subBad ? ' bad' : subWarn ? ' warn' : ''));
+    $('c-set').classList.toggle('locked', locked);
+    setText('c-board-name', nameOf(boardList, myBoard));
+    const bs = boardStat(myBoard);
+    setText('c-board-sub', subText(bs));
+    setClass('c-board-sub', 'car-sub' + (bs.state === 'error' ? ' bad' : bs.state === 'loading' ? ' warn' : ''));
+    $('c-mix-dele').setAttribute('aria-checked', String(mix === 'dele'));
+    $('c-mix-meu').setAttribute('aria-checked', String(mix === 'meu'));
+    $('c-mix-dele').disabled = locked;
+    $('c-mix-meu').disabled = locked;
+    toggle('b-vib', devMode);
 
     // PRONTO (F1). Disabled while the 3D (three.js + chess.js) still loads:
-    // a game can't start without ns.Chess, and the board must be there.
-    const st = mst();
+    // a game can't start without ns.Chess, and the board must be there. F3:
+    // and while a set this phone needs (mine, and the partner's unless "tudo
+    // no meu set") is still downloading. A set that failed makes it a retry
+    // button (the carousel's retry only covers my own set).
     const btn = $('b-ready');
-    const online = !!mp.peer && !mp.peerLeft && !mp.lost;
     let label, cls = 'btn big', disabled = false;
     if (loadFailed || viewState === 'failed') {
       label = '3D NÃO CARREGOU · RECARREGAR';
@@ -555,6 +640,9 @@
       disabled = true;
     } else if (st && st.meReady) {
       label = 'PRONTO ✓ · CANCELAR'; // cancelling always works
+    } else if (!setsOk) {
+      label = needBad ? 'TENTAR BAIXAR DE NOVO' : 'carregando peças ' + loadedPct(need) + '%…';
+      disabled = !needBad;
     } else {
       label = 'PRONTO';
       cls = 'btn primary big';
@@ -564,10 +652,21 @@
     setClass('b-ready', cls);
     if (btn.disabled !== disabled) btn.disabled = disabled;
 
+    // The partner: "escolhendo · CLÁSSICO", "carregando 70%", "✓ PRONTO".
     let peerMsg = '', peerCls = 'status';
     if (online && st) {
-      peerMsg = st.peerReady ? peerName + ' ✓ pronto' : peerName + ' está escolhendo…';
-      peerCls = st.peerReady ? 'status ok' : 'status warn';
+      const p = mp.peer;
+      if (st.peerReady && typeof p.ld === 'number' && p.ld < 100) { peerMsg = peerName + ' ✓ PRONTO · carregando peças ' + p.ld + '%'; peerCls = 'status warn'; }
+      else if (st.peerReady) { peerMsg = peerName + ' ✓ PRONTO'; peerCls = 'status ok'; }
+      else if (typeof p.ld === 'number' && p.ld < 100) { peerMsg = peerName + ' · carregando ' + p.ld + '%'; peerCls = 'status warn'; }
+      else {
+        peerMsg = peerName + ' · escolhendo' + (p.set ? ' · ' + nameOf(setList, p.set) : '');
+        peerCls = 'status warn';
+      }
+      if (st.peerReady !== lastPeerReady) {
+        if (st.peerReady && lastPeerReady === false) sound('ready', mySet);
+        lastPeerReady = st.peerReady;
+      }
     }
     setText('c-peer-ready', peerMsg);
     setClass('c-peer-ready', peerCls);
@@ -576,6 +675,22 @@
     const last = st && st.result && st.names ? resultLine(st) + ' · próxima: cores trocadas' : '';
     setText('c-last', last ? 'última partida: ' + last : '');
     toggle('c-last', !!last);
+
+    soundButton('c-sound', 'c-sound-text', false);
+
+    // The CSS opening over the board area while there is no 3D yet (or the
+    // ceremony waits a moment for the chosen set).
+    let intro = '';
+    if (viewState === 'failed' || loadFailed) intro = '';
+    else if (!ns.ready || viewState !== 'ok') intro = 'conectado com ' + peerName + ' · preparando o tabuleiro 3D…';
+    else if (assembleWaiting()) intro = 'conectado com ' + peerName + ' · peças ' + pctOf(setStat(mySet)) + '%';
+    toggle('c-intro', !!intro);
+    if (intro) setText('c-intro-msg', intro);
+    document.body.classList.toggle('lobby-wait', !!intro);
+
+    // The panel may change height (last-game line): keep the board between the bars.
+    const ph = Math.round($('c-panel').getBoundingClientRect().height);
+    if (ph !== lobbyPanelH) { lobbyPanelH = ph; setInsetsNow(); }
   }
 
   function readyClick() {
@@ -583,8 +698,399 @@
     const st = mst();
     if (!st || !ns.ready) return;
     const want = !st.meReady;
+    if (want && !setsReady(neededSets())) {
+      // PEÇAS NÃO BAIXARAM · TENTAR DE NOVO
+      const bad = neededSets().filter(id => setStat(id).state === 'error');
+      if (bad.length) { log('PRONTO: tentar baixar de novo ' + bad.join(', ')); bad.forEach(id => retryLoad('set', id)); }
+      return;
+    }
     const ok = ns.match.setReady(want);
     log((want ? 'PRONTO' : 'PRONTO cancelado') + (ok ? '' : ' (recusado: sem parceiro)'));
+    if (ok) sound(want ? 'ready' : 'ui', mySet);
+    update();
+  }
+
+  // -- Lobby (F3): sets, boards, the 3D preview, the connection ceremony --------
+  // ns.sets / ns.boards (src/sets/registry.js, published by src/bridge.js):
+  // list, status(id) {state, pct}, load(id) (idempotent, retried after an
+  // error), get(id) (only once loaded). The view: setSets({w, b}),
+  // setBoard(def), playAssembly({ms}), onFx(fn), playCheck/playMate.
+  // Choices are remembered on this phone ('xadrez-set', 'xadrez-tabuleiro',
+  // 'xadrez-mix'); the set goes to the partner in the lobby, the board and the
+  // mix never leave the phone.
+
+  const SET_KEY = 'set';             // localStorage keys (ns.store adds 'xadrez-')
+  const BOARD_KEY = 'tabuleiro';
+  const MIX_KEY = 'mix';
+  const DEFAULT_SET = 'classico';
+  const FALLBACK_SET = 'brinquedo';  // procedural: ready at once, shown while another set downloads
+  const DEFAULT_BOARD = 'madeira';
+  const FB_SETS = [{ id: 'classico', name: 'CLÁSSICO' }, { id: 'brinquedo', name: 'BRINQUEDO' }];
+  const FB_BOARDS = [{ id: 'madeira', name: 'MADEIRA' }, { id: 'marmore', name: 'MÁRMORE' }];
+  const ASSEMBLY_MS = 2200;          // contract: <= 2500
+  const ASSEMBLY_WAIT_MS = 4000;     // the ceremony waits this long at most for the chosen set
+  const ASSEMBLY_LATE_MS = 15000;    // a 3D that mounts later than this after the pairing skips it
+  const devMode = new URLSearchParams(location.search).has('dev');
+
+  function SR() { const r = ns.sets; return r && typeof r.load === 'function' && typeof r.status === 'function' ? r : null; }
+  function BR() { const r = ns.boards; return r && typeof r.load === 'function' && typeof r.status === 'function' ? r : null; }
+  function listOf(reg, fb) { return reg && Array.isArray(reg.list) && reg.list.length ? reg.list : fb; }
+  function nameOf(list, id) { const x = list.find(i => i.id === id); return x ? x.name : String(id || '?').toUpperCase(); }
+  function knownSet(id) { return !!id && listOf(SR(), FB_SETS).some(x => x.id === id); }
+  function uniq(a) { return a.filter((x, i) => x && a.indexOf(x) === i); }
+
+  function pref(key, list, def) {
+    const v = ns.store.get(key, def);
+    return list.some(x => x.id === v) ? v : def;
+  }
+  let mySet = pref(SET_KEY, FB_SETS, DEFAULT_SET);
+  let myBoard = pref(BOARD_KEY, FB_BOARDS, DEFAULT_BOARD);
+  let mix = ns.store.get(MIX_KEY, 'dele') === 'meu' ? 'meu' : 'dele';
+
+  function statOf(reg, id) {
+    if (!reg) return { state: 'ready', pct: 100 }; // no registry (old bridge): nothing to wait for
+    try { return reg.status(id) || { state: 'idle', pct: 0 }; } catch (e) { return { state: 'error', pct: 0, error: String(e) }; }
+  }
+  function setStat(id) { return statOf(SR(), id); }
+  function boardStat(id) { return statOf(BR(), id); }
+  function pctOf(st) { return st.state === 'ready' ? 100 : Math.max(0, Math.min(99, Math.round(st.pct || 0))); }
+  function subText(st) {
+    if (st.state === 'loading') return 'carregando ' + pctOf(st) + '%';
+    if (st.state === 'error') return 'não baixou · toque para tentar de novo';
+    return '';
+  }
+
+  // A failed download is retried by a tap (retryLoad) or by itself every
+  // LOAD_RETRY_MS while something still asks for it (syncLook every tick):
+  // a 4G drop during the download must not leave a PRONTO held forever.
+  // An id this page doesn't list (a newer partner's set) is tried once.
+  const LOAD_RETRY_MS = 10000;
+  const loadErrAt = Object.create(null); // kind+id -> performance.now() of the last failure
+  function loadFrom(reg, kind, id) {
+    if (!reg || !id) return;
+    const st = statOf(reg, id);
+    if (st.state === 'ready' || st.state === 'loading') return;
+    const errAt = loadErrAt[kind + id];
+    if (st.state === 'error' && errAt != null) {
+      if (!listOf(reg, []).some(x => x.id === id)) return;
+      if (performance.now() - errAt < LOAD_RETRY_MS) return;
+    }
+    const t0 = performance.now();
+    let p;
+    try { p = reg.load(id); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(() => {
+      log(kind + ' ' + id + ' carregado em ' + Math.round(performance.now() - t0) + ' ms');
+      soon();
+    }, (err) => {
+      loadErrAt[kind + id] = performance.now();
+      log(kind + ' ' + id + ' falhou: ' + ((err && err.message) || err));
+      soon();
+    });
+  }
+  function loadSet(id) { loadFrom(SR(), 'set', id); }
+  function loadBoard(id) { loadFrom(BR(), 'tabuleiro', id); }
+  function retryLoad(kind, id) {
+    delete loadErrAt[kind + id];
+    if (kind === 'set') loadSet(id); else loadBoard(id);
+    update();
+  }
+
+  // COMEÇAR / ENTRAR / CONTINUAR: the downloads start hidden behind the
+  // pairing (the chosen set and the Clássico, the default; the chosen board).
+  // Before src/bridge.js has loaded there is no registry yet: onReady repeats.
+  let preloadWanted = false;
+  function preload(why) {
+    if (!preloadWanted) log('downloads dos sets começam (' + why + ')');
+    preloadWanted = true;
+    for (const id of uniq([mySet, DEFAULT_SET, FALLBACK_SET])) loadSet(id);
+    for (const id of uniq([myBoard, DEFAULT_BOARD])) loadBoard(id);
+  }
+
+  let soonTimer = null;
+  function soon() {
+    if (soonTimer) return;
+    soonTimer = setTimeout(() => { soonTimer = null; update(); }, 60);
+  }
+
+  // The sets this phone needs for the next game: mine, and the partner's
+  // unless "tudo no meu set" (a set id this page doesn't know shows as mine).
+  function neededSets() {
+    const mp = room();
+    const ps = mp && mp.peer && !mp.peerLeft ? mp.peer.set : null;
+    const out = [mySet];
+    if (mix === 'dele' && knownSet(ps) && ps !== mySet) out.push(ps);
+    return out;
+  }
+  function setsReady(ids) { return !SR() || ids.every(id => setStat(id).state === 'ready'); }
+  function loadedPct(ids) {
+    if (!ns.ready) return 0;
+    if (!SR()) return 100;
+    return Math.min.apply(null, ids.map(id => pctOf(setStat(id))));
+  }
+
+  // Host: the start waits for this phone's sets and the partner's (its ld).
+  function startGate() {
+    const mp = room();
+    if (!mp || !SR()) return true;
+    if (!setsReady(neededSets())) return false;
+    const ld = mp.peer ? mp.peer.ld : null;
+    return !(typeof ld === 'number' && ld < 100);
+  }
+
+  // Lobby info for the partner, every update (room.js sends only changes).
+  function pushLobbyInfo() {
+    const r = ns.room;
+    if (!r || typeof r.setLobbyInfo !== 'function' || !room()) return;
+    r.setLobbyInfo({ set: mySet, ld: loadedPct(neededSets()) });
+  }
+
+  // Which set each color shows now. Game: the game's sets (st.sets, fixed by
+  // the host), or both in my own set with "tudo no meu set". Lobby: mine on
+  // my side, the partner's choice opposite. Missing sets are loaded; until
+  // then the other color's set, or the Brinquedo, stands in.
+  function wantedLook() {
+    const st = mst();
+    if (screen === 'jogo' && st && st.sets && st.myColor) {
+      const mine = st.sets[st.myColor];
+      return mix === 'meu' ? { w: mine, b: mine, near: st.myColor } : { w: st.sets.w, b: st.sets.b, near: st.myColor };
+    }
+    const mp = room();
+    const ps = mp && mp.peer && !mp.peerLeft && knownSet(mp.peer.set) ? mp.peer.set : null;
+    const far = mix === 'meu' || !ps ? mySet : ps;
+    const near = lobbyColor();
+    return near === 'w' ? { w: mySet, b: far, near } : { w: far, b: mySet, near };
+  }
+
+  function shownSet(reg, want, alt) {
+    for (const id of [want, alt, FALLBACK_SET]) {
+      if (!id) continue;
+      try { if (reg.get(id)) return id; } catch (e) { /* not loaded */ }
+    }
+    return null;
+  }
+
+  let lookSets = '';   // "w/b" set ids on the view now
+  let lookBoard = '';  // board id on the view now
+  function syncLook() {
+    const v = V();
+    if (!v || viewState !== 'ok' || (screen !== 'jogo' && screen !== 'conectado')) return;
+    const reg = SR();
+    if (reg && typeof v.setSets === 'function' && !(animating > 0) && !assembling) {
+      const want = wantedLook();
+      loadSet(want.w);
+      loadSet(want.b);
+      const near = want.near;
+      const far = other(near);
+      const ids = {};
+      ids[near] = shownSet(reg, want[near], null);
+      ids[far] = shownSet(reg, want[far], ids[near]);
+      const key = ids.w && ids.b ? ids.w + '/' + ids.b : '';
+      if (key && key !== lookSets) {
+        lookSets = key;
+        try {
+          v.setSets({ w: reg.get(ids.w), b: reg.get(ids.b) });
+          log('vista: peças ' + key + (ids.w !== want.w || ids.b !== want.b ? ' (no lugar de ' + want.w + '/' + want.b + ', baixando)' : ''));
+        } catch (e) { console.error(e); log('setSets falhou: ' + e.message); }
+      }
+    }
+    const br = BR();
+    if (br && typeof v.setBoard === 'function' && !assembling) {
+      loadBoard(myBoard);
+      const id = shownSet(br, myBoard, DEFAULT_BOARD);
+      if (id && id !== lookBoard) {
+        lookBoard = id;
+        try { v.setBoard(br.get(id)); log('vista: tabuleiro ' + id); } catch (e) { console.error(e); log('setBoard falhou: ' + e.message); }
+      }
+    }
+  }
+
+  // The set the pieces of `color` show (sounds the UI plays itself: turn, check after a resync).
+  function setOfColor(color) {
+    const ids = lookSets.split('/');
+    return (color === 'b' ? ids[1] : ids[0]) || mySet;
+  }
+
+  // Lobby camera side: the color I will probably play next (colors swap
+  // after each game; before the first one: white).
+  function lobbyColor() {
+    const st = mst();
+    return st && st.gid && st.myColor ? other(st.myColor) : 'w';
+  }
+
+  let initialCache = null;
+  function initialPieces() {
+    if (initialCache) return initialCache;
+    try { initialCache = ns.rules.create().pieces(); } catch (e) { return null; }
+    return initialCache;
+  }
+
+  // The lobby scene, once per visit: start position, no highlights, my side.
+  let lobbyShown = false;
+  let lobbyPanelH = 0;
+  let lastPeerReady = null;
+  function lobbyScene() {
+    const v = V();
+    if (lobbyShown || !v || viewState !== 'ok' || screen !== 'conectado') return;
+    const pcs = initialPieces();
+    if (!pcs) return;
+    lobbyShown = true;
+    v.setOrientation(lobbyColor());
+    sel = null;
+    targets = [];
+    promo = null;
+    hl = { lastMove: null, check: null };
+    pushHighlights();
+    setPos(pcs);
+    syncLook();
+    setInsetsNow();
+  }
+
+  function cycle(kind, dir) {
+    const st = mst();
+    if (kind === 'set') {
+      if (st && st.meReady) { flash('CANCELE O PRONTO PARA TROCAR AS PEÇAS'); return; }
+      const list = listOf(SR(), FB_SETS);
+      const i = Math.max(0, list.findIndex(x => x.id === mySet));
+      mySet = list[(i + dir + list.length) % list.length].id;
+      ns.store.set(SET_KEY, mySet);
+      loadSet(mySet);
+      log('SET → ' + mySet);
+      sound('ui', mySet);
+    } else {
+      const list = listOf(BR(), FB_BOARDS);
+      const i = Math.max(0, list.findIndex(x => x.id === myBoard));
+      myBoard = list[(i + dir + list.length) % list.length].id;
+      ns.store.set(BOARD_KEY, myBoard);
+      loadBoard(myBoard);
+      log('TABULEIRO → ' + myBoard);
+      sound('ui', mySet);
+    }
+    const mid = $(kind === 'set' ? 'c-set' : 'c-board').querySelector('.car-mid');
+    mid.classList.remove('swap');
+    void mid.offsetWidth;
+    mid.classList.add('swap');
+    pushLobbyInfo(); // the partner sees the new set at once
+    update();
+  }
+
+  function setMix(m) {
+    const st = mst();
+    if (st && st.meReady) return;
+    if (m !== 'meu' && m !== 'dele') return;
+    if (m !== mix) { mix = m; ns.store.set(MIX_KEY, m); log('peças do outro → ' + (m === 'meu' ? 'tudo no meu set' : 'no set dele')); sound('ui', mySet); }
+    update();
+  }
+
+  // -- Connection ceremony (part 2): view3d.playAssembly -------------------------
+  // Due on the first lobby entry of each pairing (this room object and this
+  // partner id): a rematch, a reconnection or a page that resumed straight
+  // into the game don't repeat it. Both phones enter the lobby on the same
+  // message (welcome / hello), so both start within ~one latency. It never
+  // holds anything: PRONTO works during it, a tap anywhere skips it, and a
+  // view without playAssembly just skips it.
+  let assembleFor = null;   // { mp, peer } of the pairing it was due for
+  let assembleDue = false;
+  let assembleSince = 0;
+  let assembling = false;
+  let assembleSeq = 0;
+  let assembleCount = 0;
+
+  function notePairing(where) {
+    const mp = room();
+    if (!mp || !mp.peer) return;
+    if (assembleFor && assembleFor.mp === mp && assembleFor.peer === mp.peer.id) return;
+    assembleFor = { mp, peer: mp.peer.id };
+    assembleDue = where === 'conectado';
+    assembleSince = performance.now();
+  }
+
+  // The chosen set is still downloading and the ceremony waits for it a bit.
+  function assembleWaiting() {
+    return assembleDue && viewState === 'ok' && !!SR() && !SR().get(mySet) &&
+      performance.now() - assembleSince < ASSEMBLY_WAIT_MS;
+  }
+
+  function maybeAssemble() {
+    if (!assembleDue || screen !== 'conectado') return;
+    const st = mst();
+    const v = V();
+    if (st && st.phase === 'playing') { assembleDue = false; return; }
+    if (performance.now() - assembleSince > ASSEMBLY_LATE_MS) { assembleDue = false; log('cerimônia pulada (o 3D chegou tarde)'); return; }
+    if (!v || viewState !== 'ok' || !lobbyShown || assembleWaiting()) return;
+    assembleDue = false;
+    if (typeof v.playAssembly !== 'function') { log('cerimônia: vista sem playAssembly'); return; }
+    syncLook(); // the sets that will assemble
+    assembling = true;
+    assembleCount++;
+    const seq = ++assembleSeq;
+    const t0 = performance.now();
+    log('cerimônia: montando o tabuleiro');
+    let p;
+    try { p = Promise.resolve(v.playAssembly({ ms: ASSEMBLY_MS })); } catch (e) { p = Promise.reject(e); }
+    const done = (how) => {
+      if (seq !== assembleSeq || !assembling) return;
+      assembling = false;
+      log('cerimônia: ' + how + ' em ' + Math.round(performance.now() - t0) + ' ms');
+      update();
+    };
+    p.then(() => done('fim'), (e) => { console.error(e); done('erro'); });
+    setTimeout(() => done('tempo esgotado'), ASSEMBLY_MS + 2500); // never stuck "assembling"
+  }
+
+  // -- Sound and vibration (F3) ----------------------------------------------------
+  // view3d.onFx gives the instant of each event in the animation; ns.audio
+  // plays the set's voice. Vibration: short on capture, check, mate and at
+  // the end of the ceremony (Android; the iPhone doesn't vibrate).
+
+  const FX_MAX = 40;
+  let fxLog = [];
+
+  function sound(name, setId) {
+    const a = ns.audio;
+    if (!a || typeof a.play !== 'function') return false;
+    try { return !!a.play(name, setId); } catch (e) { console.error(e); return false; }
+  }
+  function buzz(pattern) {
+    try { return ns.native.vibrate(pattern); } catch (e) { return false; }
+  }
+  function fxSet(e) {
+    const s = e && e.set;
+    return typeof s === 'string' ? s : (s && typeof s.id === 'string' ? s.id : null);
+  }
+
+  function onFx(e) {
+    if (!e || typeof e.type !== 'string') return;
+    const set = fxSet(e);
+    fxLog.push({ t: Math.round(performance.now()), type: e.type, set, square: e.square || null, color: e.color || null });
+    if (fxLog.length > FX_MAX) fxLog.splice(0, fxLog.length - FX_MAX);
+    switch (e.type) {
+      case 'land': sound('land', set); break;
+      case 'capture': sound('capture', set); buzz(35); break;
+      case 'check': sound('check', set); buzz([30, 60, 30]); break;
+      case 'mate': sound('mate', set); buzz([50, 90, 180]); break;
+      case 'assemble': sound('assemble', set || mySet); break;
+      case 'assembled': buzz(40); break;
+      default: break; // 'lift': silent
+    }
+  }
+
+  // Sound buttons (lobby and menu ⋯): speaker with waves (on) or a cross.
+  function soundButton(btnId, textId, long) {
+    const a = ns.audio;
+    const off = !a || a.muted;
+    $(btnId).classList.toggle('off', off);
+    $(btnId).disabled = !a;
+    setText(textId, long ? (off ? 'SOM: DESLIGADO' : 'SOM: LIGADO') : 'SOM');
+    $(btnId).setAttribute('aria-label', off ? 'som desligado: tocar para ligar' : 'som ligado: tocar para desligar');
+  }
+
+  function soundClick() {
+    const a = ns.audio;
+    if (!a) return;
+    a.unlock(); // inside the tap
+    a.mute(!a.muted);
+    if (!a.muted) sound('ui', mySet);
+    if (screen === 'jogo') toast(a.muted ? 'SOM DESLIGADO' : 'SOM LIGADO');
     update();
   }
 
@@ -666,14 +1172,24 @@
     runPendingResume();
     if (viewState !== 'loading' || !ns.view3d) return;
     const v = ns.view3d;
-    v.setVisible(screen === 'jogo');
+    v.setVisible(screen === 'jogo' || screen === 'conectado');
     v.onTap(onBoardTap);
+    // F3: sounds/vibration at the instant of each animation event.
+    if (typeof v.onFx === 'function') { try { v.onFx(onFx); } catch (e) { console.error(e); } }
+    // F3: the procedural set and board are always there (stand-ins while a
+    // download runs); the rest starts if COMEÇAR/ENTRAR already asked for it.
+    loadSet(FALLBACK_SET);
+    loadBoard(DEFAULT_BOARD);
+    if (preloadWanted || room()) preload('3D carregado');
+    if (SR() && typeof SR().onChange === 'function') { try { SR().onChange(soon); } catch (e) { console.error(e); } }
+    if (BR() && typeof BR().onChange === 'function') { try { BR().onChange(soon); } catch (e) { console.error(e); } }
     if (typeof v.onViewChange === 'function') v.onViewChange(onViewChange);
     try { if (typeof v.getPreset === 'function' && PRESET_NAME[v.getPreset()]) viewPreset = v.getPreset(); } catch (e) { /* default */ }
     v.mount($('board')).then(() => {
       viewState = 'ok';
       log('vista 3D montada');
       if (screen === 'jogo') { setInsetsNow(); applyView(); }
+      if (screen === 'conectado') { lobbyShown = false; setInsetsNow(); }
       update();
     }, (err) => {
       viewState = 'failed';
@@ -720,10 +1236,22 @@
   // Real heights of the bars, so the board fits between them.
   function setInsetsNow() {
     const v = V();
-    if (!v || screen !== 'jogo') return;
+    if (!v || (screen !== 'jogo' && screen !== 'conectado')) return;
     const H = $('board').clientHeight || window.innerHeight;
-    const top = $('g-top').getBoundingClientRect().bottom;
-    const bottom = H - $('g-bottom').getBoundingClientRect().top;
+    const lobby = screen === 'conectado'; // F3: the lobby's bars
+    let top, bottom;
+    if (lobby) {
+      // Layout boxes, not getBoundingClientRect: the panel slides in with a
+      // CSS transform (lpanel-in, 420 ms), and a measure taken mid-slide (at
+      // show() and +300 ms) framed the board ~140 px too low, with the
+      // player's own back rank hidden behind the panel until the next resize.
+      const t = $('c-top'), p = $('c-panel');
+      top = t.offsetTop + t.offsetHeight;
+      bottom = H - p.offsetTop;
+    } else {
+      top = $('g-top').getBoundingClientRect().bottom;
+      bottom = H - $('g-bottom').getBoundingClientRect().top;
+    }
     if (top > 0 && bottom > 0) v.setInsets({ top: Math.round(top), bottom: Math.round(bottom) });
   }
 
@@ -785,6 +1313,7 @@
   function onMatchStart(e) {
     sheetOpen = false;
     closeDlg();
+    if (assembling && V()) V().skipAnimation(); // F3: the game starts over the ceremony
     applyView();
     if (resumingNow) {
       // match.resume(): the saved game is back, not a new one (no "VOCÊ
@@ -823,6 +1352,7 @@
     const v = V();
     const seq = ++pulseSeq;
     pulseOn = true;
+    sound('turn', setOfColor(mst().myColor)); // F3: discreet
     const done = () => { if (seq === pulseSeq) pulseOn = false; };
     try { Promise.resolve(v.playTurnPulse(mst().myColor)).then(done, done); } catch (e) { console.error(e); done(); }
     return true;
@@ -936,19 +1466,49 @@
     hl.check = st && st.game && st.game.inCheck() ? st.game.kingSquare(st.game.turn()) : null;
     pushHighlights();
     if (e.by === 'peer') ns.native.vibrate(30);
+    // F3: check / mate, read now (the game may move on before the animation
+    // lands). The king in check is the side to move after this move.
+    const g = st && st.game;
+    let res = null;
+    try { res = g ? g.result() : null; } catch (err) { res = null; }
+    const mate = !!(info.check && res && res.reason === 'mate');
+    const kingSq = info.check && g ? g.kingSquare(other(info.color)) : null;
     const v = V();
     if (v) {
       const gen = posGen;
+      const t0 = performance.now();
       animating++;
       Promise.resolve(v.animateMove(info)).then((ok) => {
-        animating = Math.max(0, animating - 1);
         // false without a setPos since = the view could not play it (no piece
         // on `from`): put it back in line with the game.
-        if (ok === false && gen === posGen) { log('vista fora de sincronia: reposicionando'); setPos(); }
+        if (ok === false && gen === posGen) {
+          animating = Math.max(0, animating - 1);
+          log('vista fora de sincronia: reposicionando');
+          setPos();
+          update();
+          return;
+        }
         // The opponent's move landed and nothing repositioned the board since
         // (a sync would have): now it is my turn on the board too.
-        else if (e.by === 'peer' && gen === posGen && animating === 0) firePulse();
-        update();
+        const after = () => {
+          if (e.by === 'peer' && gen === posGen && animating === 0) firePulse();
+          update();
+        };
+        // Check / mate on the board (both phones). If a tap skipped this move,
+        // the king's reaction is skipped too: it goes straight to its final
+        // pose (a mated king lies down, same as a skip during playMate) and
+        // view3d fires only its 'check' / 'mate' event (sound + vibration),
+        // so the end card comes at once and the board looks the same either way.
+        if (kingSq && gen === posGen) {
+          const p = playKing(mate, kingSq, info.color); // counts in `animating` itself
+          if (skipAt >= t0) { try { v.skipAnimation(); } catch (err) { console.error(err); } }
+          animating = Math.max(0, animating - 1);
+          p.then(after);
+        } else {
+          animating = Math.max(0, animating - 1);
+          if (kingSq) sound(mate ? 'mate' : 'check', setOfColor(other(info.color)));
+          after();
+        }
       }, (err) => {
         animating = Math.max(0, animating - 1);
         console.error(err);
@@ -957,6 +1517,33 @@
       });
     }
     update();
+  }
+
+  // view3d.playCheck(kingSquare) / playMate(kingSquare, winnerColor): the
+  // king's own reaction, in the style of its set. Counted in `animating`
+  // (taps skip it, the end card waits for the mate). A view without them, or
+  // one that never resolves, doesn't hold anything (sound only / watchdog).
+  const KING_WATCHDOG_MS = { check: 3000, mate: 6000 };
+  let skipAt = -1; // performance.now() of the last tap that skipped an animation
+
+  function playKing(mate, sq, winner) {
+    const v = V();
+    const fn = v && (mate ? v.playMate : v.playCheck);
+    if (typeof fn !== 'function') return Promise.resolve();
+    animating++;
+    let p;
+    try { p = Promise.resolve(mate ? v.playMate(sq, winner) : v.playCheck(sq)); } catch (err) { console.error(err); p = Promise.resolve(); }
+    let ended = false;
+    return new Promise((resolve) => {
+      const end = () => {
+        if (ended) return;
+        ended = true;
+        animating = Math.max(0, animating - 1);
+        resolve();
+      };
+      p.then(end, (err) => { console.error(err); end(); });
+      setTimeout(end, mate ? KING_WATCHDOG_MS.mate : KING_WATCHDOG_MS.check);
+    });
   }
 
   function onMatchSync(p) {
@@ -1015,10 +1602,11 @@
   // ~38x22 px, half hidden behind the pawn that is about to promote: a tap
   // there used to hit the pawn and re-select it.
   function onBoardTap(t) {
+    if (screen !== 'jogo') { lastTap = { ignored: 'fora da partida' }; return; } // lobby: the ceremony skips on pointerdown
     noteBoardTouch(t);
-    if (screen !== 'jogo' || promo || sheetOpen || dlgOpen() || histOpen) { lastTap = { ignored: 'tela/diálogo' }; return; }
+    if (promo || sheetOpen || dlgOpen() || histOpen) { lastTap = { ignored: 'tela/diálogo' }; return; }
     const v = V();
-    if (animating > 0 && v) { v.skipAnimation(); lastTap = { ignored: 'animação pulada' }; return; }
+    if (animating > 0 && v) { v.skipAnimation(); skipAt = performance.now(); lastTap = { ignored: 'animação pulada' }; return; }
     // The turn pulse never holds a tap back: it just ends.
     if (pulseOn && v) v.skipAnimation();
     if (!ns.match || !ns.match.canPlay()) { if (sel) clearSel(); lastTap = { ignored: 'não é a sua vez' }; return; }
@@ -1398,6 +1986,7 @@
       $('m-tilt').disabled = !tiltState;
       setText('m-tilt', tiltLabel(tiltState));
       toggle('m-recal', !!(tiltState && tiltState.listening));
+      soundButton('m-sound', 'm-sound-text', true);
       setText('m-leave', playing ? 'SAIR DA PARTIDA' : 'VOLTAR À SALA');
       setText('m-note', !playing ? '' : st.drawOffer && st.drawOffer.from === 'me'
         ? 'empate oferecido: esperando ' + pName
@@ -1785,6 +2374,11 @@
     const plies = Math.max(0, Number(r.plies) || 0);
     const moves = Math.ceil(plies / 2);
     li.appendChild(div('h4', moves + (moves === 1 ? ' lance' : ' lances') + ' · ' + mmss(r.duration_s)));
+    // F3: the sets of the game (white × black), when known.
+    if (r.white_set && r.black_set) {
+      const sl = listOf(SR(), FB_SETS);
+      li.appendChild(div('hsets', 'peças: ' + nameOf(sl, String(r.white_set)).toLowerCase() + ' × ' + nameOf(sl, String(r.black_set)).toLowerCase()));
+    }
     return li;
   }
 
@@ -1902,6 +2496,13 @@
     if (ns.history && typeof ns.history.status === 'function') {
       try { lines.push('histórico: ' + JSON.stringify(ns.history.status())); } catch (e) { /* optional */ }
     } else lines.push('histórico: ' + (ns.history ? 'carregado' : 'src/history.js AUSENTE'));
+    // F3
+    const mpx = room();
+    lines.push('lobby: set ' + mySet + ' (' + setStat(mySet).state + ' ' + pctOf(setStat(mySet)) + '%) · tabuleiro ' + myBoard +
+      ' (' + boardStat(myBoard).state + ') · ' + (mix === 'meu' ? 'tudo no meu set' : 'outro no set dele') +
+      ' · ld ' + loadedPct(neededSets()) + ' · outro ' + (mpx && mpx.peer ? (mpx.peer.set || '-') + '/' + (mpx.peer.ld == null ? '-' : mpx.peer.ld) : '-') +
+      ' · vista ' + (lookSets || '-') + ' + ' + (lookBoard || '-') + ' · cerimônia ' + (assembling ? 'TOCANDO' : assembleDue ? 'pendente' : assembleCount + 'x'));
+    if (ns.audio && typeof ns.audio.state === 'function') { try { lines.push('som: ' + JSON.stringify(ns.audio.state())); } catch (e) { /* optional */ } }
     const tilt = ns.ready && ns.view3d ? ns.view3d.tilt.state() : null;
     lines.push('3D: ' + (ns.ready ? 'carregado' + (ns.loadMs != null ? ' em ' + ns.loadMs + ' ms' : '') : (loadFailed ? 'FALHOU' : 'carregando')) +
       ' · vista ' + viewState + (viewErr ? ' (' + viewErr + ')' : '') + ' · animando ' + animating +
@@ -1985,7 +2586,7 @@
     $('h-close').addEventListener('click', closeHist);
     $('h-retry').addEventListener('click', () => { log('HISTÓRICO: tentar de novo'); flushHistory(); loadHist(); });
     $('l-abandon').addEventListener('click', abandonAsk);
-    $('b-enter').addEventListener('click', () => askName('guest', 'convite'));
+    $('b-enter').addEventListener('click', () => { preload('ENTRAR'); askName('guest', 'convite'); });
     $('f-name').addEventListener('submit', confirmName);
     $('b-nfc').addEventListener('click', () => { log('LIGAR NFC'); ns.native.openNfcSettings(); });
     $('b-vib').addEventListener('click', vibrate);
@@ -1996,8 +2597,24 @@
       if (screen === 'conectado') leaveRoom(); else back();
     }));
 
-    // CONECTADO: PRONTO.
+    // CONECTADO (lobby): PRONTO, carousels, mix, sound.
     $('b-ready').addEventListener('click', readyClick);
+    $('c-set-prev').addEventListener('click', () => cycle('set', -1));
+    $('c-set-next').addEventListener('click', () => cycle('set', 1));
+    $('c-board-prev').addEventListener('click', () => cycle('board', -1));
+    $('c-board-next').addEventListener('click', () => cycle('board', 1));
+    $('c-set').querySelector('.car-mid').addEventListener('click', () => { if (setStat(mySet).state === 'error') retryLoad('set', mySet); });
+    $('c-board').querySelector('.car-mid').addEventListener('click', () => { if (boardStat(myBoard).state === 'error') retryLoad('tabuleiro', myBoard); });
+    $('c-mix-dele').addEventListener('click', () => setMix('dele'));
+    $('c-mix-meu').addEventListener('click', () => setMix('meu'));
+    $('c-sound').addEventListener('click', soundClick);
+    $('m-sound').addEventListener('click', soundClick);
+    // A touch anywhere skips the ceremony (PRONTO etc. still work).
+    window.addEventListener('pointerdown', () => {
+      if (assembling && V()) { V().skipAnimation(); log('cerimônia pulada por toque'); }
+    }, true);
+    // F3: the host's start waits for the sets (ns.match.startGate).
+    if (ns.match) ns.match.startGate = startGate;
 
     // JOGO: menu ⋯, dialogs, promotion, end, connection lost.
     $('g-menu').addEventListener('click', openSheet);
@@ -2056,7 +2673,12 @@
     $('board').addEventListener('webglcontextlost', () => log('WebGL: contexto perdido'));
     $('board').addEventListener('webglcontextrestored', () => {
       log('WebGL: contexto de volta: reposicionando pela partida');
-      setTimeout(() => { if (screen === 'jogo') { applyView(); update(); } }, 0);
+      setTimeout(() => {
+        lookSets = ''; lookBoard = ''; // F3: put the sets/board back too
+        if (screen === 'jogo') applyView();
+        if (screen === 'conectado') lobbyShown = false;
+        update();
+      }, 0);
     });
 
     // three.js + chess.js + view (src/bridge.js, an ES module that runs after
@@ -2153,7 +2775,26 @@
       resumeState() { return { resumeWait: resumeWait ? { ...resumeWait } : null, lostShown, inviting: invitingInGame }; },
       hist() { return { open: histOpen, loading: histLoading, rows: $('h-list').children.length, status: $('h-status').textContent, score: $('h-score').textContent }; },
       openHist() { openHist(); return true; },
-      endScore() { return $('e-score').classList.contains('hidden') ? null : $('e-score').textContent; }
+      endScore() { return $('e-score').classList.contains('hidden') ? null : $('e-score').textContent; },
+      // F3
+      lobby() {
+        const mp = room();
+        return {
+          set: mySet, board: myBoard, mix, need: neededSets(), ld: loadedPct(neededSets()), gate: startGate(),
+          setStatus: setStat(mySet), boardStatus: boardStat(myBoard),
+          peerSet: mp && mp.peer ? mp.peer.set || null : null, peerLd: mp && mp.peer ? mp.peer.ld : null,
+          look: lookSets, lookBoard, assembling, assembleDue, assembleCount, lobbyShown,
+          ready: $('b-ready').textContent, readyDisabled: $('b-ready').disabled,
+          peerStatus: $('c-peer-ready').textContent, intro: !$('c-intro').classList.contains('hidden')
+        };
+      },
+      // Same path as the carousel buttons (refused while PRONTO, like them).
+      setSet(id) { const l = listOf(SR(), FB_SETS); for (let i = 0; i < l.length && mySet !== id; i++) cycle('set', 1); return mySet === id; },
+      setBoard(id) { const l = listOf(BR(), FB_BOARDS); for (let i = 0; i < l.length && myBoard !== id; i++) cycle('board', 1); return myBoard === id; },
+      setMix(m) { setMix(m); return mix; },
+      fx() { return fxLog.slice(); },
+      audio() { return ns.audio && ns.audio.state ? ns.audio.state() : null; },
+      animating() { return animating; }
     };
     log('?dev: window.Xadrez.debug ligado');
   }

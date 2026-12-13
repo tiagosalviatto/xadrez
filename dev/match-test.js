@@ -13,6 +13,9 @@
   //     -> Promise<{passed, failed, details}>
   // Scenarios 1-20 use a fake room (match.js + rules.js only); 21-32 (F2)
   // run the real net/room/match/store/history over a fake Supabase socket.
+  // 33-37 (F3, PROTO 4): sets in the lobby ({set, ld}) and in the start,
+  // saved and resumed with the game, in the history, the UI's start gate,
+  // and a PROTO 3 page refused by a PROTO 4 one (both ways).
 
   const TICK = 0.25;
 
@@ -79,7 +82,7 @@
       mp: {
         role: side, code: 'TESTE1', name,
         peer: { id: side === 'host' ? 'GUESTID1' : 'HOSTID01', nonce: 'PAGE01', name: side === 'host' ? 'Convidado' : 'Anfitriao', ready: false, lg: null },
-        lost: false, peerLeft: false, ready: false, lg: null
+        lost: false, peerLeft: false, ready: false, lg: null, set: null, ld: null
       },
       lobbyT: 0,
       send(ev, payload) { if (!r.mp.peer) return false; return bus.send(side, ev, payload); },
@@ -95,12 +98,22 @@
       },
       sendLobby() {
         r.lobbyT = 0;
-        bus.send(side, 'lobby', { name: r.mp.name, ready: r.mp.ready, lg: r.mp.lg });
+        const p = { name: r.mp.name, ready: r.mp.ready, lg: r.mp.lg };
+        if (r.mp.set) p.set = r.mp.set;
+        if (r.mp.ld != null) p.ld = r.mp.ld;
+        bus.send(side, 'lobby', p);
+      },
+      setLobbyInfo(info) { // F3, like room.js (without the "send at once" rule)
+        if (info.set !== undefined) r.mp.set = info.set;
+        if (info.ld !== undefined) r.mp.ld = info.ld;
+        return true;
       },
       deliver(ev, p) {
         if (ev === 'lobby') {
           r.mp.peer.ready = !!p.ready;
           r.mp.peer.lg = typeof p.lg === 'string' ? p.lg : null;
+          r.mp.peer.set = typeof p.set === 'string' ? p.set : null;
+          r.mp.peer.ld = typeof p.ld === 'number' ? p.ld : null;
           if (p.name) r.mp.peer.name = p.name;
           return;
         }
@@ -1410,6 +1423,161 @@
     expect(playFS(W, () => [S.H, N], SCHOLAR), 'fim');
     bothFS(S.H, N, { winner: 'w', reason: 'mate' });
     return sumFS(W, S.H, N);
+  });
+
+  // ================================================================================
+  // -- F3 (PROTO 4): sets ----------------------------------------------------------
+  // ================================================================================
+
+  // The set each player sees for each color: the player's own set goes with
+  // the color it got (host -> its color).
+  function setsOf(side) { const s = side.match.state; return s.sets ? { w: s.sets.w, b: s.sets.b } : null; }
+  function byColor(c1, set1, set2) { return c1 === 'w' ? { w: set1, b: set2 } : { w: set2, b: set1 }; }
+
+  scenario('33 F3: sets no start seguem a cor de cada jogador (2 partidas, rede ruim)', (env) => {
+    const P = makePair(env, LOSSY, 33);
+    P.host.room.setLobbyInfo({ set: 'classico', ld: 100 });
+    P.guest.room.setLobbyInfo({ set: 'brinquedo', ld: 100 });
+    // The lobby (1 s, lossy) carries the choices.
+    expect(P.until(() => P.host.room.mp.peer.set === 'brinquedo', 200), 'anfitrião não viu o set do convidado: ' + P.host.room.mp.peer.set);
+    expect(startGame(P), '1a partida não começou');
+    const hc = P.host.match.state.myColor;
+    const want = byColor(hc, 'classico', 'brinquedo');
+    eq(setsOf(P.host), want, 'sets do anfitrião');
+    eq(setsOf(P.guest), want, 'sets do convidado');
+    eq(P.guest.ev.start[0].sets, want, 'evento start do convidado');
+    eq(P.host.ev.start[0].sets, want, 'evento start do anfitrião');
+    expect(playScript(P, SCHOLAR), '1a: ' + summary(P));
+    expect(P.host.match.backToRoom() && P.guest.match.backToRoom(), 'backToRoom');
+    // Rematch: the colors swap, each set stays with its player. The guest
+    // switches to the classic set meanwhile.
+    P.guest.room.setLobbyInfo({ set: 'classico' });
+    expect(P.until(() => P.host.room.mp.peer.set === 'classico', 200), 'troca de set do convidado não chegou');
+    expect(startGame(P), '2a partida não começou');
+    expect(P.host.match.state.myColor !== hc, 'cores não trocaram');
+    eq(setsOf(P.host), { w: 'classico', b: 'classico' }, 'sets da 2a');
+    eq(setsOf(P.guest), setsOf(P.host), 'sets da 2a (convidado)');
+    return '1a ' + JSON.stringify(want) + '; 2a ' + JSON.stringify(setsOf(P.host)) + '; ' + summary(P);
+  });
+
+  scenario('34 F3: startGate segura o start do anfitrião até os sets carregarem; start sem sets = padrão', (env) => {
+    const P = makePair(env, {}, 34);
+    let open = false;
+    P.host.match.startGate = () => open;
+    P.host.room.setLobbyInfo({ set: 'brinquedo' });
+    P.guest.room.setLobbyInfo({ set: 'brinquedo' });
+    P.host.match.setReady(true);
+    P.guest.match.setReady(true);
+    P.tick(30);
+    expect(P.host.match.state.phase === 'ready' && P.guest.match.state.phase === 'ready', 'começou com o portão fechado: ' + P.host.match.state.phase);
+    open = true;
+    expect(P.until(() => P.host.match.state.phase === 'playing' && P.guest.match.state.phase === 'playing', 200), 'não começou com o portão aberto');
+    eq(setsOf(P.guest), { w: 'brinquedo', b: 'brinquedo' }, 'sets');
+    // A start from an older page (no sets): the default set for both, never undefined.
+    const Q = makePair(env, {}, 341);
+    Q.host.match.setReady(true); Q.guest.match.setReady(true);
+    const send = Q.bus.send;
+    Q.bus.send = (f, ev, p) => { if (ev === 'start') { p = Object.assign({}, p); delete p.sets; } return send(f, ev, p); };
+    expect(Q.until(() => Q.guest.match.state.phase === 'playing', 200), 'start sem sets não começou');
+    eq(setsOf(Q.guest), { w: 'classico', b: 'classico' }, 'start sem sets');
+    eq(setsOf(Q.host), { w: 'classico', b: 'classico' }, 'anfitrião sem set anunciado');
+    return 'portão ok; sem sets -> ' + JSON.stringify(setsOf(Q.guest));
+  });
+
+  scenario('35 F3: lobby leva {set, ld} pelo room.js real; histórico grava white_set/black_set', async (env) => {
+    const W = makeWorld(env, 35);
+    const S = pairFS(W, env);
+    S.H.room.setLobbyInfo({ set: 'classico', ld: 40 });
+    S.G.room.setLobbyInfo({ set: 'brinquedo', ld: 100 });
+    // A new set goes at once (one latency), not with the next 1 s lobby.
+    W.run(120);
+    expect(S.G.room.mp.peer.set === 'classico' && S.H.room.mp.peer.set === 'brinquedo', 'set não chegou na hora: ' + S.G.room.mp.peer.set + '/' + S.H.room.mp.peer.set);
+    W.run(1200);
+    expect(S.G.room.mp.peer.ld === 40 && S.H.room.mp.peer.ld === 100, 'ld: ' + S.G.room.mp.peer.ld + '/' + S.H.room.mp.peer.ld);
+    S.H.room.setLobbyInfo({ ld: 70 });
+    W.run(120);
+    expect(S.G.room.mp.peer.ld === 40, 'ld abaixo de 100 não devia ir na hora');
+    W.run(1200);
+    expect(S.G.room.mp.peer.ld === 70, 'ld 70 não chegou com o lobby');
+    S.H.room.setLobbyInfo({ ld: 100 });
+    W.run(120);
+    expect(S.G.room.mp.peer.ld === 100, 'ld 100 não foi na hora');
+    // Garbage from the wire is dropped.
+    S.G.room.setLobbyInfo({ set: 'X Y', ld: 'muito' });
+    W.run(1200);
+    expect(S.H.room.mp.peer.set === null && S.H.room.mp.peer.ld === null, 'lixo aceito: ' + S.H.room.mp.peer.set + '/' + S.H.room.mp.peer.ld);
+    S.G.room.setLobbyInfo({ set: 'brinquedo', ld: 100 });
+    W.run(1200);
+    expect(startFS(W, S.H, S.G), 'partida não começou');
+    const want = byColor(S.H.match.state.myColor, 'classico', 'brinquedo');
+    eq(setsOf(S.H), want, 'sets (anfitrião)');
+    eq(setsOf(S.G), want, 'sets (convidado)');
+    expect(playFS(W, () => [S.H, S.G], SCHOLAR), 'partida: ' + sumFS(W, S.H, S.G));
+    await drain();
+    const q = S.H.hist.pending();
+    expect(q.length === 1 && q[0].white_set === want.w && q[0].black_set === want.b, 'histórico sem os sets: ' + JSON.stringify(q.map(r => [r.white_set, r.black_set])));
+    const c = S.G.hist.cached().find(r => r.gid === S.H.match.state.gid);
+    expect(c && c.white_set === want.w && c.black_set === want.b, 'cache do convidado sem os sets');
+    return JSON.stringify(want) + ' · ' + sumFS(W, S.H, S.G);
+  });
+
+  scenario('36 F3: retomada guarda os sets (anfitrião morto e convidado em aba nova); save da 0.3 sem sets = padrão', async (env) => {
+    const W = makeWorld(env, 36);
+    const S = pairFS(W, env);
+    S.H.room.setLobbyInfo({ set: 'brinquedo', ld: 100 });
+    S.G.room.setLobbyInfo({ set: 'classico', ld: 100 });
+    W.run(1500);
+    expect(startFS(W, S.H, S.G), 'partida não começou');
+    const want = setsOf(S.H);
+    expect(want.w !== want.b, 'sets iguais: ' + JSON.stringify(want));
+    expect(playFS(W, () => [S.H, S.G], SCHOLAR.slice(0, 3)), 'início');
+    eq(S.H.match.savedGame().sets, want, 'save do anfitrião');
+    eq(S.G.match.savedGame().sets, want, 'save do convidado');
+    S.H.kill();
+    W.run(12000);
+    const R = resumePage(W, env, S.hostDev, makeTab());
+    expect(R.ok, 'resume do anfitrião');
+    eq(setsOf(R.p), want, 'sets no anfitrião retomado');
+    eq(R.p.ev.start[0].sets, want, 'start {resumed} sem sets');
+    expect(W.until(() => convFS(R.p, S.G) && R.p.ev.resumed.length && quietFS(S.G), 30000), 'não retomou: ' + sumFS(W, R.p, S.G));
+    // The guest's tab is gone; the link opens in a new tab (new id, same device).
+    S.G.kill();
+    const G2r = resumePage(W, env, S.guestDev, makeTab());
+    expect(G2r.ok, 'resume do convidado');
+    eq(setsOf(G2r.p), want, 'sets no convidado retomado');
+    expect(W.until(() => convFS(R.p, G2r.p) && quietFS(G2r.p) && G2r.p.ev.resumed.length, 40000), 'convidado não voltou: ' + sumFS(W, R.p, G2r.p));
+    expect(playFS(W, () => [R.p, G2r.p], SCHOLAR), 'fim');
+    await drain();
+    const q = R.p.hist.pending();
+    expect(q.length === 1 && q[0].white_set === want.w && q[0].black_set === want.b, 'histórico depois da retomada: ' + JSON.stringify(q.map(r => [r.white_set, r.black_set])));
+    // A game saved by 0.3-f2 (no sets field) still resumes, with the default set.
+    const dev = makeDevice('velho', APK_UA);
+    const old = { v: 1, code: 'PASSAD', role: 'host', gid: '1.old', white: 'host', names: { w: 'Ana', b: 'Bia' }, myColor: 'w',
+      moves: ['e2e4'], result: null, startedAt: W.now() - 60000, savedAt: W.now() - 30000, peerName: 'Bia', peerId: null };
+    dev.ls.setItem('xadrez-partida', JSON.stringify(old));
+    const O = resumePage(W, env, dev, makeTab());
+    expect(O.ok, 'save da 0.3 não retomou');
+    eq(setsOf(O.p), { w: 'classico', b: 'classico' }, 'save sem sets');
+    return JSON.stringify(want) + ' · ' + sumFS(W, R.p, G2r.p);
+  });
+
+  scenario('37 F3: PROTO 3 x PROTO 4 não pareiam (nos dois sentidos)', async (env) => {
+    const old = Object.assign({}, env, { configSrc: env.configSrc.replace(/PROTO:\s*4\b/, 'PROTO: 3') });
+    expect(old.configSrc !== env.configSrc, 'config.js sem PROTO: 4');
+    const out = [];
+    for (const [hEnv, gEnv, tag] of [[env, old, 'anfitrião 4, convidado 3'], [old, env, 'anfitrião 3, convidado 4']]) {
+      const W = makeWorld(env, 37);
+      const H = makePage(W, hEnv, makeDevice('poco', APK_UA), {});
+      const G = makePage(W, gEnv, makeDevice('iphone', IOS_UA), {});
+      H.room.host('Ana');
+      G.room.join(H.room.mp.code, 'Bia');
+      W.run(8000);
+      expect(!H.room.mp.peer && !G.room.mp.peer, tag + ': pareou');
+      expect(G.room.mp.error === 'version', tag + ': convidado sem erro de versão (' + G.room.mp.error + ')');
+      expect(H.room.mp.verRejects >= 1, tag + ': anfitrião não contou a recusa');
+      out.push(tag + ': recusado (' + H.room.mp.verRejects + ' hellos)');
+    }
+    return out.join('; ');
   });
 
   async function run(env) {

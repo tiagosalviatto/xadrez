@@ -14,7 +14,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createRig, FIT, LIMITS, PRESETS } from './camera.js?v=f1b';
+import { createRig, FIT, LIMITS, PRESETS } from './camera.js?v=f3a';
 
 // Kept for the bench / console (the numbers now live in camera.js).
 export const CAMERA = Object.freeze({
@@ -59,7 +59,7 @@ export function createStage(canvas, hooks = {}) {
   let disposed = false;
   let rafPending = false;
   let rafId = 0;
-  const stats = { frames: 0, lost: 0, restored: 0 };
+  const stats = { frames: 0, lost: 0, restored: 0, renderMs: 0, lastRenderMs: 0 };   // renderMs: CPU time inside render(), summed
 
   // ---------------------------------------------------------------- scene
 
@@ -112,7 +112,10 @@ export function createStage(canvas, hooks = {}) {
       console.error('[view3d] onFrame:', err);
     }
     if (visible && !lost && scene && view.W > 0) {
+      const t = performance.now();
       renderer.render(scene, camera);
+      stats.lastRenderMs = performance.now() - t;
+      stats.renderMs += stats.lastRenderMs;
       stats.frames++;
     }
     if (more && visible) requestRender();
