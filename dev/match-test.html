@@ -24,22 +24,30 @@
          duplicates, delays and reorders messages (fixed seed). The scripts
          are fetched as text and run twice, each with its own window.Xadrez,
          so it needs to be served over http (python -m http.server at the
-         repo root, then open /dev/match-test.html). -->
+         repo root, then open /dev/match-test.html).
+         F2 (scenarios 21-29): the real net/room/match/store/history run as
+         separate "pages" over a fake Supabase socket, with a simulated clock
+         (an app killed, a tab reloaded or reopened, 10 min lost) and a fake
+         PostgREST for the history queue. -->
     <div id="summary">rodando...</div>
     <p>protocolo da partida (src/match.js) e regras (src/rules.js) sem rede · resultado também em window.__matchTest</p>
     <ul id="list"></ul>
   </main>
-  <script src="match-test.js?v=f1a"></script>
+  <script src="match-test.js?v=f2a"></script>
   <script type="module">
     import { Chess } from '../vendor/chess-1.4.0.js';
     const list = document.getElementById('list');
     const text = (u) => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.text(); });
     try {
-      const [rulesSrc, matchSrc] = await Promise.all([text('../src/rules.js?v=f1a'), text('../src/match.js?v=f1a')]);
-      const res = await window.MatchTest.run({
-        Chess, rulesSrc, matchSrc,
+      const files = ['rules', 'match', 'config', 'store', 'history', 'net', 'room'];
+      const src = await Promise.all(files.map(f => text('../src/' + f + '.js?v=f2a')));
+      const env = {};
+      files.forEach((f, i) => { env[f + 'Src'] = src[i]; });
+      const only = new URLSearchParams(location.search).get('only'); // e.g. ?only=2 (scenarios starting with "2")
+      const res = await window.MatchTest.run(Object.assign(env, {
+        Chess, only: only || undefined,
         onResult: (d, partial) => window.MatchTest.render(partial, list)
-      });
+      }));
       window.__matchTest = res;
       window.MatchTest.render(res, list);
     } catch (e) {

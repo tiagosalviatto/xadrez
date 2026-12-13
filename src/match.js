@@ -26,11 +26,32 @@
   // ends it. One offer per ply.
   //
   // Driven by update(dt) from the logic tick (src/tick.js, 250 ms). Uses
-  // only ns.room's API (mp, send, subscribe, setReady), so dev/match-test.js
-  // can run two of these against an in-memory network.
+  // only ns.room's API (mp, send, subscribe, setReady, setGame), so
+  // dev/match-test.js can run two of these against an in-memory network.
+  //
+  // F2, persistence and resume. Each side saves the game in localStorage
+  // ('xadrez-partida', see persist()) BEFORE sending mv/ack/start/sack, and
+  // whenever the result changes. savedGame() returns it while it can be
+  // resumed (not over, saved < 24 h ago); resume(saved) restores it into the
+  // room of the same code (host: room.host(name, code); guest:
+  // room.join(code, name, {auto:true})) and fires 'start' {resumed:true} +
+  // 'sync'. The room carries {gid, ply} in hello/welcome (room.setGame) so
+  // the two pages find each other again; the host then re-sends start + st
+  // and both fire 'resumed' {by: side that came back}. The host's record
+  // stays the truth: it takes at most ONE move from the guest (the pending
+  // one, re-sent from the guest's outbox), anything else is answered with st.
+  // After 10 min without the partner, abandon() ends the game with no result
+  // (reason 'abandoned'), also told to the partner ('abandon', reliable).
+  // The host records every finished game in ns.history (Supabase queue);
+  // the guest only keeps it in the local cache (ns.history.remember).
 
   const RESEND = 1;        // s between re-sends of an unacknowledged message
-  const REASONS = ['mate', 'stalemate', 'insufficient', 'threefold', 'fifty', 'resign', 'agreement'];
+  const REASONS = ['mate', 'stalemate', 'insufficient', 'threefold', 'fifty', 'resign', 'agreement', 'abandoned'];
+  const SAVE_KEY = 'partida';          // localStorage 'xadrez-partida' (ns.store adds the prefix)
+  const SAVE_V = 1;                    // format of the saved game
+  const SAVE_MAX_MS = 24 * 3600 * 1000; // older saved games don't resume
+  const ABANDON_AFTER = 600;           // s without the partner before abandon() (ENCERRAR SEM RESULTADO)
+  const SETS = { w: 'brinquedo', b: 'brinquedo' }; // F3 brings the set choice; history records these
 
   const state = {
     phase: 'idle',       // idle | ready | playing | ended
@@ -43,7 +64,8 @@
     drawOffer: null,     // null | { from: 'me'|'peer', ply }
     pending: false,      // my last move not acknowledged yet
     meReady: false,
-    peerReady: false
+    peerReady: false,
+    startedAt: 0         // ms (Date.now) when the game started (host's clock)
   };
 
   const handlers = Object.create(null);
@@ -61,6 +83,13 @@
   let wasLost = false;
   let peerKey = null;      // host: guest id:page, to notice a reloaded guest
   let subscribed = false;
+  // F2
+  let gamePeerId = null;   // host: clientId of this game's guest (it may claim the seat back)
+  let resumeWait = false;  // host: resumed, waiting for the guest to come back
+  let resumeBy = null;     // guest: 'guest' (I resumed) | 'host' (its new page welcomed me): 'resumed' on the next st
+  let pendingBuild = null; // resumed moves waiting for ns.Chess (src/bridge.js still loading)
+  let awaySince = 0;       // Date.now() since the partner is missing during a game (0 = here)
+  let recordedGid = null;  // gid already given to ns.history (once per game)
 
   function log(msg) { if (ns.diag) ns.diag.log(msg); }
   function rng() { return (ns.match && typeof ns.match.rng === 'function') ? ns.match.rng() : Math.random(); }
@@ -70,6 +99,9 @@
   function isHost() { return role() === 'host'; }
   function other(c) { return c === 'w' ? 'b' : 'w'; }
   function gidN(g) { const n = parseInt(String(g || '').split('.')[0], 10); return n > 0 ? n : 0; }
+  function now() { return Date.now(); }
+  function plyColor(n) { return n % 2 === 1 ? 'w' : 'b'; } // who made ply n (1-based)
+  function curMoves() { return state.game ? state.game.moves() : (pendingBuild ? pendingBuild.slice() : []); }
 
   function emit(type, data) {
     const list = handlers[type];
@@ -138,7 +170,186 @@
     unqueueWhere(o => o.ev === 'offer');
     if (state.phase === 'playing') state.phase = 'ended';
     log('fim da partida: ' + result.reason + (result.winner ? ' (vencem ' + (result.winner === 'w' ? 'brancas' : 'pretas') + ')' : ''));
+    persist();
+    toHistory();
     emit('end', { result });
+  }
+
+  // -- Persistence (F2) --------------------------------------------------------
+
+  function storage() {
+    const st = ns.store;
+    if (!st || typeof st.getJSON !== 'function') return null;
+    // Not inside iframes (dev/duo.html): two frames share one localStorage
+    // and would overwrite each other's game (net.js keeps no clientId there either).
+    try { if (window.top !== window) return null; } catch (e) { return null; }
+    return st;
+  }
+
+  function isCodeLike(c) {
+    if (ns.net && typeof ns.net.isCode === 'function') return ns.net.isCode(c);
+    return typeof c === 'string' && /^[A-Z0-9]{6}$/.test(c);
+  }
+
+  function validSaved(s) {
+    if (!s || typeof s !== 'object' || s.v !== SAVE_V) return null;
+    if (typeof s.gid !== 'string' || !s.gid || (s.role !== 'host' && s.role !== 'guest') || !isCodeLike(s.code)) return null;
+    if (s.white !== 'host' && s.white !== 'guest') return null;
+    if (s.myColor !== 'w' && s.myColor !== 'b') return null;
+    if (!s.names || typeof s.names !== 'object' || !Array.isArray(s.moves)) return null;
+    const isUci = ns.rules && typeof ns.rules.isUci === 'function' ? ns.rules.isUci : (u) => typeof u === 'string';
+    if (!s.moves.every(isUci)) return null;
+    if (!(typeof s.savedAt === 'number' && s.savedAt > 0)) return null;
+    if (s.result != null && validResult(s.result) === undefined) return null;
+    return s;
+  }
+
+  function readSaved() {
+    const st = storage();
+    return st ? validSaved(st.getJSON(SAVE_KEY, null)) : null;
+  }
+
+  // Saves the current game ('xadrez-partida'). Called before every mv / ack /
+  // start / sack and whenever the result changes. A guest's result that
+  // depends on its own unacknowledged move (e.g. its mating move) is not
+  // saved yet: on a reload the move is re-sent and the result comes back.
+  function persist() {
+    const st = storage();
+    const m = mp();
+    if (!st || !m || m.displaced || !state.gid || !state.names || !state.myColor) return false;
+    const host = m.role === 'host';
+    const peerName = state.names[other(state.myColor)] || (m.peer && m.peer.name) || '';
+    const rec = {
+      v: SAVE_V,
+      code: m.code,
+      role: m.role,
+      gid: state.gid,
+      white: state.white,
+      names: { w: state.names.w, b: state.names.b },
+      myColor: state.myColor,
+      moves: curMoves(),
+      result: state.result && (host || !state.pending) ? { winner: state.result.winner, reason: state.result.reason } : null,
+      startedAt: state.startedAt || now(),
+      savedAt: now(),
+      peerName,
+      peerId: host ? gamePeerId : ((m.peer && m.peer.id) || null)
+    };
+    return st.setJSON(SAVE_KEY, rec);
+  }
+
+  // The game this device can resume: saved, not over, saved < 24 h ago.
+  // A host's game that expired unfinished goes to the history as abandoned
+  // (once: the saved copy is marked).
+  function savedGame() {
+    const s = readSaved();
+    if (!s || s.result) return null;
+    if (now() - s.savedAt < SAVE_MAX_MS) return JSON.parse(JSON.stringify(s));
+    if (s.role === 'host') {
+      recordSaved(s, { winner: null, reason: 'abandoned' });
+      const st = storage();
+      if (st) st.setJSON(SAVE_KEY, Object.assign({}, s, { result: { winner: null, reason: 'abandoned' } }));
+    }
+    return null;
+  }
+
+  // JOGAR COM ALGUÉM over a saved game. The host's unfinished game (with at
+  // least one move) goes to the history as abandoned, ended at its last save.
+  function discardSaved() {
+    const s = readSaved();
+    if (s && s.role === 'host' && !s.result && s.moves.length > 0) recordSaved(s, { winner: null, reason: 'abandoned' });
+    const st = storage();
+    if (st) st.setJSON(SAVE_KEY, null);
+    return !!s;
+  }
+
+  // -- History (F2) -------------------------------------------------------------
+
+  function iso(ms) { try { return new Date(ms).toISOString(); } catch (e) { return new Date().toISOString(); } }
+
+  function historyRow(gid, room, names, result, moves, startedAt, endedAt) {
+    const start = startedAt > 0 ? startedAt : endedAt;
+    return {
+      gid,
+      room: room || null,
+      white_name: (names && names.w) || '?',
+      black_name: (names && names.b) || '?',
+      white_set: SETS.w,
+      black_set: SETS.b,
+      winner: result.winner,
+      reason: result.reason,
+      plies: moves.length,
+      moves: moves.join(' '),
+      started_at: iso(start),
+      ended_at: iso(endedAt),
+      duration_s: Math.max(0, Math.round((endedAt - start) / 1000)),
+      app_version: (ns.config && ns.config.VERSION) || null
+    };
+  }
+
+  function recordSaved(s, result) {
+    const h = ns.history;
+    if (!h || typeof h.record !== 'function') return;
+    try { h.record(historyRow(s.gid, s.code, s.names, result, s.moves, s.startedAt, s.savedAt)); } catch (e) { console.error(e); }
+  }
+
+  // At the end of every game: the host records it (server queue), the guest
+  // only remembers what it saw (local cache). The host records once per game
+  // (its result never changes); the guest's view may still be corrected by an
+  // st, so it updates its cache entry.
+  function toHistory() {
+    const h = ns.history;
+    const m = mp();
+    if (!h || !m || !state.result || !state.gid) return;
+    const row = historyRow(state.gid, m.code, state.names, state.result, curMoves(), state.startedAt, now());
+    try {
+      if (m.role === 'host') {
+        if (recordedGid === state.gid || typeof h.record !== 'function') return;
+        recordedGid = state.gid;
+        h.record(row);
+      } else if (typeof h.remember === 'function') {
+        h.remember(row);
+      }
+    } catch (e) { console.error(e); }
+  }
+
+  // -- Room link (F2): what hello/welcome carry ------------------------------------
+
+  function gameActive() { return !!state.gid && state.phase === 'playing' && !state.result; }
+
+  function syncRoomGame() {
+    const r = room();
+    if (!r || typeof r.setGame !== 'function' || !mp()) return;
+    // A guest whose own last move (maybe the final one) isn't acknowledged
+    // yet still looks for the host.
+    const active = gameActive() || (!isHost() && !!state.gid && state.pending && state.phase !== 'idle');
+    if (!active) { if (mp().game) r.setGame(null); return; }
+    const ply = state.game ? state.game.ply() : (pendingBuild ? pendingBuild.length : 0);
+    // minPly (guest): the shortest host record it can take back. Its own last
+    // move doesn't count, pending or acked: the guest can always re-send it
+    // (resendMine) and the host takes it as its +1. Acked counts too because a
+    // killed host may lose its last localStorage write (Chromium commits
+    // localStorage a few seconds late); without this the two pages would
+    // never find each other again.
+    let minPly = ply;
+    if (!isHost() && ply > 0 && plyColor(ply) === state.myColor) minPly = ply - 1;
+    // peerName (host): a guest whose storage is gone gets the seat back by name (room.js).
+    const peerName = isHost() && state.names ? state.names[other(state.myColor)] || null : null;
+    const g = mp().game;
+    if (g && g.gid === state.gid && g.ply === ply && g.minPly === minPly && g.peerId === gamePeerId && g.peerName === peerName) return;
+    r.setGame({ gid: state.gid, ply, minPly, peerId: gamePeerId, peerName, active: true });
+  }
+
+  // Partner missing during a game (lost, left, not back yet after a resume).
+  function refreshAway() {
+    const m = mp();
+    const away = gameActive() && (!m || !m.peer || m.peerLeft || m.lost || m.displaced);
+    if (!away) awaySince = 0;
+    else if (!awaySince) awaySince = now();
+  }
+
+  function lostFor() {
+    refreshAway();
+    return awaySince ? Math.max(0, (now() - awaySince) / 1000) : 0;
   }
 
   // After any move was applied to state.game (mine or the peer's).
@@ -182,6 +393,9 @@
     hostResult = false;
     state.drawOffer = null;
     state.pending = false;
+    resumeBy = null;
+    pendingBuild = null;
+    awaySince = 0;
   }
 
   // The room changed (created, left, replaced): start over.
@@ -201,6 +415,10 @@
     lobbyLg = null;
     wasLost = false;
     peerKey = null;
+    state.startedAt = 0;
+    gamePeerId = null;
+    resumeWait = false;
+    recordedGid = null;
   }
 
   function setLobby(ready) {
@@ -213,11 +431,15 @@
   // false = could not build the game (ns.Chess not loaded yet: src/bridge.js
   // is a module and may finish after the room is up). Nothing changes then,
   // so the host's re-sent start tries again.
-  function begin(gid, white, names) {
+  function begin(gid, white, names, startedAt) {
     let game;
     try { game = ns.rules.create(); } catch (e) { log('partida não iniciada: ' + e.message); return false; }
     resetGame();
     const host = isHost();
+    const m = mp();
+    resumeWait = false;
+    gamePeerId = host && m && m.peer ? m.peer.id || null : null;
+    state.startedAt = typeof startedAt === 'number' && startedAt > 0 ? startedAt : now();
     state.gid = gid;
     state.white = white;
     state.names = names;
@@ -228,6 +450,8 @@
     state.meReady = false;
     state.peerReady = false;
     lobbyLg = gid;
+    persist();
+    syncRoomGame();
     setLobby(false);
     log('partida ' + gid + ': eu jogo de ' + (state.myColor === 'w' ? 'brancas' : 'pretas'));
     emit('start', { myColor: state.myColor, names });
@@ -246,7 +470,11 @@
     if (!begin(gid, white, names)) return;
     gameCount++;
     lastWhite = white;
-    queue('start', 'start', { gid, white, names });
+    queue('start', 'start', startPayload());
+  }
+
+  function startPayload() {
+    return { gid: state.gid, white: state.white, names: state.names, t: state.startedAt };
   }
 
   // -- Messages ----------------------------------------------------------------
@@ -259,7 +487,8 @@
     const names = p.names && typeof p.names === 'object'
       ? { w: String(p.names.w || '?').slice(0, 16), b: String(p.names.b || '?').slice(0, 16) }
       : { w: '?', b: '?' };
-    if (!begin(p.gid, p.white, names)) return; // no sack: the start comes again
+    if (pendingBuild) return; // a resumed game still loading: the start comes again
+    if (!begin(p.gid, p.white, names, p.t)) return; // no sack: the start comes again
     send('sack', { gid: p.gid });
     // This start may be a re-send for a reloaded page, in the middle of the
     // game: the host answers the sack with one st, which may be lost. Asking
@@ -289,7 +518,15 @@
       if (!isHost() && p.ply > hostPly) hostPly = p.ply; // the host has my move
       // A move ack also covers any earlier move of mine.
       unqueueWhere(o => o.ev === 'mv' && o.payload.ply <= p.ply);
-      if (state.pending && !outbox.some(o => o.ev === 'mv')) { state.pending = false; changed(); }
+      if (state.pending && !outbox.some(o => o.ev === 'mv')) {
+        state.pending = false;
+        // A resumed guest whose re-sent last move ends the game (its mate):
+        // the result was held back while the move was pending (buildPending).
+        const r = !state.result && state.game ? state.game.result() : null;
+        if (r) finish(r);
+        persist();
+        changed();
+      }
       return;
     }
     unqueue(p.k + ':' + p.ply);
@@ -318,6 +555,7 @@
     // The peer moved after my move: it has mine.
     unqueueWhere(o => o.ev === 'mv');
     state.pending = false;
+    persist(); // saved before the ack: the sender may forget the move once acked
     ack(p.ply);
     emit('move', { info, by: 'peer' });
     afterMove();
@@ -331,12 +569,14 @@
 
   // Guest: the host's official state.
   function onSt(p) {
-    if (isHost() || p.gid !== state.gid || !Array.isArray(p.moves)) return;
+    if (isHost() || p.gid !== state.gid || !Array.isArray(p.moves) || !state.game) return;
     const res = validResult(p.result);
     if (res === undefined) return;
     // The host's record only grows: a shorter one, or one without the result
     // we know it has, is an old message that arrived late.
     if (p.moves.length < hostPly || (hostResult && !res)) return;
+    // F2: the first official state after a resume closes the cycle.
+    if (resumeBy) { const by = resumeBy; resumeBy = null; log('partida retomada (' + by + ')'); emit('resumed', { by }); }
     // The host just doesn't have my pending move yet (this st was sent before
     // it arrived): nothing to take back, the move is still being re-sent.
     const mine = state.game.moves();
@@ -362,10 +602,11 @@
     // My own resignation or accepted draw stands until the host answers it
     // with a result of its own (its messages are re-sent until acknowledged;
     // this st may simply be older than that).
-    const local = state.result && (state.result.reason === 'resign' || state.result.reason === 'agreement');
+    const local = state.result && (state.result.reason === 'resign' || state.result.reason === 'agreement' ||
+      state.result.reason === 'abandoned');
     if (!finalRes && local) finalRes = state.result;
     const same = sameMoves && sameResult(finalRes, state.result);
-    if (same) { if (wasPending) changed(); return; }
+    if (same) { if (wasPending) { persist(); changed(); } return; }
     log('estado oficial recebido: ' + game.ply() + ' lances' + (finalRes ? ', fim: ' + finalRes.reason : ''));
     state.game = game;
     if (!sameMoves) { state.drawOffer = null; offeredPly = -1; }
@@ -383,6 +624,7 @@
         if (state.meReady) { state.meReady = false; setLobby(false); }
       }
     }
+    persist();
     changed();
   }
 
@@ -428,6 +670,17 @@
     if (p.ok && !(state.result && state.result.reason === 'agreement')) disagree();
   }
 
+  // The partner gave up waiting for us (abandon(), 10 min lost): no result.
+  // The host's own result, if it has one, stands (it answers with st).
+  function onAbandon(p) {
+    if (p.gid !== state.gid || typeof p.ply !== 'number' || (!state.game && !pendingBuild)) return;
+    ack(p.ply, 'abandon');
+    if (!isHost()) hostResult = true;
+    const want = { winner: null, reason: 'abandoned' };
+    if (!state.result) { finish(want); changed(); }
+    else if (!sameResult(state.result, want)) disagree();
+  }
+
   function subscribe() {
     if (subscribed || !ns.room || typeof ns.room.subscribe !== 'function') return;
     subscribed = true;
@@ -446,6 +699,7 @@
     r.subscribe('resign', wrap(onResign));
     r.subscribe('offer', wrap(onOffer));
     r.subscribe('reply', wrap(onReply));
+    r.subscribe('abandon', wrap(onAbandon));
   }
 
   function checkRoom() {
@@ -491,6 +745,7 @@
     const ply = info.ply;
     const fh = state.game.fenHash();
     state.pending = true;
+    persist(); // saved before it is sent
     queue('mv:' + ply, 'mv', { gid: state.gid, ply, uci, fh });
     emit('move', { info, by: 'me' });
     afterMove();
@@ -534,8 +789,8 @@
     if (!o || o.from !== 'peer' || state.result) return false;
     answered[o.ply] = !!ok;
     state.drawOffer = null;
+    if (ok) finish({ winner: null, reason: 'agreement' }); // saved before the reply goes
     queue('reply:' + o.ply, 'reply', { gid: state.gid, ply: o.ply, ok: !!ok });
-    if (ok) finish({ winner: null, reason: 'agreement' });
     changed();
     return true;
   }
@@ -584,21 +839,51 @@
       return;
     }
 
+    // A resumed game whose chess.js only arrived now (src/bridge.js).
+    if (pendingBuild) buildPending();
+
     // Host: a reloaded guest page lost the game -> send start (then st) again.
-    if (host && peer) {
+    // F2: also a new page (new id) that came back with the game id, and the
+    // guest's first page after this host resumed (once the resumed game is
+    // built: until then the guest just waits, seated).
+    if (host && peer && !pendingBuild) {
       const key = (peer.id || '') + ':' + (peer.nonce || '');
-      if (peerKey && key !== peerKey && state.gid && peer.id && peerKey.split(':')[0] === peer.id &&
-          (state.phase === 'playing' || state.phase === 'ended')) {
-        log('convidado recarregou: reenviando a partida');
-        queue('start', 'start', { gid: state.gid, white: state.white, names: state.names });
+      const sameId = !!peerKey && !!peer.id && peerKey.split(':')[0] === peer.id;
+      const claimed = !!state.gid && peer.gid === state.gid;
+      const inGame = !!state.gid && (state.phase === 'playing' || state.phase === 'ended');
+      if (inGame && ((peerKey && key !== peerKey && (sameId || claimed)) || resumeWait)) {
+        const by = resumeWait ? 'host' : 'guest';
+        log(resumeWait ? 'convidado voltou: reenviando a partida retomada' : 'convidado recarregou: reenviando a partida');
+        resumeWait = false;
+        if (peer.id && peer.id !== gamePeerId) { gamePeerId = peer.id; persist(); }
+        queue('start', 'start', startPayload());
+        sendSt();
+        if (gameActive()) emit('resumed', { by });
       }
       peerKey = key;
+    }
+
+    // Guest: the host came back on a new page (it was killed and resumed).
+    if (!host && m.hostNew) {
+      m.hostNew = false;
+      if (state.gid && (gameActive() || state.pending)) {
+        if (!resumeBy) resumeBy = 'host';
+        // The new page's record is the truth from now on (the old page's
+        // late messages are locked out by net.js): it may be one move short.
+        hostPly = 0;
+        hostResult = false;
+        resendMine();
+        askState();
+      }
     }
 
     // Back from "lost": the guest asks for the official state.
     const lost = !!m.lost;
     if (wasLost && !lost && !host && state.gid) askState();
     wasLost = lost;
+
+    syncRoomGame();
+    refreshAway();
 
     for (const o of outbox) {
       o.t += dt;
@@ -611,6 +896,101 @@
     if (dirty) changed();
   }
 
+  // -- Resume (F2) ----------------------------------------------------------------
+
+  // Guest: my own last move goes out again (the host acks a repeat, takes it
+  // as its +1, or answers with st). Used after a resume and when the host
+  // comes back on a new page.
+  function resendMine() {
+    const game = state.game;
+    if (isHost() || !game || state.result) return;
+    const ply = game.ply();
+    if (ply === 0 || plyColor(ply) !== state.myColor || outbox.some(o => o.key === 'mv:' + ply)) return;
+    state.pending = true;
+    queue('mv:' + ply, 'mv', { gid: state.gid, ply, uci: game.moves()[ply - 1], fh: game.fenHash() });
+  }
+
+  // Builds the resumed game once ns.Chess exists. true = built (or nothing to do).
+  function buildPending() {
+    if (!pendingBuild) return true;
+    let game;
+    try { game = ns.rules.create(pendingBuild); } catch (e) { return false; }
+    pendingBuild = null;
+    state.game = game;
+    log('partida retomada montada: ' + game.ply() + ' lances');
+    if (!isHost()) {
+      // My own last move may never have reached the host: send it again.
+      resendMine();
+      askState();
+    }
+    emit('sync', syncPayload());
+    const r = game.result();
+    if (r && !state.result && (isHost() || !state.pending)) finish(r);
+    syncRoomGame();
+    changed();
+    return true;
+  }
+
+  // Restores a saved game (savedGame()) into the room of the same code and
+  // role, opening it if the UI hasn't (host: room.host(name, code); guest:
+  // room.join(code, name, {auto:true})). Fires 'start' {resumed:true} and
+  // 'sync' (once chess.js is loaded: until then the phase is already
+  // 'playing' with state.game null, and 'sync' follows). false = nothing to
+  // resume.
+  function resume(saved) {
+    subscribe();
+    const s = validSaved(saved);
+    if (!s || s.result || now() - s.savedAt >= SAVE_MAX_MS || !ns.room) return false;
+    const myName = (s.names && s.names[s.myColor]) || (ns.store && ns.store.name) || 'JOGADOR';
+    let m = mp();
+    if (!m || m.role !== s.role || m.code !== s.code) {
+      if (s.role === 'host') ns.room.host(myName, s.code);
+      else ns.room.join(s.code, myName, { auto: true });
+      m = mp();
+    }
+    if (!m || m.role !== s.role || m.code !== s.code) return false;
+    checkRoom();
+    if (state.gid === s.gid && (state.phase === 'playing' || state.phase === 'ended')) return true; // already here
+    resetGame();
+    const names = { w: String(s.names.w || '?').slice(0, 16), b: String(s.names.b || '?').slice(0, 16) };
+    state.gid = s.gid;
+    state.white = s.white;
+    state.names = names;
+    state.myColor = s.myColor;
+    state.game = null;
+    state.result = null;
+    state.phase = 'playing';
+    state.meReady = false;
+    state.peerReady = false;
+    state.startedAt = typeof s.startedAt === 'number' && s.startedAt > 0 ? s.startedAt : s.savedAt;
+    lobbyLg = s.gid;
+    gameCount = Math.max(gameCount, gidN(s.gid));
+    lastWhite = s.white;
+    gamePeerId = typeof s.peerId === 'string' ? s.peerId : null;
+    peerKey = null;
+    recordedGid = null;
+    if (m.role === 'host') resumeWait = true; else resumeBy = 'guest';
+    pendingBuild = s.moves.slice();
+    awaySince = now();
+    log('retomando a partida ' + s.gid + ' (' + s.moves.length + ' lances, ' + m.role + ')');
+    setLobby(false);
+    emit('start', { myColor: state.myColor, names, resumed: true });
+    if (!buildPending()) { syncRoomGame(); changed(); }
+    return true;
+  }
+
+  // ENCERRAR SEM RESULTADO: only after ABANDON_AFTER s without the partner.
+  function abandon() {
+    checkRoom();
+    if (!gameActive() || lostFor() < ABANDON_AFTER) return false;
+    const ply = curMoves().length;
+    finish({ winner: null, reason: 'abandoned' });
+    queue('abandon:' + ply, 'abandon', { gid: state.gid, ply });
+    syncRoomGame();
+    changed();
+    return true;
+  }
+
   // Debug/test view of the internals (not used by the UI).
   function debug() {
     return {
@@ -619,14 +999,28 @@
       hostPly,
       lobbyLg,
       gameCount,
-      lastWhite
+      lastWhite,
+      gamePeerId,
+      resumeWait,
+      resumeBy,
+      pendingBuild: !!pendingBuild,
+      awaySince
     };
   }
 
   ns.match = {
     state, on, setReady, play, resign, offerDraw, answerDraw, backToRoom, update,
     canPlay, canOfferDraw, debug,
+    savedGame, resume, discardSaved, abandon, lostFor,
+    ABANDON_AFTER,
     rng: null // tests may set a seeded random() here
   };
   subscribe();
+  // chess.js arrives with src/bridge.js: build a resumed game right away, so
+  // the view (mounted on the same event) finds it.
+  try {
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('xadrez-ready', () => { if (pendingBuild) buildPending(); });
+    }
+  } catch (e) { /* no window events (tests) */ }
 })();

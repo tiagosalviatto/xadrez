@@ -492,3 +492,97 @@ body.in-game #app { pointer-events: none; }
   font-weight: 700;
   text-align: center;
 }
+
+/* -- F2: resume, history ------------------------------------------------------ */
+
+/* CONTINUAR COM <nome>: two lines (name + "lance 12 · você de brancas · há 2 h"). */
+.btn.big2 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 72px;
+}
+.btn.big2 b { font-size: 19px; letter-spacing: 0.05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.btn.big2 small { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; opacity: 0.8; }
+
+/* Lost overlay during a resume: waiting, not an error. */
+.overlay.lost.resuming h2 { color: var(--accent); }
+.qr.small { min-height: 0; }
+.qr.small canvas { width: min(42vw, 150px); }
+
+/* End card: head-to-head line. */
+.escore { margin: 0; color: var(--accent); font-weight: 800; font-size: 15px; letter-spacing: 0.04em; }
+
+/* HISTÓRICO overlay (above the game, its sheets and the lost overlay). */
+.overlay.hist {
+  z-index: 14;
+  align-items: stretch;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  background: rgba(8, 9, 12, 0.94);
+}
+.hbox {
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  text-align: left;
+}
+.hhead { display: flex; align-items: center; gap: 10px; }
+.hhead h2 { flex: 1; color: var(--accent); font-size: 20px; }
+.hscore {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+.hscore small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+.hlist {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hrow {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 14px;
+}
+.hrow .h1 { display: flex; align-items: center; gap: 8px; color: var(--faint); font: 12px var(--mono); }
+.hrow .h2 { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hrow .h2 b { font-weight: 800; }
+.hrow .h3 { font-weight: 700; color: var(--muted); }
+.hrow .h3.win { color: var(--ok); }
+.hrow .h3.draw { color: var(--warn); }
+.hrow .h4 { color: var(--faint); font-size: 12px; }
+.hpend {
+  margin-left: auto;
+  padding: 1px 7px;
+  border: 1px solid var(--warn);
+  border-radius: 999px;
+  color: var(--warn);
+  font: 700 10px var(--font);
+  letter-spacing: 0.1em;
+}

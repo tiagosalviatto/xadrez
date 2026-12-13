@@ -14,6 +14,14 @@
   //
   // Also hosts the diagnostics panel (?diag, or 5 taps on the version) used
   // by the F0 tests on real phones.
+  //
+  // F2: resume (CONTINUAR COM <nome> on the menu; a guest whose saved game is
+  // of the invite's room goes back to it by itself), the connection-lost
+  // overlay's ENCERRAR SEM RESULTADO after 10 min, the HISTÓRICO overlay
+  // (ns.history) and the head-to-head line on the end card. The game itself
+  // (save, resume protocol, abandon) is ns.match; the history queue is
+  // ns.history: this file only calls their public API and survives either
+  // one missing (old/partial deploy).
 
   const $ = (id) => document.getElementById(id);
   const ua = navigator.userAgent;
@@ -90,6 +98,9 @@
       document.body.classList.toggle('in-game', inGame);
       if (!inGame) {
         document.body.classList.remove('g-lost');
+        resumeWait = null;
+        invitingInGame = false;
+        if (name !== 'menu' && name !== 'convite') pendingResume = null;
         sheetOpen = false;
         promo = null;
         sel = null;
@@ -107,6 +118,7 @@
       }
     }
     if (name === 'sala') drawQr();
+    if (name === 'menu') updateMenu(true);
     update();
   }
 
@@ -128,10 +140,15 @@
 
   function room() { return ns.room.mp; }
 
-  // URL the NFC invite must hold right now, or null (src/tick.js).
+  // URL the NFC invite must hold right now, or null (src/tick.js). F2: also
+  // on the game screen while the host waits for the guest to come back (its
+  // tab may be gone: touching the phones again reopens the same room).
   function inviteUrl() {
     const mp = room();
-    return screen === 'sala' && mp && mp.role === 'host' ? mp.url : null;
+    if (!mp || mp.role !== 'host') return null;
+    if (screen === 'sala') return mp.url;
+    if (screen === 'jogo' && invitingInGame) return mp.url;
+    return null;
   }
 
   // -- Flows ----------------------------------------------------------------
@@ -198,9 +215,141 @@
     flashTimer = setTimeout(() => el.classList.remove('on'), 2500);
   }
 
+  // -- Resume (F2) -------------------------------------------------------------
+  // ns.match.savedGame(): the game this device saved (not over, < 24 h) or
+  // null. Resuming = the same room again (host: room.host(name, code); guest:
+  // room.join(code, name, {auto:true}), no tap needed) + match.resume(saved),
+  // which restores the game and fires 'start' + 'sync' (the board comes back
+  // through the same setPos as any resync). The JOGO screen then shows
+  // "VOLTANDO À PARTIDA COM <nome>…" until the other phone is back.
+
+  let resumeWait = null;      // { name, role } from resume until the partner is back
+  // A resume asked before chess.js loaded (src/bridge.js is a module and
+  // finishes after main.js: a guest's ?room= reload resumes at boot, and
+  // match.resume -> rules.create needs ns.Chess). Run by onReady.
+  let pendingResume = null;
+  let resumingNow = false;    // inside match.resume(): its 'start' is not a new game
+  let invitingInGame = false; // host's NFC invite kept alive on JOGO (waiting for the guest)
+  let menuAt = 0;
+
+  function savedGame() {
+    try {
+      return ns.match && typeof ns.match.savedGame === 'function' ? ns.match.savedGame() || null : null;
+    } catch (e) { console.error(e); return null; }
+  }
+
+  function savedPeer(s) {
+    const n = s.peerName || (s.names && s.myColor ? s.names[other(s.myColor)] : '');
+    return ns.store.cleanName(n) || 'o outro jogador';
+  }
+
+  function agoText(ms) {
+    const s = Math.max(0, (Date.now() - ms) / 1000);
+    if (!(s >= 0) || !isFinite(s)) return '';
+    if (s < 60) return 'agora';
+    if (s < 3600) return 'há ' + Math.floor(s / 60) + ' min';
+    return 'há ' + Math.floor(s / 3600) + ' h';
+  }
+
+  // Menu: CONTINUAR COM <nome> when there is a saved game. Re-read every 2 s
+  // while the menu is up (it expires after 24 h; another tab may change it).
+  function updateMenu(force) {
+    const now = performance.now();
+    if (!force && now - menuAt < 2000) return;
+    menuAt = now;
+    const s = savedGame();
+    toggle('b-continue', !!s);
+    $('b-play').classList.toggle('primary', !s);
+    if (!s) return;
+    const plies = Array.isArray(s.moves) ? s.moves.length : 0;
+    const sub = ['você de ' + (s.myColor === 'b' ? 'pretas' : 'brancas'),
+      plies ? Math.ceil(plies / 2) + (Math.ceil(plies / 2) === 1 ? ' lance' : ' lances') : 'no começo',
+      s.savedAt ? agoText(s.savedAt) : ''].filter(Boolean).join(' · ');
+    setText('b-continue-name', 'CONTINUAR COM ' + savedPeer(s).toUpperCase());
+    setText('b-continue-sub', pendingResume ? (loadFailed ? 'o jogo não carregou: recarregue' : 'carregando o jogo…') : sub);
+  }
+
+  function continueClick() {
+    const s = savedGame();
+    if (!s) { log('CONTINUAR: a partida salva não vale mais'); updateMenu(true); return; }
+    log('CONTINUAR COM ' + savedPeer(s));
+    resumeGame(s);
+  }
+
+  // JOGAR COM ALGUÉM: a saved game is discarded, after a confirmation.
+  function playClick() {
+    const s = savedGame();
+    if (!s) { askName('host', 'menu'); return; }
+    askConfirm({
+      title: 'COMEÇAR OUTRA?',
+      msg: 'a partida com ' + savedPeer(s) + ' será descartada.',
+      yes: 'DESCARTAR E COMEÇAR',
+      onYes() {
+        pendingResume = null;
+        try { if (typeof ns.match.discardSaved === 'function') ns.match.discardSaved(); } catch (e) { console.error(e); }
+        log('partida salva descartada (JOGAR COM ALGUÉM)');
+        updateMenu(true);
+        askName('host', 'menu');
+      }
+    });
+  }
+
+  // true = the game is back on screen (waiting for the partner) or will be
+  // once chess.js has loaded (pendingResume); false = only the room is back.
+  function resumeGame(s) {
+    if (typeof ns.Chess !== 'function') {
+      // Nothing touches the room yet: room + resume run together in onReady
+      // (a guest's hello must already carry the restored gid/ply).
+      pendingResume = s;
+      log('retomada aguardando o jogo carregar (chess.js)');
+      if (s.role === 'guest') { inviteCode = s.code; show('convite'); } else { show('menu'); updateMenu(true); }
+      return true;
+    }
+    pendingResume = null;
+    const myName = ns.store.cleanName(s.names && s.myColor ? s.names[s.myColor] : '') || ns.store.name || 'JOGADOR';
+    const peer = savedPeer(s);
+    log('retomando a partida ' + s.gid + ' com ' + peer + ' (' + (s.role === 'host' ? 'anfitrião' : 'convidado') +
+      ', sala ' + s.code + ', ' + (Array.isArray(s.moves) ? s.moves.length : 0) + ' lances)');
+    // Room first: ns.match starts over whenever the room changes, so the
+    // game must be restored into the new room, not before it.
+    if (s.role === 'host') ns.room.host(myName, s.code);
+    else { inviteCode = s.code; ns.room.join(s.code, myName, { auto: true }); }
+    listenRoom();
+    resumeWait = { name: peer, role: s.role };
+    resumingNow = true;
+    let ok = false;
+    try { ok = ns.match.resume(s); } catch (e) { console.error(e); ok = false; }
+    resumingNow = false;
+    const st = mst();
+    if (ok === false || !st || st.phase !== 'playing') {
+      log('retomada falhou: seguindo só com a sala');
+      resumeWait = null;
+      show(s.role === 'host' ? 'sala' : 'convite');
+      return false;
+    }
+    show('jogo');
+    return true;
+  }
+
+  function onResumed(e) {
+    const by = e && e.by;
+    log('partida retomada' + (by ? ' (fechada pelo ' + (by === 'host' ? 'anfitrião' : 'convidado') + ')' : ''));
+    resumeWait = null;
+    if (screen === 'jogo') toast('PARTIDA RETOMADA');
+    update();
+  }
+
   // Guest opened an invite link (?room=XXXXXX).
   function openInvite(code, auto) {
     inviteCode = code;
+    // F2: a saved game of this very room (Safari reloaded or dropped the tab,
+    // or the link was opened again in a new tab): back to it, no ENTRAR.
+    const s = savedGame();
+    if (s && s.role === 'guest' && s.code === code) {
+      log('convite aberto: sala ' + code + ' · partida salva com ' + savedPeer(s) + ': voltando sozinho');
+      resumeGame(s); // failed = joined as a plain guest (convite): done either way
+      return;
+    }
     log('convite aberto: sala ' + code + (auto ? ' (auto)' : ''));
     if (auto) { startGuest('CONVIDADO'); return; } // dev/duo.html
     show('convite');
@@ -210,6 +359,7 @@
   function back() {
     if (diagOpen) { openDiag(false); return true; }
     if (dlgOpen()) { closeDlg(); return true; }
+    if (histOpen) { closeHist(); return true; }
     switch (screen) {
       case 'nome':
         show(nameFrom === 'convite' && inviteCode ? 'convite' : 'menu');
@@ -218,6 +368,17 @@
         // Never leaves straight away: closes what is open, or asks.
         if (promo) { closePromo(); clearSel(); return true; }
         if (sheetOpen) { closeSheet(); return true; }
+        // Connection lost (or waiting for a resume): leaving keeps the game
+        // saved, no resignation (the menu ⋯ is under the overlay anyway).
+        if (lostShown) {
+          askConfirm({
+            title: 'SAIR DA SALA?',
+            msg: 'a partida com ' + peerNameNow() + ' fica salva neste aparelho por 24 h: CONTINUAR no menu.',
+            yes: 'SAIR DA SALA',
+            onYes() { log('SAIR DA SALA (conexão perdida, voltar)'); leaveRoom(); }
+          });
+          return true;
+        }
         leaveGame();
         return true;
       case 'conectado':
@@ -233,6 +394,7 @@
         leaveRoom();
         return true;
       case 'convite':
+        pendingResume = null;
         if (room()) ns.room.leave(); else ns.room.clearInviteUrl();
         inviteCode = null;
         show('menu');
@@ -262,7 +424,8 @@
     if (screen === 'conectado' && mp.role === 'host' && !mp.peer) { show('sala'); return; }
     if (screen === 'sala' && !mp) { show('menu'); return; }
 
-    if (screen === 'sala') updateSala(mp, net);
+    if (screen === 'menu') updateMenu(false);
+    else if (screen === 'sala') updateSala(mp, net);
     else if (screen === 'convite') updateConvite(mp, net);
     else if (screen === 'conectado') updateConectado(mp, net);
     else if (screen === 'jogo') updateJogo(mp, net, st);
@@ -325,8 +488,16 @@
 
   function updateConvite(mp, net) {
     setText('conv-code', mp ? mp.code : (inviteCode || ''));
-    toggle('conv-ask', !mp);
-    toggle('conv-wait', !!mp);
+    const pr = !mp && pendingResume;
+    toggle('conv-ask', !mp && !pr);
+    toggle('conv-wait', !!mp || !!pr);
+    if (pr) {
+      // F2: resume waiting for chess.js (onReady runs it).
+      setText('conv-status', loadFailed ? 'o jogo não carregou: recarregue a página'
+        : 'VOLTANDO À PARTIDA COM ' + savedPeer(pr).toUpperCase() + '… carregando o jogo');
+      setClass('conv-status', loadFailed ? 'status bad' : 'status ok blink');
+      return;
+    }
     if (!mp) return;
     let msg, cls = 'status ok';
     const waited = ns.room.waitingForHost();
@@ -428,11 +599,13 @@
     threefold: 'TRÊS REPETIÇÕES',
     fifty: 'REGRA DOS 50 LANCES',
     resign: 'DESISTÊNCIA',
-    agreement: 'EMPATE COMBINADO'
+    agreement: 'EMPATE COMBINADO',
+    abandoned: 'SEM RESULTADO'
   };
   const LOAD_TIMEOUT_MS = 12000; // no 'xadrez-ready' by then: "recarregue"
   const LOST_LEAVE_AFTER = 20;   // s before SAIR shows on the connection-lost overlay
   const PENDING_SHOW_AFTER = 1500; // ms: "enviando…" only when the ack is late
+  const ABANDON_AFTER = 600;     // s lost before ENCERRAR SEM RESULTADO (plano.md: 10 min)
 
   let viewState = 'loading'; // loading | ok | failed (view3d.mount)
   let viewErr = '';
@@ -473,6 +646,7 @@
   function winnerText(st) {
     const r = st.result;
     if (!r) return '';
+    if (r.reason === 'abandoned') return 'ENCERRADA SEM RESULTADO';
     if (!r.winner) return 'EMPATE';
     if (r.reason === 'resign') {
       return r.winner === st.myColor ? peerNameNow().toUpperCase() + ' DESISTIU · VOCÊ VENCEU' : 'VOCÊ DESISTIU';
@@ -489,6 +663,7 @@
   function onReady() {
     loadFailed = false;
     toggle('load-err', false);
+    runPendingResume();
     if (viewState !== 'loading' || !ns.view3d) return;
     const v = ns.view3d;
     v.setVisible(screen === 'jogo');
@@ -508,6 +683,24 @@
       update();
     });
     update();
+  }
+
+  // F2: the resume asked before chess.js loaded. Re-read the save (it may
+  // have expired or been replaced meanwhile) and only resume the same game,
+  // from the screen it was asked on.
+  function runPendingResume() {
+    const p = pendingResume;
+    if (!p) return;
+    pendingResume = null;
+    const s = savedGame();
+    const where = p.role === 'guest' ? 'convite' : 'menu';
+    if (!s || s.gid !== p.gid || s.role !== p.role || screen !== where) {
+      log('retomada pendente cancelada');
+      if (screen === 'menu') updateMenu(true);
+      update();
+      return;
+    }
+    resumeGame(s);
   }
 
   function showLoadError(text) {
@@ -590,10 +783,20 @@
   // -- Match events -> view ------------------------------------------------------
 
   function onMatchStart(e) {
-    log('partida começou: eu de ' + colorName(e.myColor).toLowerCase());
     sheetOpen = false;
     closeDlg();
     applyView();
+    if (resumingNow) {
+      // match.resume(): the saved game is back, not a new one (no "VOCÊ
+      // JOGA DE", no start pulse: the overlay says where we are).
+      log('partida restaurada: eu de ' + colorName(e.myColor).toLowerCase());
+      startPulseGid = null;
+      pendingStartToast = null;
+      update();
+      return;
+    }
+    log('partida começou: eu de ' + colorName(e.myColor).toLowerCase());
+    if (histOpen) closeHist(); // the partner's PRONTO started it while the history was open
     // White moves first: the turn pulse plays once the board is on screen.
     const st = mst();
     startPulseGid = e.myColor === 'w' && st ? st.gid : null;
@@ -612,7 +815,7 @@
     const st = mst();
     return !!(v && typeof v.playTurnPulse === 'function' && screen === 'jogo' && viewState === 'ok' && !document.hidden &&
       st && st.phase === 'playing' && !st.result && st.game && st.game.turn() === st.myColor &&
-      !promo && !sheetOpen && !dlgOpen());
+      !promo && !sheetOpen && !dlgOpen() && !histOpen && !lostShown);
   }
 
   function firePulse() {
@@ -770,6 +973,12 @@
   function onMatchEnd() {
     sheetOpen = false;
     promo = null;
+    resumeWait = null;
+    // Head-to-head on the end card: after the host's ns.history.record (same
+    // 'end', maybe after this handler) and again once the host's upload had
+    // time to land (the guest reads the server).
+    endScoreSoon(400);
+    endScoreSoon(4000);
     update();
   }
 
@@ -807,7 +1016,7 @@
   // there used to hit the pawn and re-select it.
   function onBoardTap(t) {
     noteBoardTouch(t);
-    if (screen !== 'jogo' || promo || sheetOpen || dlgOpen()) { lastTap = { ignored: 'tela/diálogo' }; return; }
+    if (screen !== 'jogo' || promo || sheetOpen || dlgOpen() || histOpen) { lastTap = { ignored: 'tela/diálogo' }; return; }
     const v = V();
     if (animating > 0 && v) { v.skipAnimation(); lastTap = { ignored: 'animação pulada' }; return; }
     // The turn pulse never holds a tap back: it just ends.
@@ -1213,39 +1422,417 @@
     if (ended) {
       setText('e-title', REASON_TEXT[st.result.reason] || st.result.reason);
       setText('e-msg', winnerText(st));
+      if (endScoreGid !== st.gid) { endScoreGid = st.gid; toggle('e-score', false); endScoreSoon(0); }
       setClass('e-msg', 'status ' + (!st.result.winner ? 'warn' : st.result.winner === my ? 'ok' : 'bad'));
     }
 
-    // Connection lost during the game: board dimmed behind, SAIR only later.
-    let lt = '', lm = '', leaveNow = false;
+    // Connection lost during the game: board dimmed behind, SAIR only later,
+    // ENCERRAR SEM RESULTADO after 10 min. F2: while a resume waits for the
+    // partner, the same overlay says "VOLTANDO À PARTIDA COM <nome>…"; the
+    // host also shows the room's QR again (and keeps the NFC invite alive).
+    let lt = '', lm = '', leaveNow = false, waiting = false, invite = false;
     if (st.phase === 'playing') {
+      const peerBack = !!(mp.peer && !mp.peerLeft && !mp.lost && !mp.displaced && net.status === 'joined');
+      if (resumeWait && peerBack) resumeWait = null; // 'resumed' may come a bit later (or never, old match.js)
+      const host = mp.role === 'host';
+      const serverDown = net.status !== 'joined';
       if (mp.displaced) {
         lt = 'OUTRO APARELHO ENTROU';
         lm = 'alguém ocupou o seu lugar nesta sala';
         leaveNow = true;
+      } else if (resumeWait) {
+        const rn = resumeWait.name;
+        waiting = true;
+        lt = 'VOLTANDO À PARTIDA COM ' + rn.toUpperCase() + '…';
+        if (mp.error === 'supabase') lm = 'SUPABASE NÃO CONFIGURADO — preencha src/config.js';
+        else if (mp.error === 'version') lm = 'versão diferente da do outro celular: recarreguem a página nos dois';
+        else if (serverDown) lm = 'conectando ao servidor…';
+        else if (host) lm = 'esperando ' + rn + ' voltar · se a página dele fechou, encostem os celulares ou ele lê o QR';
+        else if (mp.full) lm = 'a sala está com outro aparelho: tentando de novo…';
+        else lm = 'chamando ' + rn + '… o jogo dele precisa estar aberto';
+        invite = host;
       } else if (mp.role === 'guest' && mp.peerLeft) {
         lt = pName.toUpperCase() + ' SAIU';
-        lm = 'a sala foi fechada no outro celular';
+        lm = 'o jogo foi fechado no outro celular · se ' + pName + ' voltar, a partida continua';
         leaveNow = true;
       } else if (!mp.peer || mp.peerLeft) {
         lt = 'CONEXÃO PERDIDA';
         lm = pName + ' saiu da página · esperando voltar…';
+        invite = host;
       } else if (mp.lost) {
         lt = 'CONEXÃO PERDIDA';
-        lm = net.status !== 'joined'
+        lm = serverDown
           ? 'sem conexão com o servidor: reconectando… · esperando ' + pName
-          : 'esperando ' + pName + ' · sem resposta há ' + (sil === Infinity ? '?' : Math.floor(sil)) + ' s';
+          : 'esperando ' + pName + ' · sem resposta há ' + (sil === Infinity ? '?' : durText(sil));
+        invite = host && !serverDown;
       }
     }
     if (lt && !lostSince) lostSince = performance.now();
     if (!lt) lostSince = 0;
+    lostShown = !!lt;
+    invitingInGame = !!lt && invite;
     toggle('g-lost', !!lt);
+    $('g-lost').classList.toggle('resuming', waiting);
     document.body.classList.toggle('g-lost', !!lt);
     if (lt) {
+      const localSecs = (performance.now() - lostSince) / 1000;
+      const secs = lostSecs(localSecs);
       setText('l-title', lt);
-      setText('l-msg', lm);
-      toggle('l-leave', leaveNow || (performance.now() - lostSince) / 1000 >= LOST_LEAVE_AFTER);
+      setText('l-msg', lm + (secs >= 60 ? ' · ' + durText(secs) + ' sem conexão' : ''));
+      const showLeave = leaveNow || secs >= LOST_LEAVE_AFTER;
+      toggle('l-leave', showLeave);
+      toggle('l-note', showLeave && !mp.displaced);
+      toggle('l-abandon', !mp.displaced && secs >= ABANDON_AFTER && typeof ns.match.abandon === 'function');
+      toggle('l-invite', invitingInGame);
+      if (invitingInGame) drawLostQr(mp);
     }
+  }
+
+  // Seconds of connection lost: the larger of ns.match.lostFor() (on a
+  // resumed page it counts from the resume, not from the real drop) and the
+  // time this overlay has been up.
+  function lostSecs(local) {
+    let s = null;
+    try { if (ns.match && typeof ns.match.lostFor === 'function') s = Number(ns.match.lostFor()); } catch (e) { s = null; }
+    return s != null && isFinite(s) && s > 0 ? Math.max(s, local) : local;
+  }
+
+  function durText(secs) {
+    if (!isFinite(secs)) return '?';
+    if (secs < 60) return Math.floor(secs) + ' s';
+    if (secs < 3600) return Math.floor(secs / 60) + ' min';
+    return Math.floor(secs / 3600) + ' h ' + Math.floor((secs % 3600) / 60) + ' min';
+  }
+
+  function drawLostQr(mp) {
+    const box = $('l-qr');
+    if (box.dataset.url !== mp.url) {
+      const c = ns.qr && ns.qr.bitmap(mp.url, 6);
+      box.textContent = '';
+      if (c) box.appendChild(c);
+      else box.textContent = 'QR indisponível';
+      box.dataset.url = mp.url;
+    }
+    const nfc = ns.native.available ? ns.native.nfcState() : null;
+    setText('l-qrhint', (nfc === 'on' ? 'encoste os celulares ou leia o QR' : 'o outro celular lê o QR') + ' · sala ' + mp.code);
+  }
+
+  // ENCERRAR SEM RESULTADO (10 min lost): reason 'abandoned', no winner, goes
+  // to the history like any other end.
+  function abandonAsk() {
+    askConfirm({
+      title: 'ENCERRAR SEM RESULTADO?',
+      msg: 'a partida com ' + peerNameNow() + ' termina sem vencedor e fica assim no histórico. Não dá para desfazer.',
+      yes: 'ENCERRAR',
+      onYes() {
+        let ok = false;
+        try { ok = !!ns.match.abandon(); } catch (e) { console.error(e); }
+        log('ENCERRAR SEM RESULTADO' + (ok ? '' : ' (recusado)'));
+        if (!ok) toast('AINDA NÃO DÁ PARA ENCERRAR');
+        update();
+      }
+    });
+  }
+
+  // -- HISTÓRICO (F2) ---------------------------------------------------------
+  // ns.history (src/history.js): list({limit}) -> Promise of rows of the
+  // table public.partidas (newest first; falls back to this device's cache +
+  // its upload queue, queued rows marked pending), headToHead(a, b) ->
+  // Promise {a, b, empates, total}, onChange(fn). Rows are plain data from
+  // the network: only ever written with textContent.
+
+  const REASON_PT = {
+    mate: 'xeque-mate',
+    stalemate: 'afogamento',
+    insufficient: 'material insuficiente',
+    threefold: 'três repetições',
+    fifty: 'regra dos 50 lances',
+    resign: 'desistência',
+    agreement: 'empate combinado',
+    abandoned: 'encerrada sem resultado'
+  };
+  const HIST_LIMIT = 30;
+  const HIST_AUTO_GAP = 8000;   // ms: a history change reloads an open list at most this often
+  let histOpen = false;
+  let histSeq = 0;
+  let histLoading = false;
+  let histAt = 0;               // performance.now() of the last load
+  let histChangeTimer = null;
+  let lostShown = false;        // the connection-lost overlay is up (JOGO)
+  let endScoreGid = null;       // game whose end card asked for the score
+  let endScoreSeq = 0;
+  let endScoreAt = 0;
+  // onChange-driven refreshes, capped: a list()/headToHead() that rewrites
+  // the cache may fire onChange again, and must not loop.
+  const HIST_AUTO_MAX = 3;
+  let histAutoN = 0;            // since the list was opened
+  let endAutoGid = null;
+  let endAutoN = 0;             // for the game on the end card
+
+  function H() { return ns.history && typeof ns.history.list === 'function' ? ns.history : null; }
+
+  // Upload the queue now (TENTAR DE NOVO); the tick also calls it (src/tick.js).
+  function flushHistory() {
+    const h = ns.history;
+    if (!h || typeof h.flush !== 'function') return;
+    try { const p = h.flush(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) { console.error(e); }
+  }
+
+  // The two names of the active room, [me, partner], or null (no room, or
+  // the partner's name is still unknown).
+  function roomPair() {
+    const mp = room();
+    if (!mp) return null;
+    const st = mst();
+    let me = mp.name;
+    let peer = mp.peer && !mp.displaced ? mp.peer.name : null;
+    if (st && st.gid && st.names && st.myColor) {
+      me = st.names[st.myColor] || me;
+      peer = st.names[other(st.myColor)] || peer;
+    }
+    return me && peer && peer !== '?' ? [me, peer] : null;
+  }
+
+  function scoreText(pair, r) {
+    const A = pair[0].toUpperCase();
+    const B = pair[1].toUpperCase();
+    const n = (x) => (Number(x) > 0 ? Math.floor(Number(x)) : 0);
+    if (!r || !n(r.total)) return A + ' 0 × 0 ' + B + ' · primeira partida';
+    const e = n(r.empates);
+    return A + ' ' + n(r.a) + ' × ' + n(r.b) + ' ' + B + (e ? ' · ' + e + (e === 1 ? ' empate' : ' empates') : '');
+  }
+
+  function headToHead(pair) {
+    const h = H();
+    if (!h || typeof h.headToHead !== 'function') return Promise.reject(new Error('sem placar'));
+    return Promise.resolve().then(() => h.headToHead(pair[0], pair[1]));
+  }
+
+  function openHist() {
+    if (!histOpen) { log('HISTÓRICO aberto'); histAutoN = 0; }
+    histOpen = true;
+    sheetOpen = false;
+    toggle('hist', true);
+    loadHist();
+    update();
+  }
+
+  function closeHist() {
+    histOpen = false;
+    histSeq++; // late answers are ignored
+    histLoading = false;
+    toggle('hist', false);
+    update();
+  }
+
+  function setHistStatus(text, cls) {
+    $('h-status').textContent = text;
+    $('h-status').className = 'hint small' + (cls ? ' ' + cls : '');
+  }
+
+  function loadHist() {
+    const h = H();
+    const seq = ++histSeq;
+    histAt = performance.now();
+    toggle('h-retry', false);
+    if (!h) {
+      $('h-list').textContent = '';
+      toggle('h-score', false);
+      setHistStatus('histórico indisponível nesta versão da página', 'warn');
+      return;
+    }
+    histLoading = true;
+    if (!$('h-list').children.length) setHistStatus('carregando…');
+
+    const pair = roomPair();
+    toggle('h-score', !!pair);
+    if (pair) {
+      const el = $('h-score');
+      if (!el.dataset.pair || el.dataset.pair !== pair.join('\n')) {
+        el.textContent = pair[0].toUpperCase() + ' × ' + pair[1].toUpperCase() + ' · …';
+        el.dataset.pair = pair.join('\n');
+      }
+      headToHead(pair).then((r) => {
+        if (seq !== histSeq) return;
+        el.textContent = scoreText(pair, r);
+        const sm = document.createElement('small');
+        sm.textContent = 'placar do confronto';
+        el.appendChild(sm);
+      }, (err) => {
+        if (seq !== histSeq) return;
+        log('placar indisponível: ' + ((err && err.message) || err));
+        toggle('h-score', false);
+      });
+    }
+
+    Promise.resolve().then(() => h.list({ limit: HIST_LIMIT })).then((rows) => {
+      if (seq !== histSeq) return;
+      histLoading = false;
+      histAt = performance.now();
+      renderHist(Array.isArray(rows) ? rows : [], rows);
+    }, (err) => {
+      if (seq !== histSeq) return;
+      histLoading = false;
+      histAt = performance.now();
+      const msg = String((err && err.message) || err || 'erro');
+      log('histórico: erro ao ler (' + msg + ')');
+      setHistStatus('não deu para ler o histórico (' + msg + ')', 'bad');
+      toggle('h-retry', true);
+    });
+  }
+
+  // The rows came from this device's cache, not from the server? history.js
+  // may flag the array (offline / fromCache / source / error).
+  function fromCache(rows) {
+    return !!(rows && (rows.offline || rows.fromCache || rows.cached || rows.error ||
+      (rows.source && rows.source !== 'server' && rows.source !== 'remote')));
+  }
+
+  function isPending(r) {
+    return !!(r && (r.pendente || r.pending || r._pendente || r._pending || r.status === 'pendente' || r.status === 'pending'));
+  }
+
+  function renderHist(rows, raw) {
+    const list = $('h-list');
+    list.textContent = '';
+    const cache = fromCache(raw);
+    const n = rows.length;
+    // The server answered but has no table yet (supabase/partidas.sql not
+    // run): say so instead of "no connection".
+    const why = raw && typeof raw.error === 'string' && /não existe/.test(raw.error)
+      ? 'o servidor ainda não tem a tabela do histórico' : 'sem conexão com o servidor';
+    if (!n) {
+      setHistStatus(cache ? why + ' e nada guardado neste aparelho' : 'nenhuma partida registrada ainda', cache ? 'warn' : '');
+      toggle('h-retry', cache);
+      return;
+    }
+    setHistStatus(cache
+      ? why + ': mostrando o que está guardado neste aparelho'
+      : (n === 1 ? 'a última partida' : 'as últimas ' + n + ' partidas'), cache ? 'warn' : '');
+    toggle('h-retry', cache);
+    const frag = document.createDocumentFragment();
+    for (const x of rows) {
+      const r = unwrapRow(x);
+      if (r) frag.appendChild(histRow(r));
+    }
+    list.appendChild(frag);
+  }
+
+  // A queue item may wrap its row ({row|entry, ...}): flatten it, keeping
+  // the pending mark.
+  function unwrapRow(x) {
+    if (!x || typeof x !== 'object') return null;
+    const inner = x.row || x.entry;
+    if (x.gid || !inner || typeof inner !== 'object') return x;
+    return Object.assign({}, inner, { pendente: isPending(x) || isPending(inner) });
+  }
+
+  function div(cls, text) {
+    const el = document.createElement('div');
+    el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function shortDate(v) {
+    const d = new Date(v);
+    if (!v || isNaN(d.getTime())) return '';
+    const p = (x) => String(x).padStart(2, '0');
+    const today = new Date();
+    const sameDay = d.toDateString() === today.toDateString();
+    return (sameDay ? 'hoje' : p(d.getDate()) + '/' + p(d.getMonth() + 1) +
+      (d.getFullYear() !== today.getFullYear() ? '/' + String(d.getFullYear()).slice(2) : '')) +
+      ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function mmss(secs) {
+    const s = Math.max(0, Math.round(Number(secs) || 0));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function histRow(r) {
+    const li = document.createElement('li');
+    li.className = 'hrow';
+    const wn = String(r.white_name || '?');
+    const bn = String(r.black_name || '?');
+
+    const l1 = div('h1');
+    l1.appendChild(div('hdate', shortDate(r.ended_at || r.started_at)));
+    if (isPending(r)) {
+      const tag = document.createElement('span');
+      tag.className = 'hpend';
+      tag.textContent = 'PENDENTE';
+      tag.title = 'ainda não enviada ao servidor';
+      l1.appendChild(tag);
+    }
+    li.appendChild(l1);
+
+    const l2 = div('h2');
+    l2.appendChild(document.createTextNode('Brancas '));
+    const b1 = document.createElement('b'); b1.textContent = wn; l2.appendChild(b1);
+    l2.appendChild(document.createTextNode(' × Pretas '));
+    const b2 = document.createElement('b'); b2.textContent = bn; l2.appendChild(b2);
+    li.appendChild(l2);
+
+    const reason = REASON_PT[r.reason] || String(r.reason || '');
+    let res, cls = 'h3';
+    if (r.reason === 'abandoned') res = 'sem resultado';
+    else if (r.winner === 'w') { res = 'venceu ' + wn + ' (brancas)'; cls += ' win'; }
+    else if (r.winner === 'b') { res = 'venceu ' + bn + ' (pretas)'; cls += ' win'; }
+    else { res = 'empate'; cls += ' draw'; }
+    li.appendChild(div(cls, res + (reason && r.reason !== 'abandoned' ? ' · ' + reason : r.reason === 'abandoned' ? ' · conexão perdida' : '')));
+
+    const plies = Math.max(0, Number(r.plies) || 0);
+    const moves = Math.ceil(plies / 2);
+    li.appendChild(div('h4', moves + (moves === 1 ? ' lance' : ' lances') + ' · ' + mmss(r.duration_s)));
+    return li;
+  }
+
+  // ns.history.onChange: the queue or the cache changed (a game recorded, an
+  // upload went through). Debounced; an open list / the end card reload at
+  // most every HIST_AUTO_GAP, LATE rather than never (the upload that just
+  // landed must show: skipping it left the host's end card without the game
+  // it had just finished), and at most HIST_AUTO_MAX times.
+  function onHistChange() {
+    clearTimeout(histChangeTimer);
+    histChangeTimer = setTimeout(() => {
+      const now = performance.now();
+      if (histOpen && histAutoN < HIST_AUTO_MAX) {
+        histAutoN++;
+        setTimeout(() => { if (histOpen && !histLoading) loadHist(); }, Math.max(0, HIST_AUTO_GAP - (now - histAt)));
+      }
+      const st = mst();
+      if (screen === 'jogo' && st && st.phase === 'ended' && st.result) {
+        if (endAutoGid !== st.gid) { endAutoGid = st.gid; endAutoN = 0; }
+        if (endAutoN < HIST_AUTO_MAX) {
+          endAutoN++;
+          endScoreSoon(Math.max(0, HIST_AUTO_GAP - (now - endScoreAt)));
+        }
+      }
+    }, 800);
+  }
+
+  // End card: "PLACAR · TI 3 × 1 OI · 1 empate".
+  function endScoreSoon(ms) {
+    setTimeout(refreshEndScore, ms || 0);
+  }
+
+  function refreshEndScore() {
+    const st = mst();
+    if (screen !== 'jogo' || !st || st.phase !== 'ended' || !st.result || !st.names || !st.myColor) return;
+    const pair = [st.names[st.myColor], st.names[other(st.myColor)]];
+    if (!pair[0] || !pair[1]) return;
+    const gid = st.gid;
+    const seq = ++endScoreSeq;
+    endScoreAt = performance.now();
+    headToHead(pair).then((r) => {
+      const now = mst();
+      if (seq !== endScoreSeq || !now || now.gid !== gid) return;
+      setText('e-score', 'PLACAR · ' + scoreText(pair, r));
+      toggle('e-score', true);
+    }, () => {
+      if (seq === endScoreSeq) toggle('e-score', false);
+    });
   }
 
   // -- Diagnostics panel ----------------------------------------------------
@@ -1306,6 +1893,15 @@
         (st.pending ? ' · SEM ACK' : '') + (st.drawOffer ? ' · empate ' + st.drawOffer.from : '') +
         ' · pronto eu ' + (st.meReady ? 'sim' : 'não') + ' / outro ' + (st.peerReady ? 'sim' : 'não'));
     }
+    const sv = savedGame();
+    lines.push('salva: ' + (sv ? sv.gid + ' · ' + sv.role + ' · sala ' + sv.code + ' · ' +
+      (Array.isArray(sv.moves) ? sv.moves.length : 0) + ' lances · com ' + savedPeer(sv) +
+      (sv.savedAt ? ' · gravada ' + agoText(sv.savedAt) : '') : '-') +
+      (resumeWait ? ' · RETOMANDO (esperando ' + resumeWait.name + ')' : '') +
+      (lostShown ? ' · perdida há ' + durText(lostSecs(lostSince ? (performance.now() - lostSince) / 1000 : 0)) : ''));
+    if (ns.history && typeof ns.history.status === 'function') {
+      try { lines.push('histórico: ' + JSON.stringify(ns.history.status())); } catch (e) { /* optional */ }
+    } else lines.push('histórico: ' + (ns.history ? 'carregado' : 'src/history.js AUSENTE'));
     const tilt = ns.ready && ns.view3d ? ns.view3d.tilt.state() : null;
     lines.push('3D: ' + (ns.ready ? 'carregado' + (ns.loadMs != null ? ' em ' + ns.loadMs + ' ms' : '') : (loadFailed ? 'FALHOU' : 'carregando')) +
       ' · vista ' + viewState + (viewErr ? ' (' + viewErr + ')' : '') + ' · animando ' + animating +
@@ -1381,7 +1977,14 @@
     $('ver').textContent = 'v' + ns.config.VERSION + (appVer ? ' · app ' + appVer : '');
     $('ver').addEventListener('click', versionTap);
 
-    $('b-play').addEventListener('click', () => askName('host', 'menu'));
+    $('b-play').addEventListener('click', playClick);
+    $('b-continue').addEventListener('click', continueClick);
+    $('b-hist').addEventListener('click', openHist);
+    $('c-hist').addEventListener('click', openHist);
+    $('m-hist').addEventListener('click', () => { sheetOpen = false; openHist(); });
+    $('h-close').addEventListener('click', closeHist);
+    $('h-retry').addEventListener('click', () => { log('HISTÓRICO: tentar de novo'); flushHistory(); loadHist(); });
+    $('l-abandon').addEventListener('click', abandonAsk);
     $('b-enter').addEventListener('click', () => askName('guest', 'convite'));
     $('f-name').addEventListener('submit', confirmName);
     $('b-nfc').addEventListener('click', () => { log('LIGAR NFC'); ns.native.openNfcSettings(); });
@@ -1441,6 +2044,20 @@
     ns.match.on('offer', () => update());
     ns.match.on('offerAnswer', onOfferAnswer);
     ns.match.on('state', () => update());
+    ns.match.on('resumed', onResumed); // F2 (ignored by a match.js without it)
+    if (ns.history && typeof ns.history.onChange === 'function') {
+      try { ns.history.onChange(onHistChange); } catch (e) { console.error(e); }
+    }
+
+    // WebGL context lost and back (F2 check): the view rebuilds its scene from
+    // its own last position; then the match state is put back through the
+    // same path as any resync (applyView -> setPos), after the view's own
+    // listener (it is added later, at mount, so it runs after this one).
+    $('board').addEventListener('webglcontextlost', () => log('WebGL: contexto perdido'));
+    $('board').addEventListener('webglcontextrestored', () => {
+      log('WebGL: contexto de volta: reposicionando pela partida');
+      setTimeout(() => { if (screen === 'jogo') { applyView(); update(); } }, 0);
+    });
 
     // three.js + chess.js + view (src/bridge.js, an ES module that runs after
     // this file): ready, failed, or never heard from.
@@ -1530,7 +2147,13 @@
       ghostClicks() { return ghostCount; },
       pulse() { return firePulse(); },
       gestureHint() { hintOn = false; maybeGestureHint(true); return true; },
-      view() { return { preset: viewPreset, gesturing: !!(V() && V().isGesturing && V().isGesturing()) }; }
+      view() { return { preset: viewPreset, gesturing: !!(V() && V().isGesturing && V().isGesturing()) }; },
+      // F2
+      saved() { return savedGame(); },
+      resumeState() { return { resumeWait: resumeWait ? { ...resumeWait } : null, lostShown, inviting: invitingInGame }; },
+      hist() { return { open: histOpen, loading: histLoading, rows: $('h-list').children.length, status: $('h-status').textContent, score: $('h-score').textContent }; },
+      openHist() { openHist(); return true; },
+      endScore() { return $('e-score').classList.contains('hidden') ? null : $('e-score').textContent; }
     };
     log('?dev: window.Xadrez.debug ligado');
   }

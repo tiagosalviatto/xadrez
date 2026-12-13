@@ -73,6 +73,7 @@
   let backoff = 500;
   let hiddenAt = 0;
   let joinWaiters = [];   // resolvers of connect() promises
+  let gate = null;        // setGate(): lets some messages from other pages through
 
   const handlers = Object.create(null); // event -> [fn]
   const statusFns = [];
@@ -231,13 +232,13 @@
     const from = payload._f;
     // Anyone but the partner's page (a third phone, a duplicated tab, a
     // reloaded page of the partner) is ignored, except for hello, which the
-    // host answers. Such messages also don't count as the partner being alive.
-    // TODO(F2): resume by game id. This lock is what keeps a guest from
-    // accepting a host that reopened the page (new pageNonce): a `welcome`
-    // carrying the same gid and a ply >= ours must be let through here, and
-    // coop/room must re-lock onto the new page.
+    // host answers, and whatever the gate lets through (F2 resume: room.js
+    // lets a guest that lost its host accept a `welcome` from a NEW page of
+    // the host carrying the same game id and a ply >= its own; the room then
+    // re-locks onto that page with setPeer). Such messages don't count as
+    // the partner being alive.
     const fromPeer = !peerId || (from === peerId && (!peerNonce || payload._n === peerNonce));
-    if (!fromPeer && ev !== 'hello') return;
+    if (!fromPeer && ev !== 'hello' && !gateOpen(ev, payload)) return;
     stats.recv++; recvThisSec++;
     if (fromPeer) stats.lastPeerAt = performance.now();
 
@@ -329,6 +330,14 @@
     const w = joinWaiters; joinWaiters = [];
     w.forEach(r => r.reject(new Error('closed')));
     if (wasIn) setStatus('closed');
+  }
+
+  // Gate for messages from pages other than the partner's: fn(event,
+  // payload) -> true lets one through. One gate at a time (null = none).
+  function setGate(fn) { gate = typeof fn === 'function' ? fn : null; }
+  function gateOpen(ev, payload) {
+    if (!gate) return false;
+    try { return !!gate(ev, payload); } catch (e) { console.error(e); return false; }
   }
 
   // Lock onto the partner's page: only its messages count from now on. Its
@@ -425,7 +434,7 @@
   }
 
   ns.net = {
-    connect, close, send, on, onStatus, setPeer, isForMe, peerSilence, configured,
+    connect, close, send, on, onStatus, setPeer, setGate, isForMe, peerSilence, configured,
     newCode, isCode, roomUrl, codeFromLocation,
     get status() { return status; },
     get code() { return code; },

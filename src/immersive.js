@@ -35,6 +35,28 @@
     }, true);
   }
 
+  // -- First gesture (F2) ------------------------------------------------------
+  // A guest whose saved game resumes by itself (?room= of that game) never
+  // tapped this page: browsers keep sound and navigator.vibrate locked until
+  // the first tap. That tap unlocks them: vibration needs nothing more than
+  // the tap itself (sticky user activation); sound, once there is a sound
+  // module (ns.audio, F3), is unlocked here inside the same gesture.
+  // touchend/click/keydown are the events iOS accepts for audio.
+
+  let gestured = false;
+
+  function onFirstGesture(e) {
+    if (e && e.isTrusted === false) return; // a script's click() unlocks nothing
+    try { if (ns.audio && typeof ns.audio.unlock === 'function') ns.audio.unlock(); } catch (e) { console.error(e); }
+    if (gestured) return;
+    gestured = true;
+    if (ns.diag) ns.diag.log('1º toque na página: som e vibração liberados');
+    for (const ev of GESTURE_EVENTS) document.removeEventListener(ev, onFirstGesture, true);
+  }
+
+  const GESTURE_EVENTS = ['touchend', 'click', 'keydown'];
+  for (const ev of GESTURE_EVENTS) document.addEventListener(ev, onFirstGesture, true);
+
   // -- Wake lock ------------------------------------------------------------
 
   const AWAKE_SCREENS = ['sala', 'conectado', 'jogo'];
@@ -71,5 +93,5 @@
     return lock ? 'ativo' : (wantAwake() ? 'pedindo' : 'livre');
   }
 
-  ns.immersive = { goFullscreen, state };
+  ns.immersive = { goFullscreen, state, get gestured() { return gestured; } };
 })();

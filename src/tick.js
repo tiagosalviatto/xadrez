@@ -3,7 +3,9 @@
 
   // Logic tick: a setInterval, independent of rendering. It drives the room
   // (handshake, lobby, lost detection) and the game (ns.match), keeps the NFC invite alive while the
-  // room screen is up and refreshes the DOM screens.
+  // room screen is up (F2: also while the host waits on the game screen for
+  // the guest to come back), refreshes the DOM screens and offers the match
+  // history queue a flush (F2).
   //
   // Deliberately NOT requestAnimationFrame: chess sits still ~95% of the time
   // and the 3D view will render on demand only, so rAF may not run for
@@ -16,6 +18,13 @@
 
   const TICK_MS = 250;
   const GAP_LOG_MS = 1500; // gaps longer than this go to the diagnostics log
+  // F2: the match-history upload queue (src/history.js) is offered a flush
+  // this often; the queue itself decides whether to send now (it backs off
+  // to one try a minute after a failure, and flush() with an empty queue
+  // sends nothing). The first offer comes a few seconds after load, for
+  // games queued in an earlier session.
+  const HISTORY_FLUSH_S = 15;
+  const HISTORY_FIRST_S = 5;
 
   const stats = {
     ticks: 0,
@@ -30,6 +39,7 @@
   let timer = null;
   let lastWall = 0;
   let lastPerf = 0;
+  let historyT = HISTORY_FLUSH_S - HISTORY_FIRST_S;
 
   function log(msg) { if (ns.diag) ns.diag.log(msg); }
 
@@ -81,6 +91,19 @@
     } catch (e) { console.error(e); }
 
     try { if (ns.ui) ns.ui.update(); } catch (e) { console.error(e); }
+
+    // Match history upload (F2): never blocks the tick (flush is async).
+    historyT += dt;
+    if (historyT >= HISTORY_FLUSH_S) {
+      historyT = 0;
+      try {
+        const h = ns.history;
+        if (h && typeof h.flush === 'function') {
+          const p = h.flush({ auto: true });
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      } catch (e) { console.error(e); }
+    }
   }
 
   function start() {

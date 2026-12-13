@@ -16,16 +16,40 @@
   // Roles: the HOST created the room (shows code, QR and the NFC invite); the
   // GUEST opened the invite link. Both run `update(dt)` from the logic tick
   // (src/tick.js, a setInterval), never from requestAnimationFrame.
+  //
+  // F2 resume (PROTO 3). ns.match tells the room which game is running
+  // (setGame({gid, ply, minPly, peerId, active})):
+  // - hello carries {gid, ply} while a game runs; welcome too (host side).
+  // - Host: during a game the seat only goes back to the game's guest: a
+  //   hello with the game's gid (any id/page: a new tab of the guest) or from
+  //   the game's guest id (a reload), once the seated page is gone (left, or
+  //   silent for LOST_AFTER). Anyone else gets 'full', also while a reopened
+  //   room (host(name, savedCode)) waits for its guest.
+  //   Also a hello WITHOUT a game, with the game's guest name (setGame
+  //   peerName, case ignored): the guest on a device/tab that lost its storage
+  //   (Safari private tab, another browser) typed its name again. It gets
+  //   the seat on the same terms and ns.match re-sends start + st.
+  // - Guest: while lost (or after the host's bye) in a game it says hello
+  //   every 2 s and accepts a welcome from ANY page of the host carrying the
+  //   same gid and ply >= its minPly (its record without its own last move,
+  //   which ns.match re-sends: a killed host may have lost its last write),
+  //   then re-locks onto that page (mp.hostNew tells ns.match the host came
+  //   back on a new page).
 
   const LOST_AFTER = 8;       // seconds of silence before "connection lost"
   const SEAT_GRACE = 15;      // a silent guest keeps its seat this long before another id may take it
   const HELLO_EVERY = 1.5;    // guest re-sends hello until welcomed...
   const HELLO_EVERY_FULL = 3; // ...and slower while the seat is held for someone else
+  const HELLO_EVERY_LOST = 2; // guest looking for its host again during a game (F2)
   const LOBBY_EVERY = 1;      // lobby state is re-sent (cheap, self-healing)
 
   function PROTO() { return (ns.config && ns.config.PROTO) || 1; }
   function log(msg) { if (ns.diag) ns.diag.log(msg); }
   function cleanName(s) { return ns.store ? ns.store.cleanName(s) : String(s || '').slice(0, 16); }
+  function sameName(a, b) {
+    const x = cleanName(a).toLowerCase();
+    return !!x && x === cleanName(b).toLowerCase();
+  }
 
   let mp = null; // the current room (null = none)
 
@@ -50,6 +74,10 @@
       verRejects: 0,         // host: hellos refused for a different PROTO
       ready: false,          // our PRONTO (set by ns.match through setReady)
       lg: null,              // id of the last game we know (ns.match)
+      game: null,            // F2: running game, set by ns.match (setGame): { gid, ply, minPly, peerId, peerName, active }
+      reopened: false,       // host: host(name, code) reopened a saved room code
+      auto: false,           // guest: joined without a user gesture (join(code, name, {auto:true}))
+      hostNew: false,        // guest: welcomed back by a NEW page of the host during a game (ns.match consumes it)
       t: { hello: HELLO_EVERY, lobby: 0 },
       unsub: []
     };
@@ -64,11 +92,21 @@
 
   // -- Host --------------------------------------------------------------
 
-  function host(name) {
+  // The game the room carries for resume, or null (ns.match decides).
+  function activeGame() {
+    const g = mp && mp.game;
+    return g && g.active && typeof g.gid === 'string' ? g : null;
+  }
+
+  // `code` (optional): reopen that room code (F2: the host's page was
+  // recreated and resumes a saved game in the same room).
+  function host(name, code) {
     if (mp) leave();
-    const code = ns.net.newCode();
+    const reopen = typeof code === 'string' && ns.net.isCode(code);
+    if (!reopen) code = ns.net.newCode();
     mp = newMp('host', code, name);
-    log('sala criada ' + code + ' (anfitrião)');
+    mp.reopened = reopen;
+    log((reopen ? 'sala reaberta ' : 'sala criada ') + code + ' (anfitrião)');
 
     listen('hello', (p) => {
       const id = p._f;
@@ -91,21 +129,36 @@
       // its old page is silent; a second live page with that id (a duplicated
       // tab) doesn't. Another id only gets the seat once the guest left or has
       // been gone a while (its tab storage was wiped): a blip isn't enough.
-      const seatFree = !mp.peer || mp.peerLeft ||
+      let seatFree = !mp.peer || mp.peerLeft ||
         (sameGuest ? gone >= LOST_AFTER : (mp.lost && gone > SEAT_GRACE));
+      // F2: during a game the seat is the game's guest's. It claims it back
+      // with the game id (a new tab: new id) or its own id (a reload), as
+      // soon as the seated page is gone; nobody else gets in.
+      const g = activeGame();
+      let claims = !!g && typeof p.gid === 'string' && p.gid === g.gid;
+      // Same name as the game's guest and no game of its own: its storage is
+      // gone (private tab, other browser), it typed the name again.
+      if (g && !claims && !sameGuest && typeof p.gid !== 'string' && sameName(p.name, g.peerName)) claims = true;
+      if (g && !sameGuest) {
+        const known = claims || (!!g.peerId && id === g.peerId);
+        seatFree = known && (!mp.peer || mp.peerLeft || gone >= LOST_AFTER);
+      }
       if (!samePage && !seatFree) { ns.net.send('full', { to: id, tn: page }); return; }
       const fresh = !mp.peer || !samePage;
       if (!sameGuest) mp.peer = { id, name: '?' };
       // A new page of the guest starts not ready: the old page's PRONTO
       // (kept in mp.peer until the new lobby arrives) must not count.
       if (!samePage) { mp.peer.nonce = page; mp.peer.ready = false; mp.peer.lg = null; }
+      mp.peer.gid = claims ? g.gid : null; // ns.match: this page came back for the game
       ns.net.setPeer(id, page);
       const n = cleanName(p.name);
       if (n) mp.peer.name = n;
       mp.peerLeft = false;
-      ns.net.send('welcome', { v: PROTO(), to: id, tn: page, name: mp.name });
+      const w = { v: PROTO(), to: id, tn: page, name: mp.name };
+      if (g) { w.gid = g.gid; w.ply = g.ply; }
+      ns.net.send('welcome', w);
       sendLobby();
-      if (fresh) log('convidado entrou: ' + mp.peer.name + ' (' + id + ':' + page + ')');
+      if (fresh) log('convidado entrou: ' + mp.peer.name + ' (' + id + ':' + page + ')' + (claims ? ' · voltou à partida ' + g.gid + (p.gid ? '' : ' (pelo nome)') : ''));
     });
 
     listen('lobby', applyLobby);
@@ -165,22 +218,52 @@
 
   // -- Guest -------------------------------------------------------------
 
-  function join(code, name) {
+  // Guest looking for its host again during a game (F2): lost, or the
+  // host said bye (its page may come back).
+  function seekingHost() {
+    return !!(mp && mp.role === 'guest' && activeGame() && !mp.displaced &&
+      (mp.lost || mp.peerLeft || !mp.welcomed));
+  }
+
+  // net.js gate: a welcome from a page other than the locked one, only for
+  // the running game, with the host's record at least as long as what the
+  // guest needs from it (minPly: our own last move doesn't count, ns.match
+  // sends it again).
+  function resumeGate(ev, p) {
+    if (ev !== 'welcome' || !seekingHost()) return false;
+    const g = activeGame();
+    return ns.net.isForMe(p) && p.v === PROTO() && p.gid === g.gid &&
+      typeof p.ply === 'number' && p.ply >= (g.minPly || 0);
+  }
+
+  // `opts.auto`: joined with no user gesture (F2: a reloaded or reopened page
+  // going back to its saved game); the UI unlocks audio on the first tap.
+  function join(code, name, opts) {
     if (mp) leave();
     mp = newMp('guest', code, name);
-    log('entrando na sala ' + code + ' (convidado)');
+    mp.auto = !!(opts && opts.auto);
+    log('entrando na sala ' + code + ' (convidado' + (mp.auto ? ', automático' : '') + ')');
+    if (typeof ns.net.setGate === 'function') ns.net.setGate(resumeGate);
 
     listen('welcome', (p) => {
       if (!ns.net.isForMe(p)) return;
       if (p.v !== PROTO()) { versionError(); return; }
       const first = !mp.peer;
+      const prev = mp.peer && mp.peer.id ? mp.peer.id + ':' + mp.peer.nonce : null;
       mp.welcomed = true;
       mp.full = false;
       ns.net.setPeer(p._f, p._n);
       mp.peer = mp.peer || { name: '?' };
+      mp.peer.id = p._f;
+      mp.peer.nonce = p._n;
       const n = cleanName(p.name);
       if (n) mp.peer.name = n;
       if (first) log('conectado ao anfitrião ' + mp.peer.name);
+      if (prev && prev !== p._f + ':' + p._n) {
+        mp.hostNew = true;
+        log('anfitrião voltou numa página nova (' + p._f + ':' + p._n + ')');
+      }
+      if (mp.peerLeft && !mp.displaced) { mp.peerLeft = false; mp.byeAt = 0; }
       sendLobby();
     });
 
@@ -215,7 +298,10 @@
   // -- Shared --------------------------------------------------------------
 
   function sendHello() {
-    ns.net.send('hello', { v: PROTO(), name: mp.name });
+    const p = { v: PROTO(), name: mp.name };
+    const g = activeGame();
+    if (g) { p.gid = g.gid; p.ply = g.minPly != null ? g.minPly : g.ply; }
+    ns.net.send('hello', p);
   }
 
   function sendLobby() {
@@ -248,6 +334,7 @@
     const old = mp;
     ns.net.send('bye', {});
     old.unsub.forEach(fn => fn());
+    if (old.role === 'guest' && typeof ns.net.setGate === 'function') ns.net.setGate(null);
     mp = null;
     ns.net.close();
     clearInviteUrl();
@@ -295,8 +382,11 @@
       log('reconectado após ' + mp.lastLostSecs.toFixed(1) + ' s');
     }
 
-    const helloEvery = mp.full ? HELLO_EVERY_FULL : HELLO_EVERY;
-    if (mp.role === 'guest' && !mp.welcomed && !mp.errorSticky && !mp.displaced &&
+    // Guest: hello until welcomed; in a game, also while the host is lost or
+    // gone (F2: its page may come back, maybe a new one).
+    const seeking = mp.role === 'guest' && activeGame() && (mp.lost || mp.peerLeft);
+    const helloEvery = mp.full ? HELLO_EVERY_FULL : (seeking ? HELLO_EVERY_LOST : HELLO_EVERY);
+    if (mp.role === 'guest' && (!mp.welcomed || seeking) && !mp.errorSticky && !mp.displaced &&
         net.status === 'joined' && mp.t.hello >= helloEvery) {
       mp.t.hello = 0;
       sendHello();
@@ -317,6 +407,13 @@
     mp.ready = !!ready;
     if (lg !== undefined) mp.lg = lg || null;
     if (mp.peer && !mp.peerLeft) sendLobby();
+    return true;
+  }
+
+  // F2: the running game, from ns.match (null = none). See the top comment.
+  function setGame(info) {
+    if (!mp) return false;
+    mp.game = info && typeof info.gid === 'string' ? info : null;
     return true;
   }
 
@@ -342,7 +439,7 @@
 
   ns.room = {
     host, join, leave, update, send, waitingForHost, clearInviteUrl,
-    setReady, subscribe,
+    setReady, subscribe, setGame,
     on: listen,
     configured: () => ns.net.configured(),
     get mp() { return mp; },

@@ -7,7 +7,7 @@
   <!-- ?v= forces browsers to fetch matching versions of every file after a
        release (GitHub Pages lets them cache each file for 10 minutes, which
        otherwise mixes old and new files). Bump it on every release. -->
-  <link rel="stylesheet" href="styles.css?v=f1b">
+  <link rel="stylesheet" href="styles.css?v=f2a">
   <link rel="icon" href="data:,">
   <meta name="theme-color" content="#0f1115">
   <meta name="mobile-web-app-capable" content="yes">
@@ -40,7 +40,11 @@
         <p class="sub">em dupla, um celular para cada</p>
       </div>
       <div class="actions">
+        <!-- F2: a saved game (not over, < 24 h) of this device: resume it.
+             Filled by src/ui.js from ns.match.savedGame(). -->
+        <button id="b-continue" class="btn primary big2 hidden"><b id="b-continue-name">CONTINUAR</b><small id="b-continue-sub"></small></button>
         <button id="b-play" class="btn primary">JOGAR COM ALGUÉM</button>
+        <button id="b-hist" class="btn">HISTÓRICO</button>
         <a class="btn" href="spikes/3d/">TESTE 3D</a>
         <a class="btn" href="spikes/brinquedo/">SET BRINQUEDO</a>
       </div>
@@ -116,6 +120,7 @@
       </dl>
       <button id="b-vib" class="btn">VIBRAR</button>
       <p id="c-vib" class="flash"></p>
+      <button id="c-hist" class="btn">HISTÓRICO</button>
       <button class="btn ghost" data-back>SAIR DA SALA</button>
 
       <div id="c-overlay" class="overlay hidden">
@@ -156,6 +161,7 @@
           <button id="m-resign" class="btn">DESISTIR</button>
           <button id="m-tilt" class="btn">EFEITO 3D</button>
           <button id="m-recal" class="btn hidden">RECENTRALIZAR EFEITO 3D</button>
+          <button id="m-hist" class="btn">HISTÓRICO</button>
           <button id="m-diag" class="btn">DIAGNÓSTICO</button>
           <button id="m-leave" class="btn">SAIR DA PARTIDA</button>
           <button id="m-close" class="btn ghost">FECHAR</button>
@@ -192,6 +198,8 @@
         <div class="box stack">
           <h2 id="e-title"></h2>
           <p id="e-msg" class="status"></p>
+          <!-- F2: head-to-head score of these two names (ns.history) -->
+          <p id="e-score" class="escore hidden"></p>
           <button id="e-again" class="btn primary">JOGAR DE NOVO</button>
           <p class="hint small">a próxima partida troca as cores</p>
           <button id="e-leave" class="btn ghost">SAIR DA SALA</button>
@@ -203,7 +211,16 @@
         <div class="box stack">
           <h2 id="l-title">CONEXÃO PERDIDA</h2>
           <p id="l-msg" class="hint"></p>
+          <!-- F2, host waiting for the guest to come back: the room's invite
+               again (the NFC invite is also kept alive meanwhile). -->
+          <div id="l-invite" class="stack hidden">
+            <div id="l-qr" class="qr small"></div>
+            <p id="l-qrhint" class="hint small"></p>
+          </div>
+          <!-- F2: after 10 min lost: end the game with no result (confirms). -->
+          <button id="l-abandon" class="btn hidden">ENCERRAR SEM RESULTADO</button>
           <button id="l-leave" class="btn hidden">SAIR DA SALA</button>
+          <p id="l-note" class="hint small hidden">a partida fica salva neste aparelho por 24 h</p>
         </div>
       </div>
 
@@ -219,6 +236,22 @@
         <span>toque duplo = volta</span>
       </div>
     </section>
+
+    <!-- HISTÓRICO (F2): last games + head-to-head score of the room's two
+         names. An overlay, not a screen: opened from the menu, the lobby or
+         the game's menu ⋯ without leaving the room or the game. -->
+    <div id="hist" class="overlay hist hidden">
+      <div class="hbox">
+        <header class="hhead">
+          <h2>HISTÓRICO</h2>
+          <button id="h-close" class="btn mini">FECHAR</button>
+        </header>
+        <p id="h-score" class="hscore hidden"></p>
+        <p id="h-status" class="hint small"></p>
+        <ol id="h-list" class="hlist"></ol>
+        <button id="h-retry" class="btn ghost hidden">TENTAR DE NOVO</button>
+      </div>
+    </div>
 
     <!-- Generic confirmation (back button, DESISTIR, SAIR...) -->
     <div id="dlg" class="overlay hidden">
@@ -246,19 +279,22 @@
 
   <p id="load-err" class="loaderr hidden"></p>
 
-  <script src="src/config.js?v=f1b"></script>
-  <script src="src/store.js?v=f1b"></script>
-  <script src="src/net.js?v=f1b"></script>
-  <script src="src/room.js?v=f1b"></script>
-  <script src="src/rules.js?v=f1b"></script>
-  <script src="src/match.js?v=f1b"></script>
-  <script src="src/native.js?v=f1b"></script>
-  <script src="vendor/qrcode.js?v=f1b"></script>
-  <script src="src/qr.js?v=f1b"></script>
-  <script src="src/tick.js?v=f1b"></script>
-  <script src="src/ui.js?v=f1b"></script>
-  <script src="src/main.js?v=f1b"></script>
-  <script src="src/immersive.js?v=f1b"></script>
+  <script src="src/config.js?v=f2a"></script>
+  <script src="src/store.js?v=f2a"></script>
+  <!-- F2: match history / scoreboard (Supabase table public.partidas, with a
+       localStorage queue while the table or the network is missing). -->
+  <script src="src/history.js?v=f2a"></script>
+  <script src="src/net.js?v=f2a"></script>
+  <script src="src/room.js?v=f2a"></script>
+  <script src="src/rules.js?v=f2a"></script>
+  <script src="src/match.js?v=f2a"></script>
+  <script src="src/native.js?v=f2a"></script>
+  <script src="vendor/qrcode.js?v=f2a"></script>
+  <script src="src/qr.js?v=f2a"></script>
+  <script src="src/tick.js?v=f2a"></script>
+  <script src="src/ui.js?v=f2a"></script>
+  <script src="src/main.js?v=f2a"></script>
+  <script src="src/immersive.js?v=f2a"></script>
   <!-- three.js + chess.js + the 3D view: publishes ns.THREE/Chess/view3d and
        fires 'xadrez-ready' (src/bridge.js). Modules run after the classic
        scripts above. -->

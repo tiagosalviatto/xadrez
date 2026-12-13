@@ -22,6 +22,21 @@
     } catch (e) { return false; }
   }
 
+  // JSON values (the saved game, the history queue/cache). A corrupt value
+  // reads as the default.
+  function getJSON(key, def) {
+    const v = get(key, null);
+    if (v === null) return def;
+    try { return JSON.parse(v); } catch (e) { return def; }
+  }
+
+  function setJSON(key, value) {
+    if (value == null) return set(key, null);
+    let text;
+    try { text = JSON.stringify(value); } catch (e) { return false; }
+    return set(key, text);
+  }
+
   const NAME_MAX = 16;
 
   function cleanName(s) {
@@ -29,7 +44,7 @@
   }
 
   ns.store = {
-    get, set, cleanName, NAME_MAX,
+    get, set, getJSON, setJSON, cleanName, NAME_MAX,
     get name() { return cleanName(get('name', '')); },
     set name(v) { set('name', cleanName(v) || null); }
   };
