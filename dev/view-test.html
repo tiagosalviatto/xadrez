@@ -3,12 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Xadrez 3D · bancada da vista 3D (F1)</title>
+  <title>Xadrez 3D · bancada da vista 3D (F1b)</title>
   <meta name="theme-color" content="#23262d">
   <!-- Dev bench for src/view/view3d.js: tap-tap chess against yourself, no
        network. Uses vendor/chess-1.4.0.js directly through a tiny local
        adapter shaped like ns.rules (contract item 2). Reports
-       window.__viewTest = {ok, errors, ...}. -->
+       window.__viewTest = {ok, errors, ...}.
+       F1b: 2 fingers move the camera; on the PC, SHIFT + drag = tilt/orbit
+       and the mouse wheel = zoom at the cursor. ?pickcheck runs the tap
+       self-test at boot (window.__viewTest.pickCheck). -->
   <style>
     html, body {
       margin: 0; height: 100%; overflow: hidden;
@@ -31,7 +34,7 @@
       position: fixed; left: 0; right: 0; bottom: 0;
       padding: 6px 6px calc(env(safe-area-inset-bottom) + 6px);
       background: rgba(0, 0, 0, 0.45);
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
     }
     button {
       font: 700 11px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -72,6 +75,10 @@
     <button id="bAuto">SEQUÊNCIA AUTO</button>
     <button id="bReset">REINICIAR</button>
     <button id="bCtx" class="dbg">PERDER CONTEXTO</button>
+    <button id="bView">VISÃO: PADRÃO</button>
+    <button id="bPulse">PULSO</button>
+    <button id="bCheck" class="dbg">AUTOTESTE TOQUE</button>
+    <button id="bHud" class="dbg on">HUD CÂMERA</button>
   </div>
   <div id="promo" class="hidden">
     <p>promover para</p>
@@ -98,6 +105,6 @@
       }
     }, 10000);
   </script>
-  <script type="module" src="view-test.js?v=f1a"></script>
+  <script type="module" src="view-test.js?v=f1b"></script>
 </body>
 </html>

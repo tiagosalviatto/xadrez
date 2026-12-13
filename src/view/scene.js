@@ -1,8 +1,9 @@
 // scene.js — renderer, camera, lights and the on-demand render loop (ES module).
 //
 // Owns: WebGLRenderer (DPR = min(devicePixelRatio, 2), NeutralToneMapping),
-// the PerspectiveCamera (39 deg at rest, FOV 32, whole board across the width
-// inside the free band between the UI bars), light v2 (RoomEnvironment at 0.5,
+// the PerspectiveCamera (posed by the rig of camera.js: preset/elevation/
+// azimuth/zoom chosen by the player + gyro on top; zoom 1 = whole board across
+// the width inside the free band between the UI bars), light v2 (RoomEnvironment at 0.5,
 // warm key behind-left, cool fill front-right, mirrored for black), resize
 // and WebGL context loss. It does NOT own the board or the pieces: the caller
 // rebuilds those in hooks.onContextRestored (from its last position).
@@ -13,16 +14,14 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createRig, FIT, LIMITS, PRESETS } from './camera.js?v=f1b';
 
+// Kept for the bench / console (the numbers now live in camera.js).
 export const CAMERA = Object.freeze({
-  FOV: 32,             // vertical FOV, degrees
-  ELEV: 39,            // resting elevation above the board plane (Tiago, F0 3rd round)
-  MIN_ELEV: 20,        // the tilt never goes flatter than this...
-  MAX_ELEV: 59,        // ...nor steeper than this
-  FIT_HALF: 4.25,      // half-size framed across the width: 8 squares + a sliver of frame
-  FIT_NDC: 0.98,       // 1% side margin
-  PIECE_TOP: 1.45,     // piece tops that must stay inside the band
-  BAND_MIN: 0.4,       // free band smaller than this fraction of H => ignore insets (landscape)
+  ...FIT,
+  ELEV: PRESETS.padrao.elev,   // PADRÃO preset (Tiago, F0 3rd round)
+  MIN_ELEV: LIMITS.MIN_ELEV,
+  MAX_ELEV: LIMITS.MAX_ELEV,
 });
 
 export const LIGHT = Object.freeze({
@@ -126,53 +125,29 @@ export function createStage(canvas, hooks = {}) {
 
   // ---------------------------------------------------------------- camera
 
-  function placeCamera(dist, yawDeg, pitchDeg) {
-    const elevDeg = Math.max(CAMERA.MIN_ELEV, Math.min(CAMERA.MAX_ELEV, CAMERA.ELEV + pitchDeg));
-    const elev = THREE.MathUtils.degToRad(elevDeg);
-    const az = (view.orientation === 'b' ? Math.PI : 0) + THREE.MathUtils.degToRad(yawDeg);
-    camera.position.set(
-      dist * Math.cos(elev) * Math.sin(az),
-      dist * Math.sin(elev),
-      dist * Math.cos(elev) * Math.cos(az),
-    );
-    camera.up.set(0, 1, 0);
-    camera.lookAt(0, 0, 0);
-    camera.updateMatrixWorld(true);
-    return elevDeg;
-  }
-
-  const FIT_POINTS = [];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    FIT_POINTS.push(new THREE.Vector3(sx * CAMERA.FIT_HALF, 0, sz * CAMERA.FIT_HALF));
-    FIT_POINTS.push(new THREE.Vector3(sx * 4, CAMERA.PIECE_TOP, sz * 3.5));
-  }
+  // The pose comes from the rig (camera.js): manual state (preset, elevation,
+  // azimuth, zoom, target) + gyro offset on top, zoom 1 = the F1 framing.
+  const rig = createRig(camera);
   const _v = new THREE.Vector3();
-
-  function projectedExtents() {
-    let xMax = 0, yMin = Infinity, yMax = -Infinity;
-    for (const pt of FIT_POINTS) {
-      _v.copy(pt).applyMatrix4(camera.matrixWorldInverse);
-      if (_v.z > -camera.near) return null;
-      _v.applyMatrix4(camera.projectionMatrix);
-      xMax = Math.max(xMax, Math.abs(_v.x));
-      yMin = Math.min(yMin, _v.y);
-      yMax = Math.max(yMax, _v.y);
-    }
-    return { xMax, yMin, yMax };
-  }
 
   function band(H) {
     const top = Math.max(0, view.insets.top);
     const bottom = H - Math.max(0, view.insets.bottom);
-    if (bottom - top < H * CAMERA.BAND_MIN) return { top: 0, bottom: H };
+    if (bottom - top < H * FIT.BAND_MIN) return { top: 0, bottom: H };
     return { top, bottom };
   }
 
-  // Portrait framing: whole board across the width, then a view offset moves
-  // the image into the free band between the UI bars (spike fitCamera).
+  // Size from getBoundingClientRect (the same rectangle pick.js maps taps
+  // with), not clientWidth/Height (rounded integers): camera aspect, drawing
+  // buffer and tap mapping all come from ONE measurement.
+  function measure() {
+    const r = canvas.getBoundingClientRect();
+    return { W: r.width, H: r.height };
+  }
+
   function fit() {
     if (disposed) return;
-    const W = canvas.clientWidth, H = canvas.clientHeight;
+    const { W, H } = measure();
     if (!W || !H) return;
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     if (W !== view.W || H !== view.H || dpr !== view.dpr) {
@@ -180,45 +155,42 @@ export function createStage(canvas, hooks = {}) {
       renderer.setSize(W, H, false);
     }
     view.W = W; view.H = H; view.dpr = dpr;
-    camera.fov = CAMERA.FOV;
-    camera.aspect = W / H;
-    camera.clearViewOffset();
-    camera.updateProjectionMatrix();
-
-    const b = band(H);
-    const bandH = b.bottom - b.top;
-    let lo = 4, hi = 600;
-    for (let i = 0; i < 40; i++) {
-      const mid = (lo + hi) / 2;
-      placeCamera(mid, 0, 0);
-      const e = projectedExtents();
-      const ok = e && e.xMax <= CAMERA.FIT_NDC && (e.yMax - e.yMin) / 2 * H <= bandH * 0.98;
-      if (ok) hi = mid; else lo = mid;
-    }
-    view.dist = hi;
-    placeCamera(hi, 0, 0);
-    const e = projectedExtents();
-    const contentPx = (1 - (e.yMin + e.yMax) / 2) / 2 * H;   // content centre, px from top
-    view.offY = contentPx - (b.top + b.bottom) / 2;
-    camera.setViewOffset(W, H, 0, view.offY, W, H);
-    camera.updateProjectionMatrix();
-    measureSquares(W, H);
-    placeCamera(view.dist, view.yaw, view.pitch);
+    rig.setFrame(W, H, band(H), view.orientation);
+    rig.apply();
+    view.dist = rig.fitFor(rig.state.elev).dist;
+    view.offY = rig.fitFor(rig.state.elev).offY;
+    measureSquares();
+    if (hooks.onCameraChange) hooks.onCameraChange();
     requestRender();
   }
 
-  // Pixels per square (CSS px) at the neutral pose (debug / bench).
-  function measureSquares(W, H) {
+  // Re-applies the rig after a state change (gestures, presets, gyro).
+  function updateCamera() {
+    if (disposed || !view.W) return;
+    rig.apply();
+    measureSquares();
+    if (hooks.onCameraChange) hooks.onCameraChange();
+    requestRender();
+  }
+
+  // Pixels per square (CSS px) with the CURRENT pose (debug / bench HUD).
+  function measureSquares() {
+    const W = view.W, H = view.H;
+    if (!W) return;
     const proj = (x, z) => {
       _v.set(x, 0, z).project(camera);
       return { x: (_v.x + 1) / 2 * W, y: (1 - _v.y) / 2 * H };
     };
-    const sizeAt = (cx, cz) => ({
-      w: Math.abs(proj(cx + 0.5, cz).x - proj(cx - 0.5, cz).x),
-      h: Math.abs(proj(cx, cz + 0.5).y - proj(cx, cz - 0.5).y),
-    });
+    const sizeAt = (cx, cz) => {
+      const xs = [], ys = [];
+      for (const [dx, dz] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) {
+        const p = proj(cx + dx, cz + dz);
+        xs.push(p.x); ys.push(p.y);
+      }
+      return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    };
     const nearZ = view.orientation === 'b' ? -3.5 : 3.5;
-    view.px = { center: sizeAt(0, 0), near: sizeAt(0, nearZ), far: sizeAt(0, -nearZ) };
+    view.px = { center: sizeAt(0.5, 0.5), near: sizeAt(0.5, nearZ), far: sizeAt(0.5, -nearZ) };
   }
 
   function setOrientation(color) {
@@ -234,17 +206,18 @@ export function createStage(canvas, hooks = {}) {
     fit();
   }
 
+  // Gyroscope offset (degrees), added on top of the manual camera.
   function setTilt(yaw, pitch) {
     view.yaw = yaw;
     view.pitch = pitch;
-    placeCamera(view.dist, yaw, pitch);
-    requestRender();
+    rig.setTilt(yaw, pitch);
+    updateCamera();
   }
 
-  // World point -> CSS px relative to the canvas (debug / bench taps).
+  // World point -> CSS px relative to the canvas.
   function project(x, y, z) {
     _v.set(x, y, z).project(camera);
-    return { x: (_v.x + 1) / 2 * view.W, y: (1 - _v.y) / 2 * view.H };
+    return { x: (_v.x + 1) / 2 * view.W, y: (1 - _v.y) / 2 * view.H, behind: _v.z > 1 };
   }
 
   // ---------------------------------------------------------------- resize
@@ -310,11 +283,11 @@ export function createStage(canvas, hooks = {}) {
   }
 
   return {
-    renderer, camera, view, stats,
+    renderer, camera, view, stats, rig,
     get scene() { return scene; },
     get lost() { return lost; },
     get visible() { return visible; },
-    buildScene, requestRender, setVisible, fit, setOrientation, setInsets, setTilt,
-    placeCamera, project, dispose,
+    buildScene, requestRender, setVisible, fit, updateCamera, measureSquares, setOrientation, setInsets, setTilt,
+    project, dispose,
   };
 }

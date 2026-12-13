@@ -7,10 +7,16 @@
 // capture, both castlings and a check, and checks after every move that the
 // view's final state equals chess.js (pieces, positions, scale, height).
 //
+// F1b: VISÃO cycles the camera presets, PULSO plays the SUA VEZ wave,
+// AUTOTESTE TOQUE runs view3d.pickCheck() (64 squares x presets x zoom x
+// rotation x phone viewports), HUD CÂMERA shows elev/az/zoom. On the PC,
+// SHIFT + drag = 2-finger drag (tilt / orbit) and the wheel = pinch zoom.
+//
 // Console / automation: window.__viewTest = {ok, errors, warnings, booted,
-//   auto, runAuto(opts), goto(ply), tapSquare(sq), view, game()}.
+//   auto, runAuto(opts), goto(ply), tapSquare(sq), tapAt(x, y), view, game(),
+//   pickCheck}.
 
-import { view3d } from '../src/view/view3d.js?v=f1a';
+import { view3d } from '../src/view/view3d.js?v=f1b';
 import { Chess } from '../vendor/chess-1.4.0.js';
 
 const T = window.__viewTest;
@@ -117,6 +123,9 @@ let animating = 0;
 let promoWait = null;      // {from, to}
 let autoRunning = false;
 let tapCount = 0;
+let hudCam = true;
+let viewInfo = null;      // last onViewChange payload
+const PRESET_LABEL = { padrao: 'PADRÃO', cima: 'DE CIMA', baixa: 'BAIXA' };
 
 const statusEl = $('status');
 const hudEl = $('hud');
@@ -156,10 +165,13 @@ function updateHud() {
     const p = st.view.px;
     lines.push(`casa px: centro ${Math.round(p.center.w)}×${Math.round(p.center.h)} · perto ${Math.round(p.near.w)}×${Math.round(p.near.h)} · fundo ${Math.round(p.far.w)}×${Math.round(p.far.h)} · quadros ${st.stats.frames}`);
   }
+  if (hudCam && viewInfo) {
+    lines.push(`câmera: ${PRESET_LABEL[viewInfo.preset]}${viewInfo.custom ? '*' : ''} · elev ${fmt(viewInfo.elev)}° · az ${fmt(viewInfo.az)}° · zoom ${viewInfo.zoom.toFixed(2).replace('.', ',')}x${view3d.isGesturing() ? ' · GESTO' : ''}`);
+  }
   let g = `giroscópio: ${ts.status} · permissão: ${ts.permission}`;
   if (ts.listening) g += ` · lados ${fmt(ts.yaw)}° altura ${fmt(ts.pitch)}°`;
   lines.push(g);
-  lines.push(`erros ${T.errors.length} · avisos ${T.warnings.length}${T.auto ? ` · auto: ${T.auto.done ? (T.auto.ok ? 'OK' : 'FALHOU') : 'rodando ' + T.auto.steps.length + '/' + SEQ.length}` : ''}`);
+  lines.push(`erros ${T.errors.length} · avisos ${T.warnings.length}${T.pickCheck ? ` · autoteste toque: ${T.pickCheck.errors} erros/${T.pickCheck.checked}` : ''}${T.auto ? ` · auto: ${T.auto.done ? (T.auto.ok ? 'OK' : 'FALHOU') : 'rodando ' + T.auto.steps.length + '/' + SEQ.length}` : ''}`);
   hudEl.textContent = lines.join('\n');
   $('bTilt').textContent = ts.listening ? 'DESLIGAR EFEITO 3D' : 'ATIVAR EFEITO 3D';
   $('bTilt').classList.toggle('on', ts.listening);
@@ -198,6 +210,7 @@ async function play(uci, { skipAfterMs = -1 } = {}) {
   animating--;
   if (res !== true) T.errors.push(`animateMove(${uci}) resolveu ${res}`);
   const problems = animating ? [] : compareWithRules('após ' + uci);
+  if (!animating && !autoRunning && !game.result()) view3d.playTurnPulse(game.turn());
   return { uci, san: info.san, info, problems };
 }
 
@@ -214,8 +227,10 @@ function ownPieceAt(sq) {
 }
 
 // Tap-tap policy of the bench (the real one belongs to the UI front).
-function handleTap({ square, pieceSquare }) {
+function handleTap(t) {
+  const { square, pieceSquare } = t;
   tapCount++;
+  T.lastTap = t;
   if (autoRunning || promoWait || game.result()) return;
   if (animating) { view3d.skipAnimation(); return; }
   if (selected) {
@@ -237,12 +252,32 @@ function handleTap({ square, pieceSquare }) {
       play(selected + dest.to);
       return;
     }
-    const s = ownPieceAt(pieceSquare) ? pieceSquare : ownPieceAt(square) ? square : null;
+    const s = pickOwn(t);
     select(s && s !== selected ? s : null);
     return;
   }
-  const s = ownPieceAt(pieceSquare) ? pieceSquare : ownPieceAt(square) ? square : null;
-  select(s);
+  select(pickOwn(t));
+}
+
+// Which own piece a tap selects (reference for the UI front, F1b): the piece
+// the ray hit wins; if it cannot move, the own piece that CAN move whose
+// projected square is closest to the finger (among the board square under
+// the finger and the other pieces the ray crossed) wins instead.
+function pickOwn(t) {
+  const canMove = (s) => game.legalTargets(s).length > 0;
+  const a = ownPieceAt(t.pieceSquare) ? t.pieceSquare : null;
+  const b = ownPieceAt(t.square) && t.square !== a ? t.square : null;
+  if (a && !canMove(a) && t.client) {
+    let best = null, bestD = Infinity;
+    for (const s of [t.square, ...(t.pieces || [])]) {
+      if (!s || s === a || !ownPieceAt(s) || !canMove(s)) continue;
+      const p = view3d.projectSquare(s);
+      const d = p ? Math.hypot(p.x - t.client.x, p.y - t.client.y) : Infinity;
+      if (d < bestD) { bestD = d; best = s; }
+    }
+    if (best) return best;
+  }
+  return a || b;
 }
 
 promoEl.addEventListener('click', (e) => {
@@ -314,6 +349,22 @@ function tapSquare(sq, y = 0) {
   return view3d._debug.pick(p.x, p.y);
 }
 
+// Simulated 1-finger tap at client px (bench automation).
+function tapAt(x, y, id = 78) {
+  const canvas = $('c');
+  const opts = { bubbles: true, clientX: x, clientY: y, pointerId: id, isPrimary: true, pointerType: 'touch' };
+  canvas.dispatchEvent(new PointerEvent('pointerdown', opts));
+  canvas.dispatchEvent(new PointerEvent('pointerup', opts));
+  return T.lastTap;
+}
+
+function runPickCheck(opts) {
+  const r = view3d.pickCheck(opts);
+  T.pickCheck = r;
+  if (r.errors) T.errors.push(`autoteste toque: ${r.errors} erros (${r.details.slice(0, 3).join(' | ')})`);
+  return r;
+}
+
 function refreshOk() {
   T.ok = T.booted && T.errors.length === 0 && (!T.auto || (T.auto.done && T.auto.ok));
 }
@@ -334,6 +385,26 @@ $('bTilt').addEventListener('click', () => {
 });
 $('bAuto').addEventListener('click', () => { runAuto(); });
 $('bReset').addEventListener('click', () => { if (!autoRunning) reset(); });
+$('bView').addEventListener('click', () => {
+  const order = view3d.PRESET_ORDER;
+  const cur = view3d.getPreset();
+  // A changed view first goes back to its own preset; then the next one.
+  const next = viewInfo && viewInfo.custom ? cur : order[(order.indexOf(cur) + 1) % order.length];
+  view3d.setPreset(next);
+});
+$('bPulse').addEventListener('click', () => { view3d.playTurnPulse(game.turn()); });
+$('bCheck').addEventListener('click', () => {
+  const r = runPickCheck();
+  const worst = r.runs.reduce((m, x) => (x.minSquareH != null && x.minSquareH < m ? x.minSquareH : m), Infinity);
+  msg(`autoteste toque: ${r.errors} erros em ${r.checked} (${r.runs.length} combinações; casa mais rasa ${Math.round(worst)} px)` +
+    (r.env.warnings.length ? `\nalertas: ${r.env.warnings.join(', ')}` : ''));
+  setTimeout(() => msg(null), 4000);
+});
+$('bHud').addEventListener('click', () => {
+  hudCam = !hudCam;
+  $('bHud').classList.toggle('on', hudCam);
+  updateHud();
+});
 $('bCtx').addEventListener('click', () => {
   if (!view3d._debug.loseContext()) msg('WEBGL_lose_context indisponível');
 });
@@ -346,7 +417,7 @@ const origWarn = console.warn.bind(console);
 console.warn = (...a) => { T.warnings.push(a.map(String).join(' ')); origWarn(...a); };
 
 Object.assign(T, {
-  runAuto, goto, tapSquare, reset, SEQ,
+  runAuto, goto, tapSquare, tapAt, reset, SEQ, runPickCheck,
   view: view3d,
   game: () => game,
   tapCount: () => tapCount,
@@ -363,6 +434,11 @@ async function boot() {
   setInsets();
   window.addEventListener('resize', setInsets);
   view3d.onTap(handleTap);
+  view3d.onViewChange((info) => {
+    viewInfo = info;
+    $('bView').textContent = 'VISÃO: ' + PRESET_LABEL[info.preset] + (info.custom ? '*' : '');
+    updateHud();
+  });
   view3d.setOrientation(orientation);
   reset();
   msg(null);
@@ -370,6 +446,8 @@ async function boot() {
   refreshOk();
   updateHud();
   setInterval(() => { refreshOk(); updateHud(); }, 250);
+  if (/[?&]pickcheck\b/.test(location.search)) runPickCheck();
   if (/[?&]auto\b/.test(location.search)) runAuto();
+  else if (orientation === game.turn()) view3d.playTurnPulse(game.turn());
 }
 boot();

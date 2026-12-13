@@ -24,7 +24,7 @@ Promise.all([
   import('three/addons/environments/RoomEnvironment.js'),
   import('../vendor/chess-1.4.0.js'),
   import('./sets/brinquedo.js?v=f1a'),
-  import('./view/view3d.js?v=f1a'),
+  import('./view/view3d.js?v=f1b'),
 ]).then(([THREE, envMod, chessMod, setMod, viewMod]) => {
   const view3d = viewMod.view3d || viewMod.default;
   if (typeof chessMod.Chess !== 'function') throw new Error('chess.js sem export Chess');

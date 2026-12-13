@@ -94,12 +94,16 @@
         promo = null;
         sel = null;
         targets = [];
+        startPulseGid = null;
+        hideGestureHint();
       }
       if (ns.ready && ns.view3d) ns.view3d.setVisible(inGame);
       if (inGame) {
         setInsetsNow();
         applyView();
         setTimeout(setInsetsNow, 300); // iOS settles the bar sizes late
+        scheduleStartPulse();
+        maybeGestureHint();
       }
     }
     if (name === 'sala') drawQr();
@@ -447,6 +451,11 @@
   let dlgYes = null;
   let toastTimer = null;
   let resizeTimer = null;
+  let pulseOn = false;       // view3d.playTurnPulse running (taps end it, never wait for it)
+  let pulseSeq = 0;
+  let startPulseGid = null;  // game whose start pulse (white) waits for the JOGO screen
+  let startPulseTimer = null;
+  let viewPreset = 'padrao'; // last preset reported by the view (VISÃO button)
 
   function mst() { return ns.match ? ns.match.state : null; }
   function V() { return ns.ready && ns.view3d ? ns.view3d : null; }
@@ -484,6 +493,8 @@
     const v = ns.view3d;
     v.setVisible(screen === 'jogo');
     v.onTap(onBoardTap);
+    if (typeof v.onViewChange === 'function') v.onViewChange(onViewChange);
+    try { if (typeof v.getPreset === 'function' && PRESET_NAME[v.getPreset()]) viewPreset = v.getPreset(); } catch (e) { /* default */ }
     v.mount($('board')).then(() => {
       viewState = 'ok';
       log('vista 3D montada');
@@ -583,9 +594,133 @@
     sheetOpen = false;
     closeDlg();
     applyView();
-    if (screen === 'jogo') toast('VOCÊ JOGA DE ' + colorName(e.myColor));
+    // White moves first: the turn pulse plays once the board is on screen.
+    const st = mst();
+    startPulseGid = e.myColor === 'w' && st ? st.gid : null;
+    if (screen === 'jogo') { toast('VOCÊ JOGA DE ' + colorName(e.myColor)); scheduleStartPulse(); }
     else pendingStartToast = 'VOCÊ JOGA DE ' + colorName(e.myColor);
     update();
+  }
+
+  // -- Turn pulse (SUA VEZ on the board) ------------------------------------------
+  // view3d.playTurnPulse(myColor): a wave of light over my pieces. Fired when
+  // the turn becomes mine: after the opponent's move animation lands, and at
+  // the start of a game as white. Never after 'sync' (a resync is not news).
+
+  function canPulse() {
+    const v = V();
+    const st = mst();
+    return !!(v && typeof v.playTurnPulse === 'function' && screen === 'jogo' && viewState === 'ok' && !document.hidden &&
+      st && st.phase === 'playing' && !st.result && st.game && st.game.turn() === st.myColor &&
+      !promo && !sheetOpen && !dlgOpen());
+  }
+
+  function firePulse() {
+    if (!canPulse()) return false;
+    const v = V();
+    const seq = ++pulseSeq;
+    pulseOn = true;
+    const done = () => { if (seq === pulseSeq) pulseOn = false; };
+    try { Promise.resolve(v.playTurnPulse(mst().myColor)).then(done, done); } catch (e) { console.error(e); done(); }
+    return true;
+  }
+
+  // Start of the game as white: a beat after the JOGO screen shows (the bars
+  // settle and the "VOCÊ JOGA DE" toast appears first).
+  function scheduleStartPulse() {
+    if (!startPulseGid || screen !== 'jogo') return;
+    clearTimeout(startPulseTimer);
+    startPulseTimer = setTimeout(() => {
+      const st = mst();
+      const gid = startPulseGid;
+      startPulseGid = null;
+      if (st && st.gid === gid && st.game && st.game.ply() === 0) firePulse();
+    }, 450);
+  }
+
+  // -- VISÃO (camera presets) ---------------------------------------------------------
+  // The view owns the camera, the gestures and the remembered view
+  // (localStorage 'xadrez-view'); this button only cycles the presets and
+  // shows the current one (view3d.onViewChange).
+
+  const PRESETS = ['padrao', 'cima', 'baixa'];
+  const PRESET_NAME = { padrao: 'PADRÃO', cima: 'DE CIMA', baixa: 'BAIXA' };
+
+  function hasPresets() {
+    const v = V();
+    return !!(v && typeof v.setPreset === 'function');
+  }
+
+  function onViewChange(s) {
+    if (s && PRESET_NAME[s.preset]) viewPreset = s.preset;
+    if (screen === 'jogo') setText('g-view-name', PRESET_NAME[viewPreset]);
+  }
+
+  function viewClick() {
+    const v = V();
+    if (!v || typeof v.setPreset !== 'function') return;
+    // Our own record, not v.getPreset(): that one reads the rig, which keeps
+    // the OLD preset until the transition's first frame (two quick taps, or a
+    // WebView that stalls rAF, stuck the button on DE CIMA). viewPreset is
+    // kept by onViewChange and by this click.
+    const cur = viewPreset;
+    const next = PRESETS[(PRESETS.indexOf(cur) + 1) % PRESETS.length];
+    v.setPreset(next, true);
+    viewPreset = next;
+    setText('g-view-name', PRESET_NAME[next]);
+    log('VISÃO → ' + PRESET_NAME[next]);
+  }
+
+  // -- Gesture hint (first game on this device, once) --------------------------------
+
+  const HINT_KEY = 'xadrez-hint-gestos';
+  const HINT_MS = 6000;
+  let hintTimer = null;
+  let hintOn = false;
+  let hintDone = false; // this page load (also when localStorage is unavailable)
+
+  function isTouch() {
+    return (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+  }
+
+  function maybeGestureHint(force) {
+    if (hintOn || (!force && hintDone) || !hasPresets()) return;
+    if (!force) {
+      if (!isTouch()) return;
+      let seen = null;
+      try { seen = localStorage.getItem(HINT_KEY); } catch (e) { seen = null; }
+      if (seen) { hintDone = true; return; }
+    }
+    hintDone = true;
+    try { localStorage.setItem(HINT_KEY, String(Date.now())); } catch (e) { /* once per load then */ }
+    clearTimeout(hintTimer);
+    // After the "VOCÊ JOGA DE" toast has had a moment.
+    hintTimer = setTimeout(showGestureHint, 900);
+  }
+
+  function showGestureHint() {
+    if (screen !== 'jogo') return;
+    const el = $('g-hint');
+    // Just above the bottom bar, whatever its height (safe area, two-line button).
+    const bar = $('g-bottom').getBoundingClientRect();
+    const H = window.innerHeight || document.documentElement.clientHeight;
+    if (bar.height) el.style.bottom = Math.round(H - bar.top + 12) + 'px';
+    toggle('g-hint', true);
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+    hintOn = true;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(hideGestureHint, HINT_MS);
+    log('dica de gestos mostrada');
+  }
+
+  function hideGestureHint() {
+    clearTimeout(hintTimer);
+    if (!hintOn) return;
+    hintOn = false;
+    $('g-hint').classList.remove('on');
+    toggle('g-hint', false);
   }
 
   function onMatchMove(e) {
@@ -607,6 +742,9 @@
         // false without a setPos since = the view could not play it (no piece
         // on `from`): put it back in line with the game.
         if (ok === false && gen === posGen) { log('vista fora de sincronia: reposicionando'); setPos(); }
+        // The opponent's move landed and nothing repositioned the board since
+        // (a sync would have): now it is my turn on the board too.
+        else if (e.by === 'peer' && gen === posGen && animating === 0) firePulse();
         update();
       }, (err) => {
         animating = Math.max(0, animating - 1);
@@ -655,52 +793,215 @@
     pushHighlights();
   }
 
-  // view3d.onTap: { square, pieceSquare }. pieceSquare = the piece the ray hit
-  // (what the eye sees: at 39° a tall piece covers the foot of the one behind).
+  // view3d.onTap: { square, pieceSquare, client }. pieceSquare = the piece the
+  // ray hit (what the eye sees: at 39° a tall piece covers the foot of the one
+  // behind); square = the square under the finger on the board plane; client
+  // = the tap in CSS px.
+  //
+  // F1b, "ALVO PRIMEIRO" (bugs C1/C2 of the phone test): with a piece
+  // selected, the legal targets are resolved in SCREEN space first. Each
+  // target's centre is projected (view3d.projectSquare) and a tap within
+  // max(28 px, 0.6 x the square's size on screen) of one plays it (closest
+  // wins), before any piece the ray hit. The far rank at 39° has squares of
+  // ~38x22 px, half hidden behind the pawn that is about to promote: a tap
+  // there used to hit the pawn and re-select it.
   function onBoardTap(t) {
-    if (screen !== 'jogo' || promo || sheetOpen || dlgOpen()) return;
+    noteBoardTouch(t);
+    if (screen !== 'jogo' || promo || sheetOpen || dlgOpen()) { lastTap = { ignored: 'tela/diálogo' }; return; }
     const v = V();
-    if (animating > 0 && v) { v.skipAnimation(); return; }
-    if (!ns.match || !ns.match.canPlay()) { if (sel) clearSel(); return; }
-    const st = mst();
-    const g = st.game;
-    const square = t && t.square;
-    const pieceSquare = t && t.pieceSquare;
-    if (sel) {
-      const find = (s) => (s ? targets.find(x => x.to === s) : null);
-      let dest = find(square) || find(pieceSquare);
-      // King selected + tap on the own rook = castling (if legal).
-      if (!dest) {
-        for (const s of [pieceSquare, square]) {
-          const ct = s ? g.castleTargetFromRookTap(sel, s) : null;
-          if (ct && find(ct)) { dest = find(ct); break; }
-        }
-      }
-      if (dest) {
-        if (dest.promotion) { openPromo(sel, dest.to); return; }
-        doPlay(sel + dest.to);
-        return;
-      }
-      const s = pickOwn(pieceSquare, square);
-      if (s && s !== sel) select(s); else clearSel();
-      return;
+    if (animating > 0 && v) { v.skipAnimation(); lastTap = { ignored: 'animação pulada' }; return; }
+    // The turn pulse never holds a tap back: it just ends.
+    if (pulseOn && v) v.skipAnimation();
+    if (!ns.match || !ns.match.canPlay()) { if (sel) clearSel(); lastTap = { ignored: 'não é a sua vez' }; return; }
+    const r = resolveTap(t);
+    noteTap(t, r);
+    switch (r.kind) {
+      case 'promo': openPromo(r.from, r.to); break;
+      case 'move': doPlay(r.from + r.to); break;
+      case 'select': select(r.sq); break;
+      case 'clear': clearSel(); break;
+      default: break;
     }
-    const s = pickOwn(pieceSquare, square);
-    if (s) select(s);
   }
 
-  // Which own piece a tap selects. The piece the ray hit wins, unless it has
-  // no legal move and the square under the finger holds an own piece that
-  // has one: at 39° the e1 king covers most of the e2 pawn, and a tap on
-  // "e2" that lands on the king (no moves at the start) means the pawn.
-  function pickOwn(pieceSquare, square) {
+  // GHOST CLICK (F1b end-to-end test, the main cause of bug C2). A board tap
+  // is handled on pointerup; the phone then sends the compatibility click of
+  // that SAME touch, hit-tested AFTER the tap was handled. When the tap opened
+  // the promotion picker, that click landed on the picker's backdrop, which
+  // closes it and clears the selection: the picker flashed for one frame and
+  // the promotion "never registered", however precise the tap (measured in
+  // headless Chrome with real touch input: pointerup board -> click #g-promo).
+  // Any click that belongs to a board touch but reaches something else (the
+  // picker, the end-of-game card) is swallowed here, before its handlers. A
+  // click on the board itself goes on (Android full screen uses it).
+  const GHOST_MS = 600;
+  const GHOST_PX = 48;  // generous: Chrome may move a click a little (touch adjustment)
+  let ghost = null; // {t, x, y}: the last board tap
+
+  function noteBoardTouch(t) {
+    const c = t && t.client;
+    ghost = c && isFinite(c.x) && isFinite(c.y) ? { t: performance.now(), x: c.x, y: c.y } : null;
+  }
+
+  function onGhostClick(e) {
+    if (!ghost || performance.now() - ghost.t > GHOST_MS) return;
+    if (e.target === $('board')) return;
+    if (Math.hypot(e.clientX - ghost.x, e.clientY - ghost.y) > GHOST_PX) return;
+    ghost = null;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    ghostCount++;
+    tapLog.push(stamp() + ' clique fantasma do toque no tabuleiro engolido (' + ((e.target && e.target.id) || (e.target && e.target.tagName) || '?') + ')');
+    if (tapLog.length > TAPS_MAX) tapLog.splice(0, tapLog.length - TAPS_MAX);
+  }
+  let ghostCount = 0;
+
+  const TAP_REACH_MIN_PX = 28;  // a target this close to the finger always wins...
+  const TAP_REACH_FRAC = 0.6;   // ...or 0.6 x the square's size on screen, if bigger
+  const OWN_WINS_WHEN_CLOSER = true; // see resolveTap: an own piece closer to the finger beats a target
+
+  // Square centre on screen ({x, y, w, h}, CSS px) or null (old view, off screen).
+  function projected(sq) {
+    const v = V();
+    if (!v || typeof v.projectSquare !== 'function') return null;
+    let p = null;
+    try { p = v.projectSquare(sq); } catch (e) { p = null; }
+    return p && isFinite(p.x) && isFinite(p.y) ? p : null;
+  }
+
+  // Size of a square on screen: geometric mean of its projected width and
+  // height (at 39° a far square is ~38x22; using the width alone would reach
+  // past the next square's centre once zoomed in).
+  function reachOf(p) {
+    const size = Math.sqrt(Math.max(0, p.w || 0) * Math.max(0, p.h || 0));
+    return Math.max(TAP_REACH_MIN_PX, TAP_REACH_FRAC * size);
+  }
+
+  // Closest candidate ({sq, ...}) whose projected centre is within reach of
+  // the finger, with its distance; null if none.
+  function nearestOnScreen(client, cands) {
+    if (!client || !cands.length) return null;
+    let best = null;
+    for (const c of cands) {
+      const p = projected(c.sq);
+      if (!p) continue;
+      const d = Math.hypot(client.x - p.x, client.y - p.y);
+      if (d <= reachOf(p) && (!best || d < best.d)) best = { c, d };
+    }
+    return best;
+  }
+
+  // Targets of the selected piece as tap candidates. Castling by the rook: a
+  // tap on the own rook stands for the king's castle target on that side.
+  function targetCands(g) {
+    const out = targets.map(t => ({ sq: t.to, dest: t }));
+    for (const t of targets) {
+      if (!t.castle) continue;
+      const rookSq = (t.to[0] === 'g' ? 'h' : 'a') + t.to[1];
+      if (g.castleTargetFromRookTap(sel, rookSq) === t.to) out.push({ sq: rookSq, dest: t });
+    }
+    return out;
+  }
+
+  // Tap -> what it means: {kind: 'move'|'promo'|'select'|'clear'|'none', ...}.
+  function resolveTap(t) {
+    const g = mst().game;
+    // The F1b view already puts its own screen-space target in `square`
+    // (square = target || plane square). The UI decides here, so a square
+    // that is only the view's target is not "the square under the finger".
+    const square = (t && t.square && !(t.target && t.square === t.target) ? t.square : null);
+    const pieceSquare = (t && t.pieceSquare) || null;
+    const c = t && t.client;
+    const client = c && isFinite(c.x) && isFinite(c.y) ? { x: c.x, y: c.y } : null;
+    if (sel) {
+      const cands = targetCands(g);
+      // 1) Screen space: the target closest to the finger, within reach.
+      //    Exception: the finger is even closer to the centre of an own piece
+      //    it is on: the selected one (deselect) or another movable one the
+      //    ray hit (select it). Squares are only ~23-30 px apart on screen,
+      //    less than the 28 px reach, so without this a tap meant to deselect
+      //    a piece on a far rank played its move one square ahead, and with
+      //    Ng1 selected a tap on the f2 pawn's body (ray AND plane on f2)
+      //    played Nf3 (both measured on 420x745). The promotion square right
+      //    behind the pawn (C2) still wins: its visible strip is above the
+      //    pawn, closer to the target's centre than to the pawn's.
+      let near = nearestOnScreen(client, cands);
+      if (near && OWN_WINS_WHEN_CLOSER) {
+        const candSq = new Set(cands.map(x => x.sq));
+        const mine = [sel];
+        if (pieceSquare && pieceSquare !== sel && !candSq.has(pieceSquare) && ownAt(pieceSquare) &&
+            g.legalTargets(pieceSquare).length) mine.push(pieceSquare);
+        for (const s of mine) {
+          const ps = projected(s);
+          if (ps && Math.hypot(client.x - ps.x, client.y - ps.y) < near.d) { near = null; break; }
+        }
+      }
+      let hit = near ? near.c : null;
+      let via = near ? 'tela ' + Math.round(near.d) + 'px' : '';
+      // 2) The finger is on a target square on the board plane (big squares
+      //    when zoomed in), then the ray hit a piece standing on a target
+      //    (a capture: a tall victim covers the squares behind it). Also the
+      //    only path when the view has no projectSquare.
+      if (!hit) {
+        const find = (s) => (s ? cands.find(x => x.sq === s) || null : null);
+        hit = find(square);
+        if (hit) via = 'casa';
+        else if ((hit = find(pieceSquare))) via = 'peça';
+      }
+      if (hit) return { kind: hit.dest.promotion ? 'promo' : 'move', from: sel, to: hit.dest.to, via };
+      // 3) Not a target: another own piece, or deselect.
+      const s = pickOwn(pieceSquare, square, client);
+      if (s && s !== sel) return { kind: 'select', sq: s };
+      return { kind: 'clear' };
+    }
+    const s = pickOwn(pieceSquare, square, client);
+    return s ? { kind: 'select', sq: s } : { kind: 'none' };
+  }
+
+  // Which own piece a tap selects. The piece the ray hit wins if it can move.
+  // If not (or the ray hit nothing of mine): the own piece on the square
+  // under the finger, if it can move (at 39° the e1 king covers most of the
+  // e2 pawn, and a tap on "e2" that lands on the king means the pawn); then
+  // the own movable piece whose projected square is closest to the finger,
+  // within reach. Last resort: whatever own piece was hit.
+  function pickOwn(pieceSquare, square, client) {
+    const st = mst();
+    const g = st.game;
+    const movable = (s) => g.legalTargets(s).length > 0;
     const a = ownAt(pieceSquare) ? pieceSquare : null;
     const b = ownAt(square) && square !== a ? square : null;
-    if (a && b) {
-      const g = mst().game;
-      if (!g.legalTargets(a).length && g.legalTargets(b).length) return b;
+    if (a && movable(a)) return a;
+    if (b && movable(b)) return b;
+    if (client) {
+      const own = g.pieces()
+        .filter(p => p.color === st.myColor && p.square !== a && movable(p.square))
+        .map(p => ({ sq: p.square }));
+      const near = nearestOnScreen(client, own);
+      if (near) return near.c.sq;
     }
     return a || b;
+  }
+
+  // Last taps for the diagnostics panel / COPIAR LOG (not the main log: a
+  // game has ~100 taps and they would push the connection lines out).
+  const TAPS_MAX = 30;
+  let tapLog = [];
+  let lastTap = null;
+
+  function noteTap(t, r) {
+    const c = t && t.client;
+    lastTap = { square: (t && t.square) || null, pieceSquare: (t && t.pieceSquare) || null,
+      client: c ? { x: Math.round(c.x), y: Math.round(c.y) } : null, result: r };
+    let what;
+    switch (r.kind) {
+      case 'move': case 'promo': what = (r.kind === 'promo' ? 'promoção ' : 'lance ') + r.from + r.to + ' (' + r.via + ')'; break;
+      case 'select': what = 'seleciona ' + r.sq; break;
+      case 'clear': what = 'desmarca'; break;
+      default: what = 'nada';
+    }
+    tapLog.push(stamp() + ' (' + (c ? Math.round(c.x) + ',' + Math.round(c.y) : '?') + ') casa ' +
+      (lastTap.square || '-') + ' peça ' + (lastTap.pieceSquare || '-') + (sel ? ' sel ' + sel : '') + ' → ' + what);
+    if (tapLog.length > TAPS_MAX) tapLog.splice(0, tapLog.length - TAPS_MAX);
   }
 
   function doPlay(uci) {
@@ -865,8 +1166,12 @@
       turn = g.inCheck() ? 'SUA VEZ · XEQUE!' : 'SUA VEZ';
       turnCls = g.inCheck() ? 'turn mine check' : 'turn mine';
     } else turn = 'vez de ' + pName + (late ? ' · enviando…' : '');
-    setText('g-turn', turn);
+    setText('g-turn-text', turn);
     setClass('g-turn', turnCls);
+
+    // VISÃO: only with a view that has presets.
+    toggle('g-view', hasPresets());
+    setText('g-view-name', PRESET_NAME[viewPreset]);
 
     let note = '';
     if (playing && st.drawOffer && st.drawOffer.from === 'me') note = 'empate oferecido…';
@@ -1005,6 +1310,13 @@
     lines.push('3D: ' + (ns.ready ? 'carregado' + (ns.loadMs != null ? ' em ' + ns.loadMs + ' ms' : '') : (loadFailed ? 'FALHOU' : 'carregando')) +
       ' · vista ' + viewState + (viewErr ? ' (' + viewErr + ')' : '') + ' · animando ' + animating +
       (tilt ? ' · giroscópio ' + tilt.status + ' / permissão ' + tilt.permission : ''));
+    const cv = $('board');
+    const vv = window.visualViewport;
+    lines.push('tela: janela ' + window.innerWidth + 'x' + window.innerHeight +
+      (vv ? ' · visualViewport ' + Math.round(vv.width) + 'x' + Math.round(vv.height) + ' +' + Math.round(vv.offsetTop) : '') +
+      ' · canvas ' + cv.clientWidth + 'x' + cv.clientHeight + ' · dpr ' + (window.devicePixelRatio || 1) +
+      ' · visão ' + viewPreset);
+    if (tapLog.length) lines.push('toques (mais novo primeiro):\n  ' + tapLog.slice(-8).reverse().join('\n  '));
     return lines.join('\n');
   }
 
@@ -1030,6 +1342,7 @@
     const appLog = ns.native.available ? ns.native.nativeLogs() : '';
     const text = 'XADREZ 3D · DIAGNÓSTICO · ' + new Date().toString() + '\n' + liveText() +
       '\n\n--- log (mais antigo primeiro)\n' + logLines.join('\n') + '\n' +
+      (tapLog.length ? '\n--- últimos ' + tapLog.length + ' toques no tabuleiro (mais antigo primeiro)\n' + tapLog.join('\n') + '\n' : '') +
       (appLog ? '\n--- app Android / NFC (mais antigo primeiro)\n' + appLog : '');
     const done = (ok) => {
       const b = $('d-copy');
@@ -1085,6 +1398,12 @@
 
     // JOGO: menu ⋯, dialogs, promotion, end, connection lost.
     $('g-menu').addEventListener('click', openSheet);
+    $('g-view').addEventListener('click', viewClick);
+    // The gesture hint goes away at the first touch anywhere (it never takes
+    // the touch itself: pointer-events none).
+    window.addEventListener('pointerdown', () => { if (hintOn) hideGestureHint(); }, true);
+    // Compatibility click of a board tap that lands on an overlay it opened (bug C2).
+    window.addEventListener('click', onGhostClick, true);
     $('m-tilt').addEventListener('click', tiltClick); // tilt.enable() synchronously inside
     $('m-draw').addEventListener('click', offerDrawClick);
     $('m-resign').addEventListener('click', () => { sheetOpen = false; update(); resignAsk(); });
@@ -1175,9 +1494,58 @@
         };
       },
       fen() { const st = mst(); return st && st.game ? st.game.fen() : null; },
-      ready(on) { return ns.match.setReady(on !== false); }
+      ready(on) { return ns.match.setReady(on !== false); },
+      // F1b: self-test of the view's picking (64 squares x presets/zoom/turn
+      // x viewports; must report 0 errors). Item C of the F1b plan.
+      pickCheck(opts) {
+        const v = V();
+        if (!v || typeof v.pickCheck !== 'function') return { error: 'view3d.pickCheck indisponível' };
+        return v.pickCheck(opts);
+      },
+      // A real tap (pointer events on the canvas, through the view's own
+      // input path) at the projected centre of `sq`. Returns what the UI made
+      // of it: {sq, client, tap: {square, pieceSquare, client, result}, sel,
+      // promo, ply}. tap is null if the view did not report a tap.
+      tapSquare(sq) {
+        const v = V();
+        if (!v || typeof v.projectSquare !== 'function') return { error: 'view3d.projectSquare indisponível' };
+        const p = projected(sq);
+        if (!p) return { error: 'casa fora da tela: ' + sq };
+        lastTap = null;
+        synthTap(p.x, p.y);
+        const st = mst();
+        return {
+          sq, client: { x: Math.round(p.x), y: Math.round(p.y) }, tap: lastTap,
+          sel, promo: promo ? { ...promo } : null, ply: st && st.game ? st.game.ply() : 0
+        };
+      },
+      // A tap at any client point (same path as tapSquare).
+      tapAt(x, y) { lastTap = null; synthTap(x, y); return { tap: lastTap, sel, promo: promo ? { ...promo } : null }; },
+      // The UI's tap handler fed directly with a view3d.onTap object
+      // ({square, pieceSquare, client}): tests the resolution alone.
+      tapEvent(t) { lastTap = null; onBoardTap(t); return { tap: lastTap, sel, promo: promo ? { ...promo } : null }; },
+      promote(p) { choosePromo(p || 'q'); return mst() && mst().game ? mst().game.moves().slice(-1)[0] : null; },
+      selected() { return { sel, targets: targets.map(t => t.to) }; },
+      taps() { return tapLog.slice(); },
+      ghostClicks() { return ghostCount; },
+      pulse() { return firePulse(); },
+      gestureHint() { hintOn = false; maybeGestureHint(true); return true; },
+      view() { return { preset: viewPreset, gesturing: !!(V() && V().isGesturing && V().isGesturing()) }; }
     };
     log('?dev: window.Xadrez.debug ligado');
+  }
+
+  // One-finger tap as the phone sends it: pointerdown + pointerup on the
+  // canvas, same point, touch pointer (the view's gesture code sees a single
+  // finger that did not move).
+  let synthId = 7000;
+  function synthTap(x, y) {
+    const cv = $('board');
+    const id = ++synthId;
+    const o = { pointerId: id, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y,
+      bubbles: true, cancelable: true, composed: true, button: 0, width: 10, height: 10, pressure: 0.5 };
+    cv.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+    cv.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pressure: 0 }));
   }
 
   ns.ui = {

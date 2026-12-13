@@ -1,85 +1,63 @@
-# O que só você pode fazer (F0)
+# Passos do Tiago
 
-São tarefas que dependem das suas contas e dos seus celulares. Os blocos 1, 2 e 3 podem ser feitos **agora, em qualquer ordem**, enquanto o código da F0 é escrito. O bloco 4 fica para quando eu avisar que publiquei.
+O que só você pode fazer: contas, celulares e decisões. Cada bloco é publicado no site antes de entrar aqui. **Faça os blocos na ordem.**
+
+> **Antes de qualquer teste:** feche o app no Poco (tire dos recentes) e abra de novo, e recarregue o Safari no iPhone. Confira no rodapé do menu que os **dois** mostram a mesma versão. Versões diferentes não se conectam. Se um ainda mostrar a versão antiga, espere uns minutos e repita: o site guarda cache por até 10 min.
 
 ---
 
-## 1. Supabase: projeto novo (≈10 min)
+## Bloco F1.1: gestos, visões, "SUA VEZ" e toque (versão `0.2.1-f1b`)
 
-1. Entre em https://supabase.com/dashboard com a mesma conta do axis-invaders.
-2. **New project**:
-   - Organization: a mesma do axis.
-   - Name: `xadrez`.
-   - Database password: gere uma e guarde no seu gerenciador de senhas. **Não me mande** (o jogo não usa).
-   - Region: **South America (São Paulo)**.
-   - Plan: **Free**.
-3. Se aparecer limite de projetos gratuitos: o Free permite **2 projetos ativos** por conta. O axis é um. Se já houver um terceiro ativo, pause algum que você não usa.
-4. Espere o projeto ficar verde (1–2 min).
-5. **Project Settings → API Keys**. Me mande:
-   - a **Project URL** (`https://xxxx.supabase.co`, aparece também em *Project Settings → Data API*);
-   - a chave **`anon`**, na aba **Legacy API keys**, começando com `eyJ...`.
-   - Se essa aba não existir, me mande a **Publishable key** (`sb_publishable_...`). Pode ser que eu precise ajustar uma linha do código nesse caso.
-   - Essas duas são **públicas por natureza** e vão no código do jogo, como no axis.
-   - **Nunca** me mande a `service_role` / `secret`.
-6. **Project Settings → Realtime**: confira que o acesso a canais públicos está permitido. A opção *Allow public access* deve estar ligada, ou *private channels only* desligada. O jogo usa canal público, como o axis.
-7. **SQL Editor → New query**: cole o conteúdo de `supabase/schema.sql` (esse arquivo sai da F0, eu aviso) e clique em **Run**. Isso cria a tabelinha que evita que o projeto durma depois de 7 dias sem uso.
+**O que mudou:**
+- **1 dedo:** só as peças.
+- **2 dedos:** pinça = zoom no ponto entre os dedos; girar os dedos = gira o tabuleiro; arrastar para cima/baixo = inclina; arrastar para os lados = gira ao redor; toque duplo com 2 dedos = volta à visão escolhida.
+- **Botão VISÃO** na barra: PADRÃO (39°), DE CIMA (85°), BAIXA (25°). O aparelho lembra a escolha.
+- **"SUA VEZ":** a faixa entra com quique e brilho, e uma onda de luz passa pelas suas peças.
+- **Promoção:** o seletor abria e fechava no mesmo instante, por causa do "clique fantasma" do próprio toque. Corrigido.
+- **Toque "alvo primeiro":** com uma peça selecionada, tocar perto de um destino legal joga, mesmo em cima de outra peça. Exceção (decidida com o seu ok): se o dedo estiver mais perto do centro de uma peça sua, ela é selecionada. Isso evita jogar um lance sem querer.
+- O diagnóstico agora guarda **os últimos 30 toques** (onde o dedo caiu e o que o jogo entendeu).
 
-## 2. GitHub: repositório e Pages (≈5 min)
+**Teste (≈10 min, Poco + iPhone):**
+1. Conecte e jogue normalmente. Teste os gestos de 2 dedos **no meio da partida**: algum deles fez lance ou selecionou peça sem querer?
+2. Sensação dos gestos: o zoom, o giro e a inclinação estão rápidos ou lentos demais? O giro "encaixa" de volta na sua orientação quando você solta perto dela; isso ajuda ou atrapalha?
+3. Experimente as 3 visões. Qual vira a padrão?
+4. **Promoção:** leve um peão até a última fileira (combine um final rápido com a outra pessoa) e toque na casa de promoção **uma vez**. O seletor tem que abrir na primeira.
+5. **Bordas no iPhone:** a jogadora do iPhone toca nas casas das colunas **a** e **h** e da fileira de trás. Se cair na casa errada:
+   - abra o site no iPhone com `?dev&diag` no fim do endereço (ex.: `https://tiagosalviatto.github.io/xadrez/?dev&diag`);
+   - repita o toque errado;
+   - menu ⋯ → DIAGNÓSTICO → **COPIAR LOG** e me mande. As linhas "toques" mostram a causa.
+6. A animação de "SUA VEZ" ficou boa? Exagerada ou discreta demais?
 
-1. Em https://github.com/new:
-   - Owner: `tiagosalviatto`.
-   - Repository name: **`xadrez`**.
-   - **Public**: o Pages gratuito exige repositório público.
-   - **Não** marque README, .gitignore nem licença: o repositório tem que nascer vazio.
-2. Me avise que criou. Eu faço o primeiro commit e o push daqui, com a mesma credencial que já publica o axis neste PC.
-3. **Depois do primeiro push:** *Settings → Pages → Build and deployment*:
-   - Source: **Deploy from a branch**.
-   - Branch: **main**, pasta **/ (root)**.
-   - **Save**.
-   - Em 1–2 min aparece o link `https://tiagosalviatto.github.io/xadrez/`.
-4. *Settings → Secrets and variables → Actions → New repository secret*, duas vezes (servem para o keep-alive do Supabase):
-   - `SUPABASE_URL` = a Project URL;
-   - `SUPABASE_ANON_KEY` = a chave anon/publishable.
-5. *Actions*: se o GitHub perguntar se quer habilitar workflows, habilite.
+**Decisões que tomei sem você (revise):**
+- O giro encaixa na sua orientação quando você solta a menos de 8°.
+- O zoom vai de 1x a 3x e volta sozinho a 1x se você soltar abaixo de 1,06x.
+- Tocar no **centro** da casa de um peão logo atrás de uma peça alta pode selecionar a peça da frente, porque o raio acerta a cabeça dela. Tocar no **corpo** do peão seleciona o peão. É o candidato mais forte ao "toque na casa errada" do iPhone.
 
-## 3. Celulares de teste (≈5 min)
+---
 
-Me mande:
+## Bloco F2: retomada e placar
 
-- **Android anfitrião:** modelo, versão do Android e versão do *Android System WebView* (Ajustes → Apps → Android System WebView). NFC ligado.
-- **iPhone convidado:** modelo e versão do iOS. NFC só funciona do XS em diante.
-- **Tem um 2º Android** para testar Android como convidado por NFC? Isso nunca foi testado no axis.
+Em construção. Será publicado nesta noite e os passos entram aqui.
 
-No Android, deixe o Chrome com permissão de *Instalar apps desconhecidos* (Ajustes → Apps → Chrome → Instalar apps desconhecidos). É assim que o APK é instalado.
+**Já pode fazer (≈2 min), placar/histórico:** no Supabase → **SQL Editor → New query** → cole o conteúdo de `supabase/partidas.sql` (está no repositório e no seu OneDrive) → **Run**. Deve aparecer "Success. No rows returned". Até você rodar, as partidas ficam guardadas no celular e sobem sozinhas depois.
 
-## 4. Quando eu avisar que publiquei: rodar os testes da F0
+---
 
-Esta parte é para depois. O roteiro detalhado vai estar em `docs/TESTE-F0.md` e `spikes/3d/CHECKLIST.md`. Em resumo:
+## Bloco F3: visual (sets, tabuleiros, lobby, animações, sons, cerimônia)
 
-**Nada aqui usa adb, cabo USB nem permissão de administrador no PC.** O APK é compilado sem adb. Os logs do NFC aparecem no próprio celular, no painel de diagnóstico do jogo (toque 5x na versão).
+Em construção.
 
-**Instalar o app.** Escolha um caminho:
-- **Pelo site** (depois do push): no Chrome do Android, abra `https://tiagosalviatto.github.io/xadrez/android/apk/xadrez.apk`, toque em *Baixar mesmo assim* e instale.
-- **Pelo OneDrive** (antes do site existir): a pasta do projeto já está no seu OneDrive. No app do OneDrive do Android, abra `Projetos Locais - Tiago/Xadrez/android/apk/xadrez.apk`, toque em *Baixar* e abra o arquivo baixado. Se pedir, permita *Instalar apps desconhecidos* para o app que abriu o arquivo (OneDrive ou Arquivos).
+---
 
-O app convive com o app do axis.
+## Bloco F4: polimento
 
-**Teste de conexão:**
-1. No app: **JOGAR COM ALGUÉM** → nome.
-2. Encoste o iPhone costas com costas.
-3. Confira que o convite abre e que os dois chegam em **CONECTADO**.
-4. Toque em **VIBRAR**.
+Em construção.
 
-**Teste do convite com a tela parada:** deixe a tela SALA aberta **2 minutos sem tocar** e só então encoste o iPhone. É o teste que pega o defeito do convite NFC herdado do axis.
+---
 
-**Teste de ligação:** com os dois conectados, ligue para o Android, atenda por 30 s, desligue e volte ao app. Copie o log do painel de diagnóstico: toque 5x na versão, depois em COPIAR LOG.
+## Já feito (F0)
 
-**Teste 3D:** em `…/xadrez/spikes/3d/`, no Android **dentro do app** e no **Safari do iPhone**:
-1. Anote o fps.
-2. Teste se dá para acertar as casas com o dedo.
-3. Diga se os modos MISTO, com sets diferentes, são legíveis.
-4. Ative o **EFEITO 3D** e veja o giroscópio.
-
-**Set Brinquedo:** abra `…/xadrez/spikes/brinquedo/` e diga se as peças, principalmente o cavalo, ficaram reconhecíveis e bonitas.
-
-Me mande as anotações e os logs. Com eles eu decido o que segue e o que muda antes da F1.
+- ✅ Supabase: projeto `xadrez` criado, chave publishable no código, tabela `keepalive` criada, secrets do GitHub criados.
+- ✅ GitHub: repositório `xadrez` com Pages ligado.
+- ✅ APK instalado no Poco X8 Pro. Testes de conexão, NFC, tela parada, saída do app, 3D, giroscópio e Brinquedo aprovados (ver `docs/RESULTADOS-F0.md`).
+- ⏳ **Pendente:** rodar uma vez o keep-alive à mão (*Actions → Supabase keep-alive → Run workflow*) e conferir que fica verde.

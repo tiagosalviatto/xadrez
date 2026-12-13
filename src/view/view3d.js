@@ -5,22 +5,30 @@
 // animation goes through ONE function (rebuildPieces): setPosition, the WebGL
 // context restore and dispose/mount all use it.
 //
-//   import { view3d } from './view/view3d.js?v=f1a';   // also default export
+//   import { view3d } from './view/view3d.js?v=f1b';   // also default export
 //   await view3d.mount(canvas);
 //   view3d.setOrientation('w');
 //   view3d.setPosition(game.pieces());
 //   await view3d.animateMove(info);                     // MoveInfo of ns.rules
 //
 // Pieces: createBrinquedoSet(THREE).makePiece(type, color), base at y=0.
-// Each piece is root (moves on x/z) > body (lift, hop, squash, scale) > set mesh.
+// Each piece is root (moves on x/z) > body (lift, hop, squash, scale) > set mesh
+// (vis: the turn pulse hops this one, so it never fights the lift).
+//
+// F1b: the camera belongs to the player (camera.js: presets PADRÃO / DE CIMA /
+// BAIXA, 2-finger gestures from gestures.js, remembered in localStorage),
+// taps resolve "target first" in screen px (pick.js), projectSquare() and
+// pickCheck() expose the tap mapping, playTurnPulse() is the SUA VEZ wave.
 
 import * as THREE from 'three';
 import { createBrinquedoSet } from '../sets/brinquedo.js?v=f1a';
-import { createStage, CAMERA } from './scene.js?v=f1a';
-import { createBoard, createHighlights, squareToXZ, isSquare } from './board.js?v=f1a';
-import { createPicker } from './pick.js?v=f1a';
-import { createAnimator, ease } from './anim.js?v=f1a';
-import { createTilt } from './tilt.js?v=f1a';
+import { createStage, CAMERA } from './scene.js?v=f1b';
+import { createBoard, createHighlights, squareToXZ, isSquare, FILES } from './board.js?v=f1b';
+import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=f1b';
+import { createAnimator, ease } from './anim.js?v=f1b';
+import { createTilt } from './tilt.js?v=f1b';
+import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=f1b';
+import { createGestures } from './gestures.js?v=f1b';
 
 const LIFT = 0.12;             // selected piece rises this much
 const LIFT_MS = 120;
@@ -31,7 +39,15 @@ const ROOK_DELAY_MS = 120;     // castling: the rook starts after the king
 const PROMO_MS = 180;          // promotion pop 0 -> 1.1 -> 1
 const REDUCED_MS = 150;        // prefers-reduced-motion: plain slide
 const WATCHDOG_MS = 2500;      // a move still not landed by then is skipped (rAF stalled)
-const TAP_SLOP_PX = 14;        // a pointer that moved more than this is not a tap
+const CAM_MS = 400;            // preset / reset transition
+const SNAP_MS = 180;           // azimuth snap / zoom recentre after a gesture
+const SAVE_MS = 350;           // wheel zoom: settle + save after this pause
+const PULSE_SPREAD_MS = 450;   // turn pulse: the farthest piece starts this late
+const PULSE_MS = 380;          // turn pulse: one piece's glow + hop
+const PULSE_HOP = 0.06;        // squares
+const GLOW_LEVELS = 8;         // emissive steps (shared material clones)
+const GLOW_COLOR = 0xffd27a;
+const GLOW_MAX = 0.85;
 const MAX_PIECES = 48;         // shadow instances (32 + room for promotions in flight)
 const BLOB_OPACITY = 0.72;
 const TYPES = 'pnbrqk';
@@ -45,7 +61,10 @@ let canvasEl = null;
 let mountPromise = null;
 let stage = null;
 let set = null;
-let animator = null;
+let animator = null;           // move animations (cancelled by setPosition)
+let camAnim = null;            // camera transitions (never touched by setPosition)
+let fx = null;                 // turn pulse
+let gestures = null;
 let picker = null;
 let world = null;              // {board, hl, piecesGroup, shadows}
 let pending = [];              // logical position while there is no world
@@ -57,6 +76,13 @@ let visible = true;
 let highlights = { selected: null, targets: [], lastMove: null, check: null };
 let pendingInsets = null;      // kept so a re-mount keeps the UI bars
 const tapFns = new Set();
+const viewFns = new Set();
+let viewDirty = false;
+let lastViewKey = '';
+let camTween = null;
+let saveTimer = 0;
+let settleTimer = 0;
+let camState = loadState() || presetState('padrao');   // survives dispose/re-mount
 const shadowR = {};            // type -> blob radius
 const listeners = [];          // [target, type, fn, opts] for dispose
 
@@ -130,8 +156,10 @@ function makeRecord(type, color, square) {
   body.add(vis);
   const root = new THREE.Group();
   root.add(body);
+  const meshes = [];
+  vis.traverse((o) => { if (o.isMesh) meshes.push({ mesh: o, base: o.material }); });
   const rec = {
-    id: nextId++, type, color, square, root, body,
+    id: nextId++, type, color, square, root, body, vis, meshes, glow: 0,
     liftTarget: 0, liftTween: null, anim: 0, dying: false, radius: radiusFor(type),
   };
   root.userData.rec = rec;
@@ -155,6 +183,7 @@ function removeRecord(rec) {
 // THE single repositioning path (no animation).
 function rebuildPieces(list) {
   if (animator) animator.cancel();
+  if (fx) fx.skip();   // pulse: restores materials on the old records, resolves
   for (const rec of Array.from(live)) removeRecord(rec);
   bySquare.clear();
   for (const p of list) {
@@ -434,6 +463,7 @@ function animateMove(info) {
 
 function skipAnimation() {
   if (animator) animator.skip();
+  if (fx) fx.skip();
   updateShadows();
   requestRender();
 }
@@ -442,32 +472,254 @@ function skipAnimation() {
 
 function onFrame(now) {
   const more = animator.step(now);
+  const camMore = camAnim ? camAnim.step(now) : false;
+  const fxMore = fx ? fx.step(now) : false;
   updateShadows();
-  return more;
+  if (viewDirty) emitView();
+  return more || camMore || fxMore;
 }
+
+// ---------------------------------------------------------------- turn pulse (B)
+
+// Shared emissive clones of the set's materials, one per glow level, so a
+// piece can glow without owning materials (same shader program: only the
+// emissive uniform differs, nothing recompiles).
+const glowCache = new Map();   // base material -> [clone level 1..GLOW_LEVELS]
+function glowMaterial(base, level) {
+  let arr = glowCache.get(base);
+  if (!arr) {
+    arr = [];
+    for (let i = 1; i <= GLOW_LEVELS; i++) {
+      const m = base.clone();
+      if (m.emissive) {
+        m.emissive.setHex(GLOW_COLOR);
+        m.emissiveIntensity = GLOW_MAX * i / GLOW_LEVELS;
+      }
+      m.name = (base.name || 'mat') + '-glow' + i;
+      arr.push(m);
+    }
+    glowCache.set(base, arr);
+  }
+  return arr[level - 1];
+}
+
+function setGlow(rec, amount) {
+  const level = Math.max(0, Math.min(GLOW_LEVELS, Math.round(amount * GLOW_LEVELS)));
+  if (level === rec.glow) return;
+  rec.glow = level;
+  for (const m of rec.meshes) m.mesh.material = level ? glowMaterial(m.base, level) : m.base;
+}
+
+// The wave over the player's pieces when the turn becomes theirs: each piece
+// glows and hops 0.06 square, delayed by its distance to the king. < 1 s,
+// never blocks taps, skipAnimation() ends it, reduced motion = one glow.
+function playTurnPulse(color) {
+  if (color !== 'w' && color !== 'b') return Promise.resolve(false);
+  if (!world || !fx) return Promise.resolve(false);
+  fx.skip();   // one pulse at a time
+  const recs = [];
+  for (const rec of bySquare.values()) if (rec.color === color && !rec.dying) recs.push(rec);
+  if (!recs.length) return Promise.resolve(true);
+  const king = recs.find((r) => r.type === 'k');
+  const k = king ? squareToXZ(king.square) : { x: 0, z: 0 };
+  const dist = (r) => { const p = squareToXZ(r.square); return Math.hypot(p.x - k.x, p.z - k.z); };
+  const maxD = Math.max(1, ...recs.map(dist));
+  const done = fx.enqueue(() => {
+    const tracks = recs.map((rec) => ({
+      at: reducedMotion ? 0 : dist(rec) / maxD * PULSE_SPREAD_MS,
+      dur: reducedMotion ? PULSE_MS * 1.5 : PULSE_MS,
+      fn: (p) => {
+        if (p >= 1) { setGlow(rec, 0); rec.vis.position.y = 0; return; }
+        const w = Math.sin(Math.PI * p);
+        setGlow(rec, w);
+        rec.vis.position.y = reducedMotion ? 0 : PULSE_HOP * Math.sin(Math.PI * Math.min(1, p * 1.25));
+      },
+    }));
+    return { tracks };
+  });
+  if (!visible || document.hidden) fx.skip();
+  const guard = setTimeout(() => { if (fx) fx.skip(); }, WATCHDOG_MS);
+  done.then(() => clearTimeout(guard));
+  return done;
+}
+
+// ---------------------------------------------------------------- camera (A)
+
+function rig() { return stage && stage.rig; }
+
+function viewInfo() {
+  const r = rig();
+  const s = r ? r.state : camState;
+  return {
+    preset: s.preset,
+    elev: Math.round(s.elev * 10) / 10,
+    zoom: Math.round(s.zoom * 100) / 100,
+    az: Math.round(normAz(s.az) * 10) / 10,
+    custom: r ? r.isCustom() : false,
+  };
+}
+
+function emitView() {
+  viewDirty = false;
+  const info = viewInfo();
+  const key = `${info.preset}|${info.elev}|${info.zoom}|${info.az}|${info.custom}`;
+  if (key === lastViewKey) return;
+  lastViewKey = key;
+  for (const fn of Array.from(viewFns)) {
+    try { fn(info); } catch (err) { console.error('[view3d] onViewChange:', err); }
+  }
+}
+
+function onViewChange(fn) {
+  if (typeof fn !== 'function') return () => {};
+  viewFns.add(fn);
+  try { fn(viewInfo()); } catch (err) { console.error('[view3d] onViewChange:', err); }
+  return () => viewFns.delete(fn);
+}
+
+function camChanged() {
+  const r = rig();
+  if (r) camState = r.get();
+  viewDirty = true;
+  if (stage) stage.updateCamera();
+}
+
+// Saves THIS state (a snapshot), not whatever camState is when the timer
+// fires: during a 400 ms preset transition camChanged() keeps overwriting
+// camState with the in-between pose, and saving that would bring the next
+// session back at a half-way elevation ("DE CIMA*" at 60 deg).
+function saveSoon(s = camState) {
+  const snap = { ...s };
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => saveState(snap), 120);
+}
+
+function stopCamTween() {
+  if (camTween) { camTween.cancel(); camTween = null; }
+}
+
+// Animated (or instant) move of the camera state to `to` (partial state).
+function animateCam(to, ms) {
+  const r = rig();
+  stopCamTween();
+  if (!r) { camState = { ...camState, ...to }; saveSoon(); return Promise.resolve(true); }
+  const from = r.get();
+  const target = { ...from, ...to };
+  const dAz = normAz(target.az - from.az);
+  const lerp = (e) => ({
+    preset: target.preset,
+    elev: from.elev + (target.elev - from.elev) * e,
+    az: from.az + dAz * e,
+    zoom: from.zoom + (target.zoom - from.zoom) * e,
+    tx: from.tx + (target.tx - from.tx) * e,
+    tz: from.tz + (target.tz - from.tz) * e,
+  });
+  camState = { ...target };
+  saveSoon(target);
+  if (!ms || reducedMotion || !camAnim || !visible || document.hidden) {
+    r.set(lerp(1));
+    camChanged();
+    return Promise.resolve(true);
+  }
+  const tw = camAnim.tween(ms, (e) => { r.set(lerp(e)); camChanged(); }, ease.inOutCubic);
+  camTween = tw;
+  return tw.promise.then((ok) => { if (camTween === tw) camTween = null; return ok; });
+}
+
+function setPreset(name, animate = true) {
+  if (!PRESETS[name]) { console.warn('[view3d] setPreset: preset desconhecido', name); return Promise.resolve(false); }
+  return animateCam(presetState(name), animate ? CAM_MS : 0);
+}
+
+// The preset last asked for. camState, not the rig: the rig only takes the
+// new preset on the transition's first frame (two quick VISÃO taps, or a
+// WebView that stalls rAF, would read the old one).
+function getPreset() { return camState.preset; }
+
+function resetView(animate = true) { return setPreset(getPreset(), animate); }
+
+// After a gesture: snap to the player's side if close, recentre near 1x, save.
+function settleCamera() {
+  const r = rig();
+  if (!r) return;
+  const s = r.get();
+  const to = {};
+  if (s.az !== 0 && Math.abs(normAz(s.az)) < LIMITS.SNAP_AZ) to.az = 0;
+  if (s.zoom !== 1 && s.zoom < LIMITS.RECENTER_ZOOM) { to.zoom = 1; to.tx = 0; to.tz = 0; }
+  if (Object.keys(to).length) animateCam(to, SNAP_MS);
+  else { camState = s; saveSoon(s); }
+}
+
+function clientToCanvas(x, y) {
+  const rc = canvasEl.getBoundingClientRect();
+  return { x: x - rc.left, y: y - rc.top };
+}
+
+// Pinch zoom of the current 2-finger gesture, NOT clamped. The rig clamps to
+// 1..3, so feeding it the increments directly made a ratchet at 1x: fingers
+// that came 5% closer while twisting did nothing (already at 1x) and coming
+// back apart zoomed in, so a pure twist ended at ~1.08x and stayed there
+// (F1b end-to-end test). The rig now follows clamp(gestureZoom).
+let gestureZoom = null;
+
+const gestureCb = {
+  onTap(x, y) { handleTap(x, y); },
+  onGestureStart() {
+    stopCamTween();
+    clearTimeout(settleTimer);
+    const r = rig();
+    gestureZoom = r ? r.state.zoom : null;
+  },
+  onGesture(inc) {
+    const r = rig();
+    if (!r) return;
+    r.orbit(inc.dAz, inc.dElev);
+    if (inc.zoom !== 1) {
+      if (gestureZoom === null) gestureZoom = r.state.zoom;
+      gestureZoom *= inc.zoom;
+      const want = Math.min(LIMITS.MAX_ZOOM, Math.max(LIMITS.MIN_ZOOM, gestureZoom));
+      const p = clientToCanvas(inc.cx, inc.cy);
+      if (Math.abs(want / r.state.zoom - 1) > 1e-6) r.zoomAt(want / r.state.zoom, p.x, p.y);
+    }
+    camChanged();
+  },
+  onGestureEnd() { gestureZoom = null; settleCamera(); },
+  onDoubleTap2() { resetView(true); },
+  onWheel(factor, x, y) {
+    const r = rig();
+    if (!r) return;
+    stopCamTween();
+    const p = clientToCanvas(x, y);
+    r.zoomAt(factor, p.x, p.y);
+    camChanged();
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settleCamera, SAVE_MS);
+  },
+};
+
+function isGesturing() { return !!(gestures && gestures.isGesturing()); }
 
 // ---------------------------------------------------------------- input
 
-let down = null;
-const activePointers = new Set();
+function currentTargets() { return highlights.targets.map((t) => t.sq); }
 
-function onPointerDown(e) {
-  down = { id: e.pointerId, x: e.clientX, y: e.clientY };
-}
-
-function onPointerUp(e) {
-  if (!down || down.id !== e.pointerId) return;
-  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-  down = null;
-  if (moved > TAP_SLOP_PX || !world || !stage || stage.lost) return;
-  const r = picker.pick(e.clientX, e.clientY, world.piecesGroup, highlights.targets.map((t) => t.sq));
-  const ev = { square: r.square, pieceSquare: r.pieceSquare };
+function handleTap(clientX, clientY) {
+  if (!world || !stage || stage.lost || !picker) return;
+  const r = picker.pick(clientX, clientY, world.piecesGroup, currentTargets(), highlights.selected);
+  const ev = { square: r.square, pieceSquare: r.pieceSquare, client: r.client, target: r.target, pieces: r.pieces };
   for (const fn of Array.from(tapFns)) {
     try { fn(ev); } catch (err) { console.error('[view3d] onTap:', err); }
   }
 }
 
+// Square -> {x, y, w, h}: centre and approximate size on screen, client CSS
+// px, with the current camera. null if not mounted or not a square.
+function projectSquare(sq) {
+  return picker && isSquare(sq) ? picker.projectSquare(sq) : null;
+}
+
 // Any finger on the screen freezes the parallax (a tap never changes square).
+const activePointers = new Set();
 function onAnyDown(e) {
   activePointers.add(e.pointerId);
   tiltCtl.setFrozen(true);
@@ -481,13 +733,133 @@ function onVisibility() {
   if (!document.hidden) return;
   // Hidden tab: rAF stops, so finish animations now (their promises resolve).
   if (animator) animator.skip();
+  if (fx) fx.skip();
+  if (camAnim) camAnim.skip();
   // A pointerup lost while hidden would leave the parallax frozen for good.
   unfreezeAll();
 }
 function unfreezeAll() {
   activePointers.clear();
-  down = null;
+  if (gestures) gestures.reset();
   tiltCtl.setFrozen(false);
+}
+
+// iOS Safari can leave the page scrolled after the name keyboard closes; the
+// board canvas is position:fixed and a scrolled layout viewport is one of the
+// suspects of bug C1 (taps landing on the neighbour square). Nothing on the
+// game screen scrolls, so put it back at 0,0 whenever the board shows.
+function unscroll() {
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+}
+
+// ---------------------------------------------------------------- tap self-test (C)
+
+const CHECK_VIEWPORTS = [[393, 852], [390, 664], [430, 932]];
+const CHECK_CAMS = [
+  { name: 'padrao', st: presetState('padrao') },
+  { name: 'cima', st: presetState('cima') },
+  { name: 'baixa', st: presetState('baixa') },
+  { name: 'padrao zoom2', st: { ...presetState('padrao'), zoom: 2, tx: -1.5, tz: -1.5 } },
+  { name: 'padrao giro90', st: { ...presetState('padrao'), az: 90 } },
+  { name: 'cima zoom2 giro90', st: { ...presetState('cima'), zoom: 2, az: 90, tx: 1.5, tz: 1 } },
+  { name: 'baixa zoom3 giro-135', st: { ...presetState('baixa'), zoom: 3, az: -135, tx: 2.5, tz: -2.5 } },
+];
+
+// Where the page and the canvas are, for the iPhone (bug C1 hypothesis a).
+function envReport() {
+  const rc = canvasEl ? canvasEl.getBoundingClientRect() : null;
+  const vv = window.visualViewport;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const env = {
+    ua: navigator.userAgent,
+    dpr: window.devicePixelRatio,
+    inner: [window.innerWidth, window.innerHeight],
+    client: canvasEl ? [canvasEl.clientWidth, canvasEl.clientHeight] : null,
+    rect: rc ? [r1(rc.left), r1(rc.top), r1(rc.width), r1(rc.height)] : null,
+    buffer: stage ? [stage.renderer.domElement.width, stage.renderer.domElement.height] : null,
+    vv: vv ? { w: r1(vv.width), h: r1(vv.height), top: r1(vv.offsetTop), left: r1(vv.offsetLeft), pageTop: r1(vv.pageTop), scale: vv.scale } : null,
+    scroll: [window.scrollX, window.scrollY],
+    insets: stage ? { ...stage.view.insets } : null,
+    offY: stage ? r1(stage.view.offY) : null,
+  };
+  const warn = [];
+  if (rc && (Math.abs(rc.left) > 0.5 || Math.abs(rc.top) > 0.5)) warn.push('canvas fora de 0,0');
+  if (rc && (Math.abs(rc.width - window.innerWidth) > 1 || Math.abs(rc.height - window.innerHeight) > 1)) warn.push('canvas != innerWidth/innerHeight');
+  if (vv && (Math.abs(vv.offsetTop) > 0.5 || Math.abs(vv.offsetLeft) > 0.5)) warn.push('visualViewport deslocado');
+  if (vv && Math.abs(vv.scale - 1) > 0.01) warn.push('página com zoom ' + vv.scale);
+  if (window.scrollX || window.scrollY) warn.push('página rolada');
+  if (rc && env.buffer && Math.abs(env.buffer[0] / env.buffer[1] - rc.width / rc.height) > 0.01) warn.push('aspecto do buffer != aspecto do canvas');
+  // The 64-square check maps projection and tap through the SAME camera and
+  // rect, so it cannot see a camera sized from another measurement; this can.
+  if (rc && stage && (Math.abs(stage.view.W - rc.width) > 0.5 || Math.abs(stage.view.H - rc.height) > 0.5)) warn.push('câmera medida ' + r1(stage.view.W) + 'x' + r1(stage.view.H) + ' != canvas');
+  if (rc && stage && rc.height && Math.abs(stage.camera.aspect - rc.width / rc.height) > 0.001) warn.push('aspecto da câmera != aspecto do canvas');
+  env.warnings = warn;
+  return env;
+}
+
+// For each of the 64 squares: project its centre, pick at that point, and
+// check the board-plane square (and the target-first resolution) is the same
+// square. Runs over presets, zoom, rotation and phone-sized canvases, then
+// puts everything back. Synchronous; nothing is rendered meanwhile.
+function pickCheck(opts = {}) {
+  if (!stage || !picker || !canvasEl) return { errors: -1, checked: 0, details: ['vista não montada'] };
+  const viewports = opts.viewports || (opts.current ? [null] : [null, ...CHECK_VIEWPORTS]);
+  const cams = opts.cams || CHECK_CAMS;
+  const r = stage.rig;
+  const saved = r.get();
+  const st = canvasEl.style;
+  const savedStyle = { width: st.width, height: st.height, right: st.right, bottom: st.bottom };
+  let checked = 0, errors = 0, offscreen = 0;
+  const details = [];
+  const runs = [];
+  const env = envReport();
+  try {
+    for (const vp of viewports) {
+      if (vp) {
+        st.right = 'auto'; st.bottom = 'auto';
+        st.width = vp[0] + 'px'; st.height = vp[1] + 'px';
+      } else {
+        st.width = savedStyle.width; st.height = savedStyle.height;
+        st.right = savedStyle.right; st.bottom = savedStyle.bottom;
+      }
+      stage.fit();
+      const rc = picker.rect();
+      for (const cam of cams) {
+        r.set(cam.st);
+        r.apply();
+        let runErr = 0, runOff = 0, minH = Infinity;
+        for (const f of FILES) for (let rank = 1; rank <= 8; rank++) {
+          const sq = f + rank;
+          const p = picker.projectSquare(sq, rc);
+          checked++;
+          if (!p) { errors++; runErr++; details.push(`${cam.name} ${vp ? vp.join('x') : 'atual'} ${sq}: sem projeção`); continue; }
+          const inside = p.x >= rc.left && p.x <= rc.right && p.y >= rc.top && p.y <= rc.bottom;
+          if (!inside) { offscreen++; runOff++; } else minH = Math.min(minH, p.h);
+          const got = picker.planeSquare(p.x, p.y, rc);
+          // Target first: this square and its neighbours all marked.
+          const f0 = f.charCodeAt(0);
+          const near = [sq];
+          for (const [df, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+            const n = String.fromCharCode(f0 + df) + (rank + dr);
+            if (isSquare(n)) near.push(n);
+          }
+          const tgt = picker.targetAt(p.x, p.y, near, rc);
+          if (got !== sq || tgt !== sq) {
+            errors++; runErr++;
+            if (details.length < 40) details.push(`${cam.name} ${vp ? vp.join('x') : 'atual'} ${sq}: plano=${got} alvo=${tgt} @${Math.round(p.x)},${Math.round(p.y)}`);
+          }
+        }
+        runs.push({ viewport: vp ? vp.join('x') : `atual ${Math.round(rc.width)}x${Math.round(rc.height)}`, cam: cam.name, errors: runErr, offscreen: runOff, minSquareH: isFinite(minH) ? Math.round(minH * 10) / 10 : null });
+      }
+    }
+  } finally {
+    st.width = savedStyle.width; st.height = savedStyle.height;
+    st.right = savedStyle.right; st.bottom = savedStyle.bottom;
+    r.set(saved);
+    stage.fit();
+    camChanged();
+  }
+  return { errors, checked, offscreen, details, runs, env, targetReach: { minPx: TARGET_MIN_PX, k: TARGET_K } };
 }
 
 // ---------------------------------------------------------------- tilt
@@ -514,9 +886,12 @@ function mount(canvas) {
     // one per mount would only duplicate the same buffers.
     if (!set) set = createBrinquedoSet(THREE);
     animator = createAnimator(requestRender);
+    camAnim = createAnimator(requestRender);
+    fx = createAnimator(requestRender);
     stage = createStage(canvas, {
       onFrame,
-      onContextLost() { if (animator) animator.skip(); },
+      onCameraChange() { viewDirty = true; },
+      onContextLost() { if (animator) animator.skip(); if (fx) fx.skip(); },
       onContextRestored() {
         const list = currentList();
         disposeWorld();
@@ -525,15 +900,13 @@ function mount(canvas) {
       },
     });
     picker = createPicker(stage.camera, canvas);
+    stage.rig.set(camState);
     if (pendingInsets) stage.setInsets(pendingInsets);
     stage.setOrientation(orientation);
     buildWorld();
     rebuildPieces(pending);
     pending = [];
-    on(canvas, 'pointerdown', onPointerDown);
-    on(canvas, 'pointerup', onPointerUp);
-    on(canvas, 'pointercancel', () => { down = null; });
-    on(canvas, 'contextmenu', (e) => e.preventDefault());
+    gestures = createGestures(canvas, gestureCb);
     on(window, 'pointerdown', onAnyDown, true);
     on(window, 'pointerup', onAnyUp, true);
     on(window, 'pointercancel', onAnyUp, true);
@@ -587,7 +960,14 @@ function setVisible(v) {
   visible = !!v;
   tiltCtl.setPaused(!visible);
   if (!stage) return;
-  if (!visible && animator) animator.skip();
+  if (!visible) {
+    if (animator) animator.skip();
+    if (fx) fx.skip();
+    if (camAnim) camAnim.skip();
+    if (gestures) gestures.reset();
+  } else {
+    unscroll();
+  }
   stage.setVisible(visible);
 }
 
@@ -595,9 +975,19 @@ function dispose() {
   for (const [t, type, fn, opts] of listeners) t.removeEventListener(type, fn, opts);
   listeners.length = 0;
   activePointers.clear();
-  down = null;
+  if (gestures) gestures.dispose();
+  gestures = null;
   tiltCtl.disable();
+  clearTimeout(settleTimer);
+  clearTimeout(saveTimer);
+  // A transition in flight lands on its target first (never save a half-way pose).
+  if (camAnim && stage) camAnim.skip();
+  if (stage) camState = stage.rig.get();
+  saveState(camState);
   if (stage || world) pending = currentList();
+  if (fx) fx.skip();
+  if (camAnim) camAnim.cancel();
+  camTween = null;
   if (animator) animator.cancel();
   for (const rec of Array.from(live)) removeRecord(rec);
   bySquare.clear();
@@ -606,6 +996,8 @@ function dispose() {
   stage = null;
   picker = null;
   animator = null;
+  camAnim = null;
+  fx = null;
   mountPromise = null;
   canvasEl = null;
 }
@@ -628,6 +1020,7 @@ const _debug = {
         if (Math.abs(rec.body.scale.x - 1) > 1e-6 || Math.abs(rec.body.scale.y - 1) > 1e-6) anomalies.push(sq + ': escala');
         const wantY = sq === highlights.selected ? LIFT : 0;
         if (!rec.liftTween && Math.abs(rec.body.position.y - wantY) > 1e-6) anomalies.push(sq + ': altura');
+        if (!(fx && fx.busy()) && (rec.glow || Math.abs(rec.vis.position.y) > 1e-6)) anomalies.push(sq + ': pulso não terminou');
       }
       if (live.size !== bySquare.size) anomalies.push(`peças na cena ${live.size} != lógicas ${bySquare.size}`);
     }
@@ -641,8 +1034,14 @@ const _debug = {
     const rect = canvasEl.getBoundingClientRect();
     return { x: rect.left + s.x, y: rect.top + s.y };
   },
+  get rig() { return stage && stage.rig; },
+  get gestures() { return gestures; },
+  viewInfo,
+  env: envReport,
+  pulseBusy: () => !!(fx && fx.busy()),
+  PRESET_ORDER,
   pick(clientX, clientY) {
-    return picker ? picker.pick(clientX, clientY, world && world.piecesGroup, highlights.targets.map((t) => t.sq)) : null;
+    return picker ? picker.pick(clientX, clientY, world && world.piecesGroup, highlights.targets.map((t) => t.sq), highlights.selected) : null;
   },
   previewPitch(p) { if (stage) stage.setTilt(stage.view.yaw, p); },
   loseContext() {
@@ -659,10 +1058,15 @@ function requestRenderPublic() { requestRender(); }
 export const view3d = {
   mount, setOrientation, setPosition, animateMove, skipAnimation, setHighlights,
   onTap, tilt, setVisible, setInsets, requestRender: requestRenderPublic, dispose,
+  setPreset, getPreset, resetView, onViewChange, playTurnPulse, isGesturing,
+  projectSquare, pickCheck,
+  PRESETS, PRESET_ORDER,
   _debug,
 };
 export {
   mount, setOrientation, setPosition, animateMove, skipAnimation, setHighlights,
   onTap, tilt, setVisible, setInsets, requestRenderPublic as requestRender, dispose,
+  setPreset, getPreset, resetView, onViewChange, playTurnPulse, isGesturing,
+  projectSquare, pickCheck,
 };
 export default view3d;

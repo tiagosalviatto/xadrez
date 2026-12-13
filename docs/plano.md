@@ -153,6 +153,13 @@ Decisões:
 - A retomada só se testa em aparelho real: o `duo.html` não persiste o clientId em iframe (
 et.js:35-43`).
 
+**Placar / histórico de partidas** (pedido do Tiago em 2026-12-13, entra junto com a F2):
+- **Tabela no Supabase** `public.partidas`: nomes de brancas e pretas, sets, vencedor (`w`/`b`/empate), motivo (mate, desistência, empate combinado...), número de lances, duração em segundos, início e fim, e a lista de lances em UCI (para reprise futura). RLS: `anon` pode inserir e ler, não pode alterar nem apagar.
+- **Quem grava:** só o anfitrião, que tem o registro oficial, ao fim da partida. O `gid` é chave única, então um reenvio não duplica.
+- **Fila no aparelho:** se o Supabase falhar ou a tabela ainda não existir, a partida fica guardada em localStorage e é enviada depois. Nenhuma partida se perde.
+- **Tela HISTÓRICO** no menu: últimas partidas (data, quem jogou com que cor, vencedor, motivo, lances, duração) e o placar do confronto entre os dois nomes (ex.: Ti 3 × 1 Oi, 1 empate). Na tela de fim de partida, uma linha com o placar do confronto.
+- A gravação também conta como atividade de banco, o que ajuda o projeto Free a não pausar.
+
 **F3: Pilar visual (4 a 6 dias).** Clássico preparado (gltf-transform em `tools/`), Brinquedo final, 2 tabuleiros, lobby com prévia e carrosséis, `motion.js` (4 eventos × 2 sets), sons zzfx, partículas, vibração. **Cerimônia de conexão** (ideia do Tiago): (1) abertura em CSS/DOM no convidado enquanto o three.js e os assets baixam, para esconder o carregamento, porque o 3D ainda não existe nesse momento; (2) no `welcome`, os dois celulares tocam juntos o tabuleiro se montando no lobby, disparado pela mesma mensagem (latência medida de 56 ms), em até 2,5 s, pulável com toque, com vibração no Android e respeitando reduced-motion. Nunca bloqueia nem atrasa o pareamento.
 
 **F4: Polimento (1 a 2 dias).** `CREDITS.md` e licenças (também no APK), modo de animação rápida e reduced-motion, DPR adaptativo (2 → 1,5 → 1,25), ícone, aviso "servidor dormindo", README e TESTE-DUPLA no modelo do axis.

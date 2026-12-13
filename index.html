@@ -7,7 +7,7 @@
   <!-- ?v= forces browsers to fetch matching versions of every file after a
        release (GitHub Pages lets them cache each file for 10 minutes, which
        otherwise mixes old and new files). Bump it on every release. -->
-  <link rel="stylesheet" href="styles.css?v=f1a">
+  <link rel="stylesheet" href="styles.css?v=f1b">
   <link rel="icon" href="data:,">
   <meta name="theme-color" content="#0f1115">
   <meta name="mobile-web-app-capable" content="yes">
@@ -143,7 +143,9 @@
           <b id="g-me"></b>
           <small id="g-me-color"></small>
         </div>
-        <div id="g-turn" class="turn"></div>
+        <div id="g-turn" class="turn"><span id="g-turn-text"></span></div>
+        <!-- VISÃO: cycles the camera presets (PADRÃO / DE CIMA / BAIXA) -->
+        <button id="g-view" class="btn gview hidden" aria-label="trocar a visão do tabuleiro"><small>VISÃO</small><b id="g-view-name">PADRÃO</b></button>
         <button id="g-menu" class="btn gmenu" aria-label="menu">&#8943;</button>
       </footer>
 
@@ -206,6 +208,16 @@
       </div>
 
       <p id="g-toast" class="toast"></p>
+
+      <!-- Gesture hint: first game on this device, once (src/ui.js). Never
+           takes the touch: any touch anywhere hides it. -->
+      <div id="g-hint" class="ghint hidden" role="status">
+        <b>2 DEDOS</b>
+        <span>pinça = zoom</span>
+        <span>girar = gira</span>
+        <span>arrastar ↑↓ = inclina</span>
+        <span>toque duplo = volta</span>
+      </div>
     </section>
 
     <!-- Generic confirmation (back button, DESISTIR, SAIR...) -->
@@ -234,24 +246,24 @@
 
   <p id="load-err" class="loaderr hidden"></p>
 
-  <script src="src/config.js?v=f1a"></script>
-  <script src="src/store.js?v=f1a"></script>
-  <script src="src/net.js?v=f1a"></script>
-  <script src="src/room.js?v=f1a"></script>
-  <script src="src/rules.js?v=f1a"></script>
-  <script src="src/match.js?v=f1a"></script>
-  <script src="src/native.js?v=f1a"></script>
-  <script src="vendor/qrcode.js?v=f1a"></script>
-  <script src="src/qr.js?v=f1a"></script>
-  <script src="src/tick.js?v=f1a"></script>
-  <script src="src/ui.js?v=f1a"></script>
-  <script src="src/main.js?v=f1a"></script>
-  <script src="src/immersive.js?v=f1a"></script>
+  <script src="src/config.js?v=f1b"></script>
+  <script src="src/store.js?v=f1b"></script>
+  <script src="src/net.js?v=f1b"></script>
+  <script src="src/room.js?v=f1b"></script>
+  <script src="src/rules.js?v=f1b"></script>
+  <script src="src/match.js?v=f1b"></script>
+  <script src="src/native.js?v=f1b"></script>
+  <script src="vendor/qrcode.js?v=f1b"></script>
+  <script src="src/qr.js?v=f1b"></script>
+  <script src="src/tick.js?v=f1b"></script>
+  <script src="src/ui.js?v=f1b"></script>
+  <script src="src/main.js?v=f1b"></script>
+  <script src="src/immersive.js?v=f1b"></script>
   <!-- three.js + chess.js + the 3D view: publishes ns.THREE/Chess/view3d and
        fires 'xadrez-ready' (src/bridge.js). Modules run after the classic
        scripts above. -->
   <!-- onerror: bridge.js itself failed to download (seen on a flaky server):
        say so now instead of after ui.js's 12 s timeout. -->
-  <script type="module" src="src/bridge.js?v=f1a" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
+  <script type="module" src="src/bridge.js?v=f1b" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
 </body>
 </html>
