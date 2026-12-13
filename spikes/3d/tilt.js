@@ -12,15 +12,25 @@
 // - Neutral pose = first valid reading after enabling (or after recalibrate()).
 // - Low-pass filter per event (alpha ~0.12), 0.3 deg dead zone between
 //   emitted values (keeps the on-demand renderer asleep when the phone is
-//   still), orbit clamped to +-6 deg.
+//   still).
+// - "Board resting on a table" feel (Tiago's test, 2026-12-12): raising the
+//   phone so its top comes toward the face (phone more upright) must LOWER the
+//   camera (board seen flatter, e.g. 50 -> 38 deg), as if the board stayed put
+//   on the table. The first version did the opposite. Signs and gains are
+//   tunable at runtime (setTuning) so the feel can be dialled in on the phone.
 // - Frozen while a finger is on the screen, so a tap never changes square.
 // - prefers-reduced-motion: off by default (it is off until the button anyway)
 //   and the status text warns about it.
 
 const ALPHA = 0.12;          // low-pass factor per sensor event
 const DEAD_ZONE_DEG = 0.3;   // min change in orbit before waking the renderer
-const GAIN = 0.4;            // device degrees -> orbit degrees (15 deg tilt = 6 deg orbit)
-const MAX_ORBIT_DEG = 6;     // orbit clamp
+// Defaults. pitch: device forward/back tilt -> camera elevation change;
+// yaw: device left/right tilt -> camera orbit around the board.
+// sign -1 on pitch = phone more upright -> lower camera (board "on the table").
+export const TILT_DEFAULTS = Object.freeze({
+  pitchGain: 0.6, pitchSign: -1, maxPitch: 16,
+  yawGain: 0.4, yawSign: -1, maxYaw: 8,
+});
 const NO_SENSOR_MS = 2000;   // no valid event in this window => "sem sensor"
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -41,6 +51,7 @@ export function createTilt({ onChange, onStatus } = {}) {
   let eventCount = 0;
   let validCount = 0;
   let noSensorTimer = 0;
+  let tuning = { ...TILT_DEFAULTS };
 
   function setStatus(s) {
     status = s;
@@ -75,8 +86,9 @@ export function createTilt({ onChange, onStatus } = {}) {
     if (frozen) return;   // keep filter state; resume smoothly after release
     filt.x += (raw.x - filt.x) * ALPHA;
     filt.y += (raw.y - filt.y) * ALPHA;
-    const yaw = clamp((filt.x - neutral.x) * GAIN, -MAX_ORBIT_DEG, MAX_ORBIT_DEG);
-    const pitch = clamp((filt.y - neutral.y) * GAIN, -MAX_ORBIT_DEG, MAX_ORBIT_DEG);
+    const tu = tuning;
+    const yaw = clamp((filt.x - neutral.x) * tu.yawGain * tu.yawSign, -tu.maxYaw, tu.maxYaw);
+    const pitch = clamp((filt.y - neutral.y) * tu.pitchGain * tu.pitchSign, -tu.maxPitch, tu.maxPitch);
     if (Math.abs(yaw - emitted.yaw) < DEAD_ZONE_DEG && Math.abs(pitch - emitted.pitch) < DEAD_ZONE_DEG) return;
     emitted = { yaw, pitch };
     if (onChange) onChange(yaw, pitch);
@@ -154,5 +166,18 @@ export function createTilt({ onChange, onStatus } = {}) {
     };
   }
 
-  return { enable, disable, recalibrate, setFrozen, getState };
+  // Change gains/signs live (spike buttons). Re-emits from the current filter.
+  function setTuning(partial) {
+    tuning = { ...tuning, ...partial };
+    if (filt && neutral) {
+      const yaw = clamp((filt.x - neutral.x) * tuning.yawGain * tuning.yawSign, -tuning.maxYaw, tuning.maxYaw);
+      const pitch = clamp((filt.y - neutral.y) * tuning.pitchGain * tuning.pitchSign, -tuning.maxPitch, tuning.maxPitch);
+      emitted = { yaw, pitch };
+      if (onChange) onChange(yaw, pitch);
+    }
+  }
+
+  function getTuning() { return { ...tuning }; }
+
+  return { enable, disable, recalibrate, setFrozen, getState, setTuning, getTuning };
 }

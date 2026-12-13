@@ -1,0 +1,30 @@
+# Resultados da F0 (testes em celular)
+
+## F0(a): conexão. Poco X8 Pro (Android 16, WebView 159, APK 0.1) como anfitrião e iPhone 16 como convidado. Data: 2026-12-12.
+
+| Teste | Resultado | Evidência |
+|---|---|---|
+| Convite NFC com o jogo dentro do APK | **OK.** Leitura NDEF completa (SELECT → CC → NDEF → URL); o iPhone leu 2 vezes no mesmo toque. Convidado na sala ~6 s depois do toque, contando o toque no aviso e a carga da página. | log nativo 22:49:26–27 |
+| Convite com a tela SALA parada 2 min | **OK.** O tick em `setInterval` manteve o convite vivo (TTL de 3 s). | relato do Tiago |
+| VIBRAR | OK no Poco. iPhone não vibra (limitação da Apple). | relato |
+| Anfitrião em segundo plano (Home, 30 s) | O JS **não congela na hora**: roda limitado por ~11 s e depois **congela por completo** (tick parado 25,9 s) até voltar. O WebSocket cai em ~5 s. Ao voltar, o canal reconecta em ~0,2 s e a sala volta sozinha (33,2 s perdidos ao todo). O convidado vê CONEXÃO PERDIDA e volta sozinho. | log 22:49:49 → 22:50:28 |
+| `webView.onPause()` congela o JS? | Não imediatamente, mas o efeito prático é o mesmo depois de ~10 s. A premissa da síntese ("congela") e a do crítico ("não congela") estavam ambas meio certas. | idem |
+
+**Consequências para o plano:**
+- O desenho "anfitrião fora = pausa sem custo, sem relógio" se confirma: ninguém joga enquanto o anfitrião está fora, e a volta é automática.
+- **Ainda não testado:** o Android **matar** o processo do app (ligação longa, pouca memória). É o caso que exige a retomada por `gid` da F2. No 1º teste houve um reinício do app entre 22:35 e 22:38, com causa desconhecida (fechado à mão ou morto pelo sistema).
+- **UX a corrigir na F1:** o botão voltar do Android na tela CONECTADO tira o jogador da sala sem confirmar (no 2º teste, a sala foi fechada 2 s depois de reconectar, provavelmente para chegar ao diagnóstico). Na partida, voltar deve pedir confirmação, e o diagnóstico precisa abrir sem sair da tela.
+
+## F0(b): 3D (Poco X8 Pro, APK). 1ª rodada, 2026-12-12
+
+| Teste | Resultado | Decisão |
+|---|---|---|
+| Render sob demanda | OK: `parado (sem render)` em repouso | segue |
+| fps animando (Clássico, DPR 2) | **120 fps, pior quadro 8 ms** (tela de 120 Hz) | desempenho não é problema neste aparelho; falta o iPhone |
+| Legibilidade | As pretas ficam ótimas, com brilho. **As brancas ficam difíceis de ver: sem sombra nem brilho (os dois sets)** | luz v2: ambiente mais fraco, luz principal atrás à esquerda e preenchimento fraco à frente; botão LUZ para A/B |
+| Toque | **50° melhor que 62°**, acertou todas | câmera padrão = **50°** |
+| Giroscópio | **Invertido.** O desejado é o tabuleiro "parado na mesa": levantar o celular (topo para o rosto) deixa a câmera mais rasa, de ~50° para ~38° | sinal da altura trocado, ganho de 0,6 e limite de ±16°; botões ALTURA, LADOS e FORÇA para ajustar no aparelho |
+
+## F0(c): set Brinquedo
+
+Pendente (cavalo visto por trás).

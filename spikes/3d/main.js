@@ -10,14 +10,26 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createTilt } from './tilt.js?v=f0a';
+import { createTilt } from './tilt.js?v=f0b';
 
 const V = 'f0a';
 const GLTF_URL = '../../assets/classico/raw-1k/chess_set_1k.gltf';
 const BRINQUEDO_URL = '../../src/sets/brinquedo.js?v=' + V;
 
 const FOV = 32;                    // vertical FOV, degrees
-const ELEVATIONS = [62, 75, 50];   // camera presets, degrees above the board plane
+// Camera presets, degrees above the board plane. 50 first: Tiago's test
+// (2026-12-12, Poco X8 Pro) hit every square at 50 and found it better than 62.
+const ELEVATIONS = [50, 62, 75];
+const MIN_ELEV = 24;               // the tilt never takes the camera flatter than this
+
+// Light presets, switchable with the LUZ button for an A/B on the phone.
+// NOVA (v2) is the fix for the flat white pieces; ANTIGA is v1 as tested.
+const LIGHTS = [
+  { label: 'NOVA', env: 0.5, key: 2.6, fill: 0.45, blob: 0.72, keyBehind: true },
+  { label: 'ANTIGA', env: 1.0, key: 1.6, fill: 0, blob: 0.55, keyBehind: false },
+];
+let lightIdx = 0;
+let LIGHT = LIGHTS[0];
 const DPR_CHOICES = [2, 1.5, 1];   // cap on devicePixelRatio
 const FIT_HALF = 4.2;              // half-size framed: 8 squares + a sliver of the frame
 const FIT_NDC = 0.98;              // horizontal margin: 1% of the width on each side
@@ -57,7 +69,9 @@ const bottomEl = $('bottom');
 const btn = {
   set: $('btnSet'), cam: $('btnCam'), flip: $('btnFlip'), anim: $('btnAnim'),
   dpr: $('btnDpr'), tilt: $('btnTilt'), recal: $('btnRecal'), ctx: $('btnCtx'),
+  light: $('btnLight'), pitch: $('btnPitch'), yaw: $('btnYaw'), gain: $('btnGain'),
 };
+const GAINS = [0.6, 0.8, 1.0, 0.4];  // pitch gain choices (FORÇA): 1.0 = board fully "on the table"
 
 function setLoading(text) {
   loadingEl.textContent = text || '';
@@ -305,10 +319,17 @@ async function buildWorld() {
   room.dispose();
   pmrem.dispose();
   scene.environment = envRT.texture;
-
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(3, 10, 6);
-  scene.add(sun);
+  // Lighting v2 (Tiago's test: white pieces looked flat, with no shading or
+  // highlight, while black ones read well). v1 lit everything from the
+  // player's side with a strong environment, which flattens light materials.
+  // Now: weaker environment, a warm KEY light from behind-left of the board
+  // (as seen by the player) that draws a rim and a highlight on the near
+  // pieces, and a cool, weak FILL from the front-right so the faces facing the
+  // player keep some shading. The rig follows VIRAR (see placeLights).
+  scene.environmentIntensity = LIGHT.env;
+  const key = new THREE.DirectionalLight(0xfff1dc, LIGHT.key);
+  const fill = new THREE.DirectionalLight(0xdbe6ff, LIGHT.fill);
+  scene.add(key, key.target, fill, fill.target);
 
   const gltf = await loadGltf();
   sets.classico = createClassicSet(gltf.scene);
@@ -317,7 +338,7 @@ async function buildWorld() {
   // Blob shadows: one InstancedMesh (1 draw call) for all 32 pieces. Per-instance
   // colour .r is reused as opacity, so the shadow fades as the piece rises.
   const shadowMat = new THREE.MeshBasicMaterial({
-    color: 0x000000, map: radialTexture(), transparent: true, opacity: 0.55, depthWrite: false,
+    color: 0x000000, map: radialTexture(), transparent: true, opacity: LIGHT.blob, depthWrite: false,
   });
   shadowMat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -357,7 +378,8 @@ async function buildWorld() {
   const piecesGroup = new THREE.Group();
   scene.add(piecesGroup);
 
-  world = { scene, envRT, shadows, squareHL, targetsMesh, piecesGroup };
+  world = { scene, envRT, shadows, squareHL, targetsMesh, piecesGroup, key, fill };
+  placeLights();
   buildPieceViews();
 }
 
@@ -512,10 +534,30 @@ async function animLoop(gen) {
   }
 }
 
+// ---------------------------------------------------------------- lights
+
+// Positions are given for the white player's view (+z = near side) and
+// mirrored when the board is seen from the black side, so every player gets
+// the same light: key behind-left, fill front-right.
+function placeLights() {
+  if (!world) return;
+  const s = view.flipped ? -1 : 1;
+  LIGHT = LIGHTS[lightIdx];
+  world.scene.environmentIntensity = LIGHT.env;
+  world.key.intensity = LIGHT.key;
+  world.fill.intensity = LIGHT.fill;
+  world.shadows.material.opacity = LIGHT.blob;
+  if (LIGHT.keyBehind) world.key.position.set(-5 * s, 9, -6 * s);
+  else world.key.position.set(3, 10, 6);           // v1: fixed, from the white side
+  world.fill.position.set(6 * s, 5, 8 * s);
+  world.key.target.position.set(0, 0, 0);
+  world.fill.target.position.set(0, 0, 0);
+}
+
 // ---------------------------------------------------------------- camera
 
 function placeCamera(dist, yawDeg, pitchDeg) {
-  const elev = THREE.MathUtils.degToRad(Math.min(88, ELEVATIONS[view.elevIdx] + pitchDeg));
+  const elev = THREE.MathUtils.degToRad(Math.max(MIN_ELEV, Math.min(88, ELEVATIONS[view.elevIdx] + pitchDeg)));
   const az = (view.flipped ? Math.PI : 0) + THREE.MathUtils.degToRad(yawDeg);
   camera.position.set(
     dist * Math.cos(elev) * Math.sin(az),
@@ -725,7 +767,41 @@ function updateButtons() {
   const ts = tilt.getState();
   btn.tilt.textContent = ts.listening ? 'DESLIGAR EFEITO 3D' : 'ATIVAR EFEITO 3D';
   btn.tilt.classList.toggle('on', ts.listening);
+  const tu = tilt.getTuning();
+  btn.light.textContent = 'LUZ: ' + LIGHTS[lightIdx].label;
+  btn.pitch.textContent = 'ALTURA: ' + (tu.pitchSign < 0 ? 'MESA' : 'INVERTIDA');
+  btn.yaw.textContent = 'LADOS: ' + (tu.yawGain === 0 ? 'DESL.' : tu.yawSign < 0 ? 'MESA' : 'INVERTIDO');
+  btn.gain.textContent = 'FORÇA ' + String(tu.pitchGain).replace('.', ',');
 }
+
+btn.light.addEventListener('click', () => {
+  lightIdx = (lightIdx + 1) % LIGHTS.length;
+  placeLights();
+  requestRender();
+  updateButtons();
+});
+
+btn.pitch.addEventListener('click', () => {
+  tilt.setTuning({ pitchSign: -tilt.getTuning().pitchSign });
+  updateButtons();
+});
+
+// MESA -> INVERTIDO -> DESL. -> MESA
+btn.yaw.addEventListener('click', () => {
+  const tu = tilt.getTuning();
+  if (tu.yawGain === 0) tilt.setTuning({ yawGain: 0.4, yawSign: -1 });
+  else if (tu.yawSign < 0) tilt.setTuning({ yawSign: 1 });
+  else tilt.setTuning({ yawGain: 0 });
+  updateButtons();
+});
+
+btn.gain.addEventListener('click', () => {
+  const cur = tilt.getTuning().pitchGain;
+  const next = GAINS[(GAINS.indexOf(cur) + 1) % GAINS.length];
+  // max pitch grows with the gain so a stronger effect is not clipped early
+  tilt.setTuning({ pitchGain: next, maxPitch: Math.round(16 + (next - 0.6) * 20) });
+  updateButtons();
+});
 
 function stopAnim() {
   animOn = false;
@@ -755,6 +831,7 @@ btn.cam.addEventListener('click', () => {
 
 btn.flip.addEventListener('click', () => {
   view.flipped = !view.flipped;
+  placeLights();
   fitCamera();
   updateButtons();
 });
@@ -853,7 +930,10 @@ function updateHud() {
   lines.push(`set ${MODES[modeIdx].label} · câmera ${ELEVATIONS[view.elevIdx]}° FOV ${FOV} · visão ${view.flipped ? 'pretas' : 'brancas'}`);
   const ts = tilt.getState();
   let g = `giroscópio: ${ts.status} · permissão: ${ts.permission}`;
-  if (ts.listening) g += ` · yaw ${fmt(ts.yaw, 1)}° pitch ${fmt(ts.pitch, 1)}° · eventos ${ts.validCount}`;
+  if (ts.listening) {
+    const elevNow = Math.max(MIN_ELEV, Math.min(88, ELEVATIONS[view.elevIdx] + ts.pitch));
+    g += ` · câmera agora ${fmt(elevNow, 1)}° · lados ${fmt(ts.yaw, 1)}° · eventos ${ts.validCount}`;
+  }
   if (ts.frozen) g += ' · congelado (dedo)';
   lines.push(g);
   if (ts.reducedMotion) lines.push('aviso: o sistema pede "reduzir movimento"; efeito 3D fica desligado por padrão');
