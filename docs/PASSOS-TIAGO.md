@@ -195,6 +195,42 @@ Se algo falhar, abra com `?dev&diag`, vá em ⋯ → DIAGNÓSTICO → **COPIAR L
 
 ---
 
+## Bloco F4c + F5: correções e propostas de design (versão `0.5-f4c`, app 0.5, sem APK novo)
+
+**O que mudou no jogo:**
+- **HISTÓRICO por aparelho:** mostra só as partidas jogadas naquele celular, nos dois lados.
+  - O placar entre dois jogadores aparece espelhado.
+  - Verde = você venceu, vermelho = perdeu, amarelo = empate.
+  - Um aparelho novo mostra "Nenhuma partida ainda".
+- **Cartão de fim:** cobre a barra de baixo.
+- **SALA no app:** a preparação dos gráficos foi dividida em pedaços pequenos, para não segurar o convite NFC.
+- **Por dentro:** cada set agora é definido num único arquivo de dados. Ainda existe um set de teste, **Latão**, que só aparece com `?dev` no endereço.
+
+**Para ver as propostas (≈15 min, no celular):** abra `https://tiagosalviatto.github.io/xadrez/docs/design/`. Em cada direção, use ▶ para tocar e ↺ para rever a SALA, a PARTIDA e o FIM. Teste também vitória e derrota, com o som ligado. As perguntas para você estão no fim dessa página.
+
+**Teste no celular (≈10 min, depois do bloco F4):**
+1. **NFC depois de 10 s na SALA:** o passo 3 do bloco F4 é o mais importante. No PC lento a SALA ainda trava até 2–5 s, e o convite expira em 3 s. Se falhar, mande o DIAGNÓSTICO.
+2. **HISTÓRICO nos dois celulares:**
+   - Jogue 2 partidas rápidas (dá para desistir) e abra o histórico nos dois. As mesmas partidas aparecem, com cores invertidas entre os aparelhos?
+   - As partidas antigas que você já tinha jogado continuam lá?
+3. **Fim da partida:** o cartão cobre a tela toda, sem a barra de baixo aparecendo?
+4. **Latão (opcional):** abra `https://tiagosalviatto.github.io/xadrez/?dev` e escolha LATÃO no lobby.
+   - Ele está bonito o bastante ao lado do Clássico? Responda sim ou não; é o "portão estético" do pipeline.
+   - Como soa o som dele?
+
+**Decisões que tomei sem você (revise):**
+- **Histórico só deste aparelho:** no iPhone, o Safari apaga os dados do site depois de 7 dias sem uso, e então o convidado perde o histórico dele. Antes ele via tudo pelo servidor, inclusive partidas de estranhos.
+- **Partidas antigas:** viram "minhas" as que estavam na fila do aparelho e as que têm o nome dele (ex.: TIAGO). Pode aparecer alguma partida de teste TIAGO×BIA.
+- **Latão:** ficou só com `?dev`. Na leitura do próprio pipeline, ele ainda está abaixo do Clássico (cavalo de faces planas, metal "barato").
+
+**Problemas conhecidos:**
+- **Partidas legíveis por qualquer um:** a tabela `partidas` continua aberta a quem tem a chave pública. O filtro só esconde as partidas na tela. Correção proposta: uma função no Supabase que devolve só as partidas pedidas (SQL novo, eu preparo quando você quiser).
+- **Código de partida curto:** há uma chance pequena de duas partidas terem o mesmo código, e aí a segunda não é gravada no servidor.
+- **Escolha do Latão:** quem escolhe LATÃO com `?dev` volta ao Clássico ao recarregar a página.
+- **Testes automáticos:** continuam gravando partidas de teste na tabela real.
+
+---
+
 ## Já feito (F0)
 
 - ✅ Supabase: projeto `xadrez` criado, chave publishable no código, tabela `keepalive` criada, secrets do GitHub criados.
