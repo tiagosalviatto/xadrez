@@ -86,9 +86,66 @@ Se algo falhar, abra com `?dev&diag`, vá em ⋯ → DIAGNÓSTICO → **COPIAR L
 
 ---
 
-## Bloco F3: visual (sets, tabuleiros, lobby, animações, sons, cerimônia)
+## Bloco F3: visual (versão `0.4-f3`)
 
-Em construção.
+**O que mudou:**
+- **Lobby** (no lugar da tela CONECTADO):
+  - o tabuleiro 3D fica atrás, e os carrosséis **◄ PEÇAS ►** e **◄ TABULEIRO ►** trocam a cena na hora;
+  - mostra o status do outro jogador: "escolhendo · CLÁSSICO", "carregando 70%" ou "✓ PRONTO";
+  - o PRONTO só libera quando as peças dos dois estiverem baixadas.
+- **Dois sets:**
+  - **Clássico:** modelo Poly Haven, 941 KB, baixado só quando alguém escolhe.
+  - **Brinquedo:** procedural, com uma cor de destaque por tipo de peça.
+- **Dois tabuleiros:** Madeira e Mármore. O tabuleiro é preferência só sua, não vai para o outro celular.
+- **Sets mistos:** as peças do outro aparecem no set dele. O botão **TUDO NO MEU SET** muda só a sua vista.
+- **Animação por set:**
+  - Clássico, "peso real": arco baixo, pouso firme, a peça capturada tomba e esmaece.
+  - Brinquedo, "elástico": agacha, salta, estica, a peça capturada vira confete.
+  - Os dois sets também têm animação de xeque e de mate (o rei tomba antes do cartão de fim).
+- **Sons por set** (madeira x plástico), sincronizados com a animação. A vibração no Poco acontece na captura, no xeque e no mate. Há um botão **SOM** no lobby e no ⋯.
+- **Cerimônia de conexão:**
+  - no iPhone, enquanto carrega, aparecem peças em CSS se alinhando;
+  - quando conectam, os dois celulares montam o tabuleiro juntos em cerca de 2 s;
+  - tocar na tela pula a cerimônia, e ela não se repete na revanche.
+
+**Teste (≈20 min, Poco + iPhone):**
+1. No iPhone, desligue o Wi-Fi (use o **4G**) e leia o QR do Poco. Enquanto carrega, as peças em CSS se mexem?
+2. **Cerimônia nos dois:**
+   - Os dois celulares começam juntos?
+   - **Engasga no começo?** Anote mais ou menos quanto tempo.
+   - Ao tocar no meio, ela pula na hora?
+3. **Escolhas no lobby:**
+   - No iPhone, escolha **BRINQUEDO**. No Poco, **CLÁSSICO + MÁRMORE**.
+   - No iPhone, o "carregando N%" sobe? O PRONTO fica travado até terminar?
+4. Jogue uma partida inteira com captura, roque, xeque e mate. Confira:
+   - a animação está fluida?
+   - o som e a vibração batem com o momento do pouso e da captura?
+   - cada set tem "personalidade" que dá para notar?
+5. Toque no meio de uma animação: ela pula, e o seu próximo toque funciona normalmente?
+6. Teste o **TUDO NO MEU SET** num dos celulares: só a vista daquele celular deve mudar.
+7. **Gosto (é o mais importante):**
+   - O Brinquedo parece brinquedo ou "arte de programador"?
+   - O Mármore tem verde demais, ou a moldura está escura demais?
+   - As peças pretas se leem bem sobre o Mármore?
+8. **REVANCHE:** volta ao lobby, sem repetir a cerimônia, e com as cores trocadas?
+9. **Retomada com os sets:** no meio da partida, feche o app do Poco e toque em CONTINUAR. Os sets voltam iguais?
+10. No iPhone, ative **Ajustes → Acessibilidade → Movimento → Reduzir movimento**. A cerimônia deve virar um fade curto.
+
+**Decisões que tomei sem você (revise):**
+- **Set padrão:** Clássico. Enquanto as peças do outro baixam, elas aparecem como Brinquedo.
+- **Mármore:** saiu do preto e branco puro e ficou com casas marfim e cinza-esverdeado. As casas originais brigavam com as peças. Se preferir cinza neutro, é uma linha para trocar.
+- **Cavalos:** nos dois sets, ficam girados 60° (em 3/4 de perfil). De frente ou de costas eles não pareciam cavalos.
+- **Pular uma animação** leva sempre ao estado final. Se for o lance do mate, o rei já aparece deitado.
+- **Cerimônia com 3D atrasado:** se o 3D chegar mais de 15 s depois da conexão (4G ruim), a cerimônia é pulada.
+- **Download que trava:** vira erro em 20 s e é tentado de novo sozinho a cada 10 s. Nesse caso o PRONTO mostra "TENTAR BAIXAR DE NOVO".
+- **Dados de tamanho:**
+  - Primeiro acesso: cerca de 2,3 MB com o Clássico e o Mármore. Ainda dentro da meta de 3 MB.
+  - Casa do meio: cerca de 42×26 px na visão PADRÃO e 45×45 px na DE CIMA.
+
+**Lacunas conhecidas:**
+- **Toque no centro de uma casa atrás de uma peça alta:** pode selecionar a peça da frente. Aconteceu em cerca de 8% dos lances nos testes do PC. Nenhum lance errado foi jogado, só precisou de um segundo toque. É o mesmo caso da F1.1. Se incomodar no celular, é o próximo ajuste.
+- **Espaço vazio acima do tabuleiro:** na visão PADRÃO sobra bastante espaço. A pinça resolve na hora; o ajuste de enquadramento fica para a F4.
+- **Ponto fraco:** a primeira cerimônia compila os "shaders" (programas de desenho). No PC lento isso travou a tela por 1,5 a 4 s. Num celular deve ser bem menos, mas não medi. É o passo 2 do teste.
 
 ---
 
