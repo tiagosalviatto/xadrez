@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xadrez 3D · bancada dos assets (Clássico + Mármore)</title>
+  <!-- Dev bench for the F3 assets made by tools/prep-classico.mjs:
+       assets/classico/pecas-v1.glb and assets/tabuleiros/marmore-v1.glb.
+       Lays out the initial position with the game's light, in a fixed
+       393x852 portrait frame, camera 39° / FOV 32, and checks the asset
+       conventions (names, pivots, king height, knight facing, board top).
+       Reports window.__assetTest = {ok, sizes, triangles, errors, checks}. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #111; color: #eee;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    #frame { position: relative; width: 393px; height: 852px; margin: 0 auto; overflow: hidden; }
+    #c { display: block; width: 393px; height: 852px; }
+    #hud { position: absolute; left: 0; right: 0; top: 0; padding: 6px 8px;
+      font: 10px/1.35 Consolas, 'Courier New', monospace; white-space: pre-wrap;
+      background: rgba(0, 0, 0, 0.45); pointer-events: none; }
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"../vendor/three-r185/three.module.min.js","three/addons/":"../vendor/three-r185/addons/"}}
+  </script>
+</head>
+<body>
+  <div id="frame">
+    <canvas id="c"></canvas>
+    <div id="hud">carregando…</div>
+  </div>
+  <script>
+    window.__assetTest = { ok: false, done: false, sizes: {}, triangles: {}, errors: [], checks: {} };
+    window.addEventListener('error', function (e) {
+      var m = e.message || (e.target && (e.target.src || e.target.href)) || 'erro desconhecido';
+      window.__assetTest.errors.push(String(m));
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      window.__assetTest.errors.push(String(e.reason && (e.reason.stack || e.reason.message) || e.reason));
+    });
+  </script>
+  <script type="module" src="asset-test.js"></script>
+</body>
+</html>

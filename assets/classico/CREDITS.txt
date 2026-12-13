@@ -27,4 +27,13 @@ Conteudo de raw-1k/ (sem nenhuma alteracao):
 
 Observacao: os Termos de Servico do Poly Haven valem para o site; os renders e
 textos do site NAO sao CC0, so os assets. Nao redistribuir imagens do site.
-A versao otimizada (F3) sera gerada a partir destes arquivos; ver tools/README.md.
+
+Arquivos derivados (F3), gerados de raw-1k/ por tools/prep-classico.mjs
+(glTF-Transform 4.5.1 + sharp 0.35.6), em 2026-12-13:
+  assets/classico/pecas-v1.glb                         941.120 B
+  assets/tabuleiros/marmore-v1.glb                     528.172 B
+Modificado: pecas separadas (1 no por tipo e cor, nomes p_w..k_b), pivo na base,
+giradas 180 graus em y, escala normalizada (1 unidade = 1 casa; pecas x0,82259
+para o rei ter 1,35 casa), normais e UV quantizadas (KHR_mesh_quantization),
+texturas reamostradas e recomprimidas em JPEG q85 (512 px nas pecas, 1024 px no
+tabuleiro). Mesma licenca CC0 1.0. Como regenerar: tools/README.md.
