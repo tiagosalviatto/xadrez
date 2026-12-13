@@ -1580,6 +1580,196 @@
     return out.join('; ');
   });
 
+  // ================================================================================
+  // -- F4 ---------------------------------------------------------------------------
+  // ================================================================================
+
+  scenario('38 F4: peças capturadas e material derivados da lista (en passant, promoção com captura, cache)', async (env) => {
+    const W = makeWorld(env, 38);
+    const p = makePage(W, env, makeDevice('poco', APK_UA), {});
+    expect(typeof p.match.material === 'function', 'match.material ausente');
+    const L = 'e2e4 d7d5 e4d5 c7c6 d5c6 h7h5 c6b7 h5h4 g2g4 h4g3 b7a8q'.split(' ');
+    const z = { p: 0, n: 0, b: 0, r: 0, q: 0 };
+    const m = p.match.material(L);
+    eq(m.w, Object.assign({}, z, { p: 3, r: 1 }), 'brancas capturaram (3 peões + torre na promoção)');
+    eq(m.b, Object.assign({}, z, { p: 1 }), 'pretas capturaram (en passant)');
+    eq(m.adv, 15, 'vantagem: 46 x 31 (a dama promovida conta)');
+    eq(m.ply, 11, 'ply');
+    // Move by move (the cache extends) = from scratch, at every ply.
+    for (let i = 0; i <= L.length; i++) {
+      const inc = p.match.material(L.slice(0, i));
+      const q = makePage(W, env, makeDevice('x', IOS_UA), {});
+      eq(inc, q.match.material(L.slice(0, i)), 'incremental x do zero no ply ' + i);
+    }
+    // Another game (not a continuation) is rebuilt, not appended.
+    eq(p.match.material(['d2d4', 'e7e5', 'd4e5']).w, Object.assign({}, z, { p: 1 }), 'outra lista');
+    eq(p.match.material([]), { w: z, b: z, adv: 0, ply: 0 }, 'lista vazia');
+    eq(p.match.material(['e2e5']), null, 'lance ilegal = null');
+    // The live game: same numbers on both phones, also after a reload of the guest (st).
+    const S = pairFS(W, env);
+    expect(startFS(W, S.H, S.G), 'partida não começou');
+    const white = S.H.match.state.myColor === 'w' ? S.H : S.G;
+    expect(playFS(W, () => [S.H, S.G], L), 'partida: ' + sumFS(W, S.H, S.G));
+    eq(S.H.match.material(), m, 'anfitrião (partida)');
+    eq(S.G.match.material(), m, 'convidado (partida)');
+    S.G.reload();
+    const R = resumePage(W, env, S.guestDev, S.guestTab);
+    expect(R.ok && W.until(() => convFS(S.H, R.p), 20000), 'retomada do convidado');
+    eq(R.p.match.material(), m, 'convidado depois de recarregar');
+    return 'brancas ' + JSON.stringify(m.w) + ' · pretas ' + JSON.stringify(m.b) + ' · +' + m.adv + ' · ' + (white === S.H ? 'anfitrião' : 'convidado') + ' de brancas';
+  });
+
+  // Server health ("servidor dormindo", net.js probe()). The fake socket of a
+  // world can refuse (closes before opening) or open after `openMs`.
+  function healthWorld(env, seed, sock, fetchFn) {
+    const W = makeWorld(env, seed);
+    const connect = W.connect;
+    W.connect = (page, url) => {
+      if (sock.mode === 'ok') return connect(page, url);
+      if (sock.mode === 'slow') { // opens late, then behaves like the fake server
+        const real = connect(page, url);
+        real.readyState = 9; // the fake server's own open timer skips it
+        W.addTimer(null, sock.openMs, () => {
+          if (real.readyState !== 9) return; // closed by net.js meanwhile (deadline)
+          real.readyState = 1;
+          if (real.onopen) real.onopen();
+        }, 0);
+        return real;
+      }
+      const s = { url, page, readyState: 0, bufferedAmount: 0, topics: new Set(), onopen: null, onmessage: null, onclose: null, onerror: null,
+        send() {}, close() { s.readyState = 3; } };
+      W.addTimer(null, 40, () => { // refused: closes without ever opening
+        if (s.readyState !== 0) return;
+        s.readyState = 3;
+        if (s.onerror) s.onerror({});
+        if (s.onclose) s.onclose({ code: 1006 });
+      }, 0);
+      return s;
+    };
+    const dev = makeDevice('poco', APK_UA);
+    dev.fetch = fetchFn;
+    return { W, p: makePage(W, env, dev, {}) };
+  }
+  // Promise callbacks only (the fake fetch answers with resolved promises):
+  // setTimeout(0) costs ~15 ms on Windows, and these loops run thousands of times.
+  async function micro(n) { for (let i = 0; i < (n || 30); i++) await null; }
+  async function runAsync(W, ms) { for (let t = 0; t < ms; t += 100) { W.run(100); await micro(); } }
+  const NETERR = () => Promise.reject(new TypeError('Failed to fetch'));
+
+  scenario('39 F4: servidor dormindo (540 / recusa) x rede do aparelho x rede lenta', async (env) => {
+    const out = [];
+    const isRest = (u) => /\/rest\/v1\/$/.test(String(u));
+    const cases = [
+      ['recusa + REST 540', { mode: 'refuse' }, (u) => isRest(u) ? fakeResponse(540, 'Project paused') : fakeResponse(200, ''), 'sleeping'],
+      ['recusa + REST 503', { mode: 'refuse' }, (u) => isRest(u) ? fakeResponse(503, '') : fakeResponse(200, ''), 'sleeping'],
+      ['recusa + REST sem CORS/rede, site responde', { mode: 'refuse' }, (u) => isRest(u) ? NETERR() : fakeResponse(200, ''), 'sleeping'],
+      ['recusa + REST e site sem rede', { mode: 'refuse' }, () => NETERR(), 'offline'],
+      ['recusa + REST 200 (acordado)', { mode: 'refuse' }, () => fakeResponse(200, '{}'), 'network'],
+      ['recusa + REST 401 (acordado)', { mode: 'refuse' }, () => fakeResponse(401, '{}'), 'network'],
+      ['recusa + REST nunca responde', { mode: 'refuse' }, () => new Promise(() => {}), 'unknown']
+    ];
+    for (const [tag, sock, f, want] of cases) {
+      const { W, p } = healthWorld(env, 39, sock, f);
+      p.room.host('Ana');
+      let firstSleep = null;
+      for (let t = 0; t < 25000; t += 100) {
+        W.run(100); await micro();
+        if (firstSleep == null && p.net.health.state === 'sleeping') firstSleep = W.ms;
+      }
+      expect(p.net.health.state === want, tag + ': esperado ' + want + ', veio ' + p.net.health.state + ' (' + p.net.health.detail + ')');
+      expect(want === 'sleeping' || firstSleep == null, tag + ': passou por sleeping');
+      expect(p.net.health.probes >= 1 && p.net.health.probes <= 1, tag + ': ' + p.net.health.probes + ' sondagens em 25 s (máx. 1 por 30 s)');
+      out.push(tag + ' → ' + p.net.health.state + (firstSleep != null ? ' em ' + (firstSleep / 1000).toFixed(1) + ' s' : ''));
+    }
+    // Slow network: the socket opens after 6 s every time (inside the 10 s
+    // deadline): joins, never probes.
+    {
+      const sock = { mode: 'slow', openMs: 6000 };
+      const { W, p } = healthWorld(env, 39, sock, () => fakeResponse(540, ''));
+      p.room.host('Ana');
+      await runAsync(W, 30000);
+      expect(p.net.status === 'joined' && p.net.health.state === 'ok' && p.net.health.probes === 0, 'rede lenta (6 s): ' + p.net.status + ' / ' + p.net.health.state + ' / ' + p.net.health.probes + ' sondagens');
+      out.push('rede lenta 6 s → ' + p.net.status + ', ' + p.net.health.probes + ' sondagens');
+    }
+    // Very slow: sockets that open after 11 s (past the 10 s deadline; one
+    // opens during the backoff and resets the count: it did open) and after
+    // 25 s (never in time: it probes); the REST answers 200 after 5 s.
+    // Never 'sleeping'.
+    for (const openMs of [11000, 25000]) {
+      const sock = { mode: 'slow', openMs };
+      let W0 = null;
+      const slowOk = () => new Promise((r) => W0.addTimer(null, 5000, () => r({ status: 200, ok: true, text: () => Promise.resolve('{}') }), 0));
+      const hw = healthWorld(env, 39, sock, () => slowOk());
+      W0 = hw.W;
+      hw.p.room.host('Ana');
+      let slept = false;
+      for (let t = 0; t < 60000; t += 100) { hw.W.run(100); await micro(); if (hw.p.net.health.state === 'sleeping') slept = true; }
+      expect(!slept, 'rede muito lenta (' + openMs / 1000 + ' s): mostrou dormindo');
+      if (openMs === 25000) expect(hw.p.net.health.state === 'network' && hw.p.net.health.probes === 1, 'socket nunca a tempo: ' + hw.p.net.health.state + ' / ' + hw.p.net.health.probes);
+      out.push('socket abre em ' + openMs / 1000 + ' s → ' + hw.p.net.health.state + ' (' + hw.p.net.health.probes + ' sondagens)');
+    }
+    // Woken up: TENTAR DE NOVO (retry) joins and clears the verdict.
+    {
+      const sock = { mode: 'refuse' };
+      const { W, p } = healthWorld(env, 39, sock, () => fakeResponse(540, ''));
+      p.room.host('Ana');
+      await runAsync(W, 8000);
+      expect(p.net.health.state === 'sleeping', 'antes de acordar: ' + p.net.health.state);
+      sock.mode = 'ok';
+      expect(p.net.retry() === true, 'retry()');
+      await runAsync(W, 3000);
+      expect(p.net.status === 'joined' && p.net.health.state === 'ok' && !p.room.mp.error, 'depois de acordar: ' + p.net.status + ' / ' + p.net.health.state + ' / erro ' + p.room.mp.error);
+      out.push('acordou + TENTAR DE NOVO → ' + p.net.status);
+    }
+    return out.join('; ');
+  });
+
+  // A verdict belongs to the room it was reached in: leaving and opening
+  // another room (the server was woken meanwhile) must not show "dormindo"
+  // while the new socket is still on its way, and a probe still running when
+  // the room is left must not land on the next one.
+  scenario('40 F4: veredito do servidor não vaza para a próxima sala', async (env) => {
+    const out = [];
+    {
+      const sock = { mode: 'refuse' };
+      const { W, p } = healthWorld(env, 40, sock, () => fakeResponse(540, ''));
+      p.room.host('Ana');
+      await runAsync(W, 8000);
+      expect(p.net.health.state === 'sleeping', 'antes de sair: ' + p.net.health.state);
+      p.room.leave();
+      sock.mode = 'ok'; // woken in the Supabase panel
+      p.room.host('Ana');
+      W.run(10); await micro();
+      expect(p.net.status !== 'joined', 'já entrou (o teste não mede nada): ' + p.net.status);
+      expect(p.net.health.state !== 'sleeping', 'sala nova, ainda conectando: ' + p.net.health.state + ' (veredito da sala anterior)');
+      await runAsync(W, 3000);
+      expect(p.net.status === 'joined' && p.net.health.state === 'ok', 'sala nova: ' + p.net.status + ' / ' + p.net.health.state);
+      out.push('sair e criar outra sala → ' + p.net.health.state + ' enquanto conecta');
+    }
+    {
+      // The probe answers 4 s late; the room is left (and another opened, now
+      // on a server that works) while it runs.
+      let W0 = null;
+      const late = () => new Promise((r) => W0.addTimer(null, 4000, () => r({ status: 540, ok: false, text: () => Promise.resolve('') }), 0));
+      const sock = { mode: 'refuse' };
+      const hw = healthWorld(env, 40, sock, () => late());
+      W0 = hw.W;
+      const p = hw.p;
+      p.room.host('Ana');
+      for (let t = 0; t < 10000 && !(p.net.health.probes >= 1); t += 100) { hw.W.run(100); await micro(); }
+      expect(p.net.health.probes === 1, 'sondagem não começou');
+      p.room.leave();
+      sock.mode = 'slow'; sock.openMs = 6000; // the next room connects, slowly
+      p.room.host('Ana');
+      await runAsync(hw.W, 5000);
+      expect(p.net.health.state !== 'sleeping', 'sondagem da sala anterior caiu na nova: ' + p.net.health.state + ' (' + p.net.health.detail + ')');
+      await runAsync(hw.W, 5000);
+      expect(p.net.status === 'joined', 'sala nova não entrou: ' + p.net.status);
+      out.push('sondagem atrasada da sala anterior → ignorada');
+    }
+    return out.join('; ');
+  });
+
   async function run(env) {
     const results = { passed: 0, failed: 0, details: [] };
     // rules for direct checks (same source, its own window).

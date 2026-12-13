@@ -1,6 +1,7 @@
 // scene.js — renderer, camera, lights and the on-demand render loop (ES module).
 //
-// Owns: WebGLRenderer (DPR = min(devicePixelRatio, 2), NeutralToneMapping),
+// Owns: WebGLRenderer (DPR = min(devicePixelRatio, cap); cap 2 by default,
+// lowered by view3d's adaptive DPR through setMaxDpr), NeutralToneMapping,
 // the PerspectiveCamera (posed by the rig of camera.js: preset/elevation/
 // azimuth/zoom chosen by the player + gyro on top; zoom 1 = whole board across
 // the width inside the free band between the UI bars), light v2 (RoomEnvironment at 0.5,
@@ -14,7 +15,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createRig, FIT, LIMITS, PRESETS } from './camera.js?v=f3a';
+import { createRig, FIT, LIMITS, PRESETS } from './camera.js?v=f4a';
 
 // Kept for the bench / console (the numbers now live in camera.js).
 export const CAMERA = Object.freeze({
@@ -31,7 +32,7 @@ export const LIGHT = Object.freeze({
 });
 
 export const BACKGROUND = 0x23262d;
-const MAX_DPR = 2;
+export const MAX_DPR = 2;
 
 export function createStage(canvas, hooks = {}) {
   let renderer;
@@ -59,6 +60,7 @@ export function createStage(canvas, hooks = {}) {
   let disposed = false;
   let rafPending = false;
   let rafId = 0;
+  let maxDpr = MAX_DPR;        // F4: adaptive DPR cap (view3d), never above MAX_DPR
   const stats = { frames: 0, lost: 0, restored: 0, renderMs: 0, lastRenderMs: 0 };   // renderMs: CPU time inside render(), summed
 
   // ---------------------------------------------------------------- scene
@@ -152,7 +154,7 @@ export function createStage(canvas, hooks = {}) {
     if (disposed) return;
     const { W, H } = measure();
     if (!W || !H) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     if (W !== view.W || H !== view.H || dpr !== view.dpr) {
       renderer.setPixelRatio(dpr);
       renderer.setSize(W, H, false);
@@ -194,6 +196,15 @@ export function createStage(canvas, hooks = {}) {
     };
     const nearZ = view.orientation === 'b' ? -3.5 : 3.5;
     view.px = { center: sizeAt(0.5, 0.5), near: sizeAt(0.5, nearZ), far: sizeAt(0.5, -nearZ) };
+  }
+
+  // F4: caps the pixel ratio (2 -> 1.5 -> 1.25). Resizes the drawing buffer
+  // at once (call it right before a render: a resized buffer starts blank).
+  function setMaxDpr(v) {
+    const n = Number(v);
+    maxDpr = isFinite(n) && n > 0 ? Math.min(MAX_DPR, Math.max(0.5, n)) : MAX_DPR;
+    fit();
+    return view.dpr;
   }
 
   function setOrientation(color) {
@@ -290,7 +301,9 @@ export function createStage(canvas, hooks = {}) {
     get scene() { return scene; },
     get lost() { return lost; },
     get visible() { return visible; },
-    buildScene, requestRender, setVisible, fit, updateCamera, measureSquares, setOrientation, setInsets, setTilt,
+    get maxDpr() { return maxDpr; },
+    get rafPending() { return rafPending; },
+    buildScene, requestRender, setVisible, fit, updateCamera, measureSquares, setOrientation, setInsets, setTilt, setMaxDpr,
     project, dispose,
   };
 }

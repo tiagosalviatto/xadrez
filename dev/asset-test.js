@@ -27,8 +27,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { sets, boards } from '../src/sets/registry.js?v=f3a';
-import { loadGlb, CLASSICO_BYTES } from '../src/sets/classico.js?v=f3a';
+import { sets, boards } from '../src/sets/registry.js?v=f4a';
+import { loadGlb, CLASSICO_BYTES } from '../src/sets/classico.js?v=f4a';
 
 const T = window.__assetTest;
 const hud = document.getElementById('hud');

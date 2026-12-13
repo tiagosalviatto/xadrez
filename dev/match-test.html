@@ -33,14 +33,14 @@
     <p>protocolo da partida (src/match.js) e regras (src/rules.js) sem rede · resultado também em window.__matchTest</p>
     <ul id="list"></ul>
   </main>
-  <script src="match-test.js?v=f3a"></script>
+  <script src="match-test.js?v=f4a"></script>
   <script type="module">
     import { Chess } from '../vendor/chess-1.4.0.js';
     const list = document.getElementById('list');
     const text = (u) => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.text(); });
     try {
       const files = ['rules', 'match', 'config', 'store', 'history', 'net', 'room'];
-      const src = await Promise.all(files.map(f => text('../src/' + f + '.js?v=f3a')));
+      const src = await Promise.all(files.map(f => text('../src/' + f + '.js?v=f4a')));
       const env = {};
       files.forEach((f, i) => { env[f + 'Src'] = src[i]; });
       const only = new URLSearchParams(location.search).get('only'); // e.g. ?only=2 (scenarios starting with "2")

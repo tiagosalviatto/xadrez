@@ -800,3 +800,85 @@ body.lobby-wait #board { opacity: 0; }
   .car-sub:empty { display: none; }
   .lrow .btn.small { padding: 6px; font-size: 12px; white-space: nowrap; }
 }
+
+/* -- F4 ----------------------------------------------------------------------- */
+
+/* Menu footer: version (5 taps = diagnostics) + credits link. */
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; }
+.credits {
+  display: inline-block;
+  padding: 10px 14px;
+  color: var(--muted);
+  font: 700 12px var(--font);
+  letter-spacing: 0.12em;
+  text-decoration: none;
+  border-bottom: 1px dotted transparent;
+}
+.credits:active { color: var(--accent); }
+
+/* Buttons with an icon (AJUSTES). */
+.btn.icobtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.lrow .btn.icobtn { width: auto; }
+.ico.gear path, .ico.gear circle { fill: none; stroke: currentColor; }
+.ico.gear .teeth { stroke-width: 3; stroke-linecap: butt; }
+
+/* AJUSTES panel: one row per setting (label + two-option switch). */
+.overlay.ajustes { z-index: 12; }
+.ajustes .box { gap: 10px; max-height: calc(100dvh - 48px); overflow-y: auto; }
+.aj-row { display: flex; flex-direction: column; gap: 5px; text-align: left; }
+.aj-row > small { color: var(--faint); font-size: 11px; letter-spacing: 0.16em; font-weight: 700; }
+.aj-row .seg-btn { min-height: 44px; font-size: 12px; }
+.aj-sub { color: var(--faint); font-size: 11px; }
+.aj-sub:empty { display: none; }
+.ajustes .btn.primary { margin-top: 4px; }
+
+/* Captured pieces (F4): a thin strip just outside each game bar, over the
+   empty space above / below the board. Never takes a tap. Its height is
+   fixed (also when empty) and added to the board's insets, so nothing moves
+   when the first capture shows up. */
+.gcap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 26px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "Apple Symbols", var(--font);
+  font-size: 20px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.gtop .gcap { top: 100%; }
+.gbottom .gcap { bottom: 100%; }
+.gcap .cg { display: inline-flex; }
+.gcap .cg i { font-style: normal; display: inline-block; width: 0.55em; overflow: visible; }
+.gcap .cg i:last-child { width: auto; }
+/* White pieces: light glyphs on the dark background; black pieces: dark
+   glyphs on a light pill (an outline/stroke depends too much on the font). */
+.gcap .cg { padding: 2px 3px 1px; border-radius: 6px; }
+.gcap.cw .cg { color: #f2f3f6; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+.gcap.cb .cg { color: #0b0c0f; background: rgba(205, 210, 219, 0.9); }
+.gcap .adv {
+  margin-left: 2px;
+  color: var(--text);
+  font: 800 13px var(--font);
+  letter-spacing: 0.04em;
+  text-shadow: none;
+}
+@media (max-width: 380px) {
+  .gcap { padding: 0 10px; gap: 4px; font-size: 18px; }
+}
+
+/* MOVIMENTO REDUZIDO: LIGADO in AJUSTES (html.rm) = the same as the
+   system's prefers-reduced-motion blocks above. */
+html.rm .turn.mine { animation: turn-fade 300ms ease-out both; }
+html.rm .turn.mine::before, html.rm .turn.mine::after { display: none; }
+html.rm .ghint.on { animation: turn-fade 200ms ease-out forwards; }
+html.rm .ghint { transform: translateX(-50%); }
+html.rm .intro-row i { animation: turn-fade 200ms ease-out both; animation-delay: 0s; }
+html.rm .intro-board { animation: turn-fade 200ms ease-out both; }
+html.rm .lpanel { animation: turn-fade 200ms ease-out both; }

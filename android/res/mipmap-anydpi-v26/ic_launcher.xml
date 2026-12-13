@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive launcher icon (Android 8+): a white chess knight on a dark background.
-     monochrome = the same artwork, tinted by the system for themed icons (Android 13+). -->
+<!-- Adaptive launcher icon (Android 8+): a gold chess knight (our own drawing, see
+     tools/make-icons.ps1) on the game's dark background with a faint checkerboard.
+     monochrome = the knight's alpha, tinted by the system for themed icons (Android 13+). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_bg" />
+    <background android:drawable="@mipmap/ic_launcher_bg" />
     <foreground android:drawable="@mipmap/ic_launcher_fg" />
     <monochrome android:drawable="@mipmap/ic_launcher_fg" />
 </adaptive-icon>

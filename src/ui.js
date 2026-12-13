@@ -35,6 +35,14 @@
   // move that checks or mates plays view3d.playCheck / playMate, and the end
   // card waits for the mate. Every view/registry call is guarded: an older
   // view or no registry leaves the lobby working with what exists.
+  //
+  // F4: the AJUSTES panel (#ajustes: animation speed, reduced motion, sound,
+  // vibration; remembered on this phone and applied at boot), the CRÉDITOS
+  // link on the menu, the captured pieces + material (+N) beside each game
+  // bar (ns.match.material, from the move list), "servidor dormindo" on SALA
+  // / CONVITE (ns.net.health). The shader prewarm is the view's own (idle
+  // time, and a cold ceremony warms what it shows first): the UI only reports
+  // view3d.isWarm() in ?diag.
 
   const $ = (id) => document.getElementById(id);
   const ua = navigator.userAgent;
@@ -390,6 +398,7 @@
   function back() {
     if (diagOpen) { openDiag(false); return true; }
     if (dlgOpen()) { closeDlg(); return true; }
+    if (ajOpen) { closeSettings(); return true; }
     if (histOpen) { closeHist(); return true; }
     switch (screen) {
       case 'nome':
@@ -486,8 +495,11 @@
     setText('sala-url', mp.url.replace(/^https?:\/\//, ''));
 
     let err = '', status = '', cls = 'status ok blink';
+    const sv = mp.error === 'supabase' ? null : serverTrouble(); // F4
     if (mp.error === 'supabase') {
       err = 'SUPABASE NÃO CONFIGURADO — preencha src/config.js. O QR e o convite por NFC continuam funcionando para teste.';
+    } else if (sv) {
+      err = sv;
     } else if (mp.error) {
       err = 'sem conexão com o servidor: ' + mp.error;
     } else if (net.status === 'joined') {
@@ -499,6 +511,7 @@
     if (mp.verRejects) status += (status ? ' ' : '') + '(um aparelho com versão diferente tentou entrar: recarreguem a página)';
     setText('sala-err', err);
     toggle('sala-err', !!err);
+    toggle('sala-retry', !!sv);
     setText('sala-status', status);
     setClass('sala-status', cls);
 
@@ -527,6 +540,7 @@
     toggle('conv-ask', !mp && !pr);
     toggle('conv-wait', !!mp || !!pr);
     if (pr) {
+      toggle('conv-retry', false);
       // F2: resume waiting for chess.js (onReady runs it).
       setText('conv-status', loadFailed ? 'o jogo não carregou: recarregue a página'
         : 'VOLTANDO À PARTIDA COM ' + savedPeer(pr).toUpperCase() + '… carregando o jogo');
@@ -545,7 +559,10 @@
     setText('conv-load', ld);
     let msg, cls = 'status ok';
     const waited = ns.room.waitingForHost();
+    const sv = mp.error === 'supabase' || mp.error === 'version' ? null : serverTrouble(); // F4
+    toggle('conv-retry', !!sv);
     if (mp.error === 'supabase') { msg = 'SUPABASE NÃO CONFIGURADO — preencha src/config.js'; cls = 'status bad'; }
+    else if (sv) { msg = sv; cls = 'status bad'; }
     else if (mp.error === 'version') { msg = 'versão diferente da do anfitrião: recarreguem a página nos dois celulares'; cls = 'status bad'; }
     else if (mp.full) { msg = 'sala ocupada por outro aparelho — tentando de novo…'; cls = 'status warn'; }
     else if (mp.error) { msg = 'sem conexão com o servidor: ' + mp.error; cls = 'status bad'; }
@@ -554,6 +571,27 @@
     else { msg = 'chamando o anfitrião…'; cls = 'status ok blink'; }
     setText('conv-status', msg);
     setClass('conv-status', cls);
+  }
+
+  // F4: "servidor dormindo". ns.net.health (src/net.js probe()) after a few
+  // sockets in a row that never opened: the text for SALA / CONVITE, or null
+  // (connected, still trying, or a verdict that adds nothing: slow, unknown).
+  const SLEEPING_TEXT = 'o servidor do jogo está dormindo (fica assim depois de dias sem uso). O Tiago precisa acordá-lo no painel do Supabase; depois recarregue.';
+  function serverTrouble() {
+    const n = ns.net;
+    const h = n && n.health;
+    if (!h || n.status === 'joined') return null;
+    if (h.state === 'sleeping') return SLEEPING_TEXT;
+    if (h.state === 'offline') return 'sem conexão com a internet: confira o Wi-Fi ou os dados móveis do aparelho.';
+    if (h.state === 'network') return 'o servidor do jogo respondeu, mas a conexão com ele não abre neste aparelho: sem conexão com a internet? (rede instável ou bloqueada)';
+    return null;
+  }
+
+  function serverRetry() {
+    const n = ns.net;
+    log('TENTAR DE NOVO (servidor: ' + (n.health ? n.health.state : '-') + ')');
+    try { if (typeof n.retry === 'function') n.retry(); } catch (e) { console.error(e); }
+    update();
   }
 
   function updateConectado(mp, net) {
@@ -675,8 +713,6 @@
     const last = st && st.result && st.names ? resultLine(st) + ' · próxima: cores trocadas' : '';
     setText('c-last', last ? 'última partida: ' + last : '');
     toggle('c-last', !!last);
-
-    soundButton('c-sound', 'c-sound-text', false);
 
     // The CSS opening over the board area while there is no 3D yet (or the
     // ceremony waits a moment for the chosen set).
@@ -1017,8 +1053,12 @@
     if (st && st.phase === 'playing') { assembleDue = false; return; }
     if (performance.now() - assembleSince > ASSEMBLY_LATE_MS) { assembleDue = false; log('cerimônia pulada (o 3D chegou tarde)'); return; }
     if (!v || viewState !== 'ok' || !lobbyShown || assembleWaiting()) return;
+    if (typeof v.playAssembly !== 'function') { assembleDue = false; log('cerimônia: vista sem playAssembly'); return; }
+    // F4: no wait for view3d.prewarmAll() here. The view warms in idle time
+    // and, if the ceremony comes cold, warms only what it shows before its
+    // first frame; waiting for the whole prewarm (cap 1.5 s) made the two
+    // phones start up to ~2.8 s apart on the PC (F3 asks <= 2.5 s).
     assembleDue = false;
-    if (typeof v.playAssembly !== 'function') { log('cerimônia: vista sem playAssembly'); return; }
     syncLook(); // the sets that will assemble
     assembling = true;
     assembleCount++;
@@ -1050,7 +1090,10 @@
     if (!a || typeof a.play !== 'function') return false;
     try { return !!a.play(name, setId); } catch (e) { console.error(e); return false; }
   }
+  // Game vibrations (capture, check, mate, the opponent's move...): only with
+  // VIBRAÇÃO on (AJUSTES). The ?dev VIBRAR test ignores it.
   function buzz(pattern) {
+    if (!prefs.vib) return false;
     try { return ns.native.vibrate(pattern); } catch (e) { return false; }
   }
   function fxSet(e) {
@@ -1074,24 +1117,106 @@
     }
   }
 
-  // Sound buttons (lobby and menu ⋯): speaker with waves (on) or a cross.
-  function soundButton(btnId, textId, long) {
-    const a = ns.audio;
-    const off = !a || a.muted;
-    $(btnId).classList.toggle('off', off);
-    $(btnId).disabled = !a;
-    setText(textId, long ? (off ? 'SOM: DESLIGADO' : 'SOM: LIGADO') : 'SOM');
-    $(btnId).setAttribute('aria-label', off ? 'som desligado: tocar para ligar' : 'som ligado: tocar para desligar');
+  // -- AJUSTES (F4) ------------------------------------------------------------------
+  // One panel (#ajustes) opened from the menu, the lobby and the game's ⋯.
+  // Remembered on this phone (ns.store, 'xadrez-' prefix): 'anim'
+  // (normal|rapida -> view3d.setSpeed 1 / 0.5), 'movimento' (sistema|ligado
+  // -> view3d.setReducedMotion null / true, plus html.rm for the CSS
+  // animations), 'vibracao' (1|0, buzz()); the sound is ns.audio's own
+  // setting ('xadrez-som', audio.mute). Applied at boot (the view's part once
+  // src/bridge.js has loaded, again after mount) and on every change.
+
+  const ANIM_KEY = 'anim';
+  const RM_KEY = 'movimento';
+  const VIB_KEY = 'vibracao';
+  const prefs = {
+    anim: ns.store.get(ANIM_KEY, 'normal') === 'rapida' ? 'rapida' : 'normal',
+    rm: ns.store.get(RM_KEY, 'sistema') === 'ligado' ? 'ligado' : 'sistema',
+    vib: ns.store.get(VIB_KEY, '1') !== '0'
+  };
+  let ajOpen = false;
+  let viewPrefsNote = '';  // what the view accepted (diagnostics)
+
+  function systemReduced() {
+    try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+  }
+  function reducedNow() { return prefs.rm === 'ligado' || systemReduced(); }
+
+  // Vibration row only where it can vibrate: the APK, or a browser with
+  // navigator.vibrate (Android Chrome; never the iPhone).
+  function canVibrate() {
+    return !!(ns.native && (ns.native.inApp || ns.native.available)) || typeof navigator.vibrate === 'function';
   }
 
-  function soundClick() {
-    const a = ns.audio;
-    if (!a) return;
-    a.unlock(); // inside the tap
-    a.mute(!a.muted);
-    if (!a.muted) sound('ui', mySet);
-    if (screen === 'jogo') toast(a.muted ? 'SOM DESLIGADO' : 'SOM LIGADO');
+  function applyPrefs() {
+    document.documentElement.classList.toggle('rm', prefs.rm === 'ligado');
+    const v = V();
+    if (!v) return;
+    const notes = [];
+    try {
+      if (typeof v.setSpeed === 'function') { v.setSpeed(prefs.anim === 'rapida' ? 0.5 : 1); notes.push('velocidade ' + (prefs.anim === 'rapida' ? '0,5' : '1')); }
+      else notes.push('vista sem setSpeed');
+    } catch (e) { console.error(e); }
+    try {
+      if (typeof v.setReducedMotion === 'function') { v.setReducedMotion(prefs.rm === 'ligado' ? true : null); notes.push('mov. reduzido ' + (prefs.rm === 'ligado' ? 'ligado' : 'do sistema')); }
+      else notes.push('vista sem setReducedMotion');
+    } catch (e) { console.error(e); }
+    viewPrefsNote = notes.join(' · ');
+  }
+
+  function openSettings() {
+    if (!ajOpen) log('AJUSTES aberto');
+    ajOpen = true;
+    sheetOpen = false;
+    toggle('ajustes', true);
+    renderSettings();
     update();
+  }
+
+  function closeSettings() {
+    ajOpen = false;
+    toggle('ajustes', false);
+    update();
+  }
+
+  function renderSettings() {
+    const a = ns.audio;
+    const cur = { anim: prefs.anim, movimento: prefs.rm, som: a && !a.muted ? '1' : '0', vibracao: prefs.vib ? '1' : '0' };
+    document.querySelectorAll('#ajustes [data-aj]').forEach((b) => {
+      b.setAttribute('aria-checked', String(cur[b.dataset.aj] === b.dataset.v));
+      if (b.dataset.aj === 'som') b.disabled = !a;
+    });
+    toggle('aj-vib', canVibrate());
+    setText('aj-rm-sub', prefs.rm === 'sistema'
+      ? 'no aparelho agora: ' + (systemReduced() ? 'ligado' : 'desligado')
+      : 'animações viram um deslize curto; sem pulos nem confete');
+    setText('aj-ver', 'v' + ns.config.VERSION);
+  }
+
+  function settingClick(key, val) {
+    if (key === 'anim') {
+      prefs.anim = val === 'rapida' ? 'rapida' : 'normal';
+      ns.store.set(ANIM_KEY, prefs.anim);
+    } else if (key === 'movimento') {
+      prefs.rm = val === 'ligado' ? 'ligado' : 'sistema';
+      ns.store.set(RM_KEY, prefs.rm);
+    } else if (key === 'vibracao') {
+      prefs.vib = val !== '0';
+      ns.store.set(VIB_KEY, prefs.vib ? '1' : '0');
+      if (prefs.vib) buzz(40); // feedback, inside the tap
+    } else if (key === 'som') {
+      const a = ns.audio;
+      if (!a) return;
+      a.unlock(); // inside the tap
+      a.mute(val === '0');
+      if (!a.muted) sound('ui', mySet);
+    } else return;
+    applyPrefs();
+    if (key !== 'som') {
+      log('AJUSTES: ' + key + ' → ' + val + (viewPrefsNote ? ' (' + viewPrefsNote + ')' : ''));
+      sound('ui', mySet);
+    }
+    renderSettings();
   }
 
   // -- Game (F1): 3D view + ns.match ------------------------------------------
@@ -1184,10 +1309,12 @@
     if (SR() && typeof SR().onChange === 'function') { try { SR().onChange(soon); } catch (e) { console.error(e); } }
     if (BR() && typeof BR().onChange === 'function') { try { BR().onChange(soon); } catch (e) { console.error(e); } }
     if (typeof v.onViewChange === 'function') v.onViewChange(onViewChange);
+    applyPrefs(); // F4: AJUSTES (speed, reduced motion) before anything animates
     try { if (typeof v.getPreset === 'function' && PRESET_NAME[v.getPreset()]) viewPreset = v.getPreset(); } catch (e) { /* default */ }
     v.mount($('board')).then(() => {
       viewState = 'ok';
-      log('vista 3D montada');
+      applyPrefs(); // again: a view may only take them once mounted
+      log('vista 3D montada' + (viewPrefsNote ? ' (' + viewPrefsNote + ')' : ''));
       if (screen === 'jogo') { setInsetsNow(); applyView(); }
       if (screen === 'conectado') { lobbyShown = false; setInsetsNow(); }
       update();
@@ -1249,8 +1376,9 @@
       top = t.offsetTop + t.offsetHeight;
       bottom = H - p.offsetTop;
     } else {
-      top = $('g-top').getBoundingClientRect().bottom;
-      bottom = H - $('g-bottom').getBoundingClientRect().top;
+      // F4: plus the captured-pieces strips (fixed height, even when empty).
+      top = $('g-top').getBoundingClientRect().bottom + ($('g-cap-peer').offsetHeight || 0);
+      bottom = H - $('g-bottom').getBoundingClientRect().top + ($('g-cap-me').offsetHeight || 0);
     }
     if (top > 0 && bottom > 0) v.setInsets({ top: Math.round(top), bottom: Math.round(bottom) });
   }
@@ -1326,6 +1454,7 @@
     }
     log('partida começou: eu de ' + colorName(e.myColor).toLowerCase());
     if (histOpen) closeHist(); // the partner's PRONTO started it while the history was open
+    if (ajOpen) closeSettings();
     // White moves first: the turn pulse plays once the board is on screen.
     const st = mst();
     startPulseGid = e.myColor === 'w' && st ? st.gid : null;
@@ -1344,7 +1473,7 @@
     const st = mst();
     return !!(v && typeof v.playTurnPulse === 'function' && screen === 'jogo' && viewState === 'ok' && !document.hidden &&
       st && st.phase === 'playing' && !st.result && st.game && st.game.turn() === st.myColor &&
-      !promo && !sheetOpen && !dlgOpen() && !histOpen && !lostShown);
+      !promo && !sheetOpen && !dlgOpen() && !histOpen && !ajOpen && !lostShown);
   }
 
   function firePulse() {
@@ -1465,7 +1594,7 @@
     hl.lastMove = { from: info.from, to: info.to };
     hl.check = st && st.game && st.game.inCheck() ? st.game.kingSquare(st.game.turn()) : null;
     pushHighlights();
-    if (e.by === 'peer') ns.native.vibrate(30);
+    if (e.by === 'peer') buzz(30);
     // F3: check / mate, read now (the game may move on before the animation
     // lands). The king in check is the side to move after this move.
     const g = st && st.game;
@@ -1604,7 +1733,7 @@
   function onBoardTap(t) {
     if (screen !== 'jogo') { lastTap = { ignored: 'fora da partida' }; return; } // lobby: the ceremony skips on pointerdown
     noteBoardTouch(t);
-    if (promo || sheetOpen || dlgOpen() || histOpen) { lastTap = { ignored: 'tela/diálogo' }; return; }
+    if (promo || sheetOpen || dlgOpen() || histOpen || ajOpen) { lastTap = { ignored: 'tela/diálogo' }; return; }
     const v = V();
     if (animating > 0 && v) { v.skipAnimation(); skipAt = performance.now(); lastTap = { ignored: 'animação pulada' }; return; }
     // The turn pulse never holds a tap back: it just ends.
@@ -1944,6 +2073,7 @@
     setText('g-peer-color', colorName(peer));
     setText('g-me', names[my] || mp.name || '?');
     setText('g-me-color', colorName(my) + ' · VOCÊ');
+    updateCaptures(st);
 
     // Connection dot.
     const sil = net.peerSilence();
@@ -1986,7 +2116,6 @@
       $('m-tilt').disabled = !tiltState;
       setText('m-tilt', tiltLabel(tiltState));
       toggle('m-recal', !!(tiltState && tiltState.listening));
-      soundButton('m-sound', 'm-sound-text', true);
       setText('m-leave', playing ? 'SAIR DA PARTIDA' : 'VOLTAR À SALA');
       setText('m-note', !playing ? '' : st.drawOffer && st.drawOffer.from === 'me'
         ? 'empate oferecido: esperando ' + pName
@@ -2075,6 +2204,67 @@
       toggle('l-invite', invitingInGame);
       if (invitingInGame) drawLostQr(mp);
     }
+  }
+
+  // -- Captured pieces (F4) ------------------------------------------------------------
+  // ns.match.material(moves): what each side captured + the material balance,
+  // from the move list (so it is the same after a resume or an st). Mine go
+  // above the bottom bar, the partner's under the top bar, as small chess
+  // glyphs grouped by type (pawns first), the leader's strip ending in +N.
+  // Redrawn when the ply changes, once the move's animation has landed (the
+  // piece leaves the board, then shows up in the strip).
+
+  const CAP_ORDER = ['p', 'n', 'b', 'r', 'q'];
+  const CAP_GLYPH = { p: '\u265F', n: '\u265E', b: '\u265D', r: '\u265C', q: '\u265B' }; // filled glyphs, tinted by CSS
+  const VS15 = '\uFE0E'; // text presentation: iOS draws U+265F as an emoji otherwise
+  let capKey = '';
+  let capInfo = null;
+
+  function updateCaptures(st) {
+    const g = st.game;
+    const key = (st.gid || '') + ':' + g.ply() + ':' + st.myColor;
+    if (key === capKey) return;
+    if (animating > 0 && capKey.split(':')[0] === String(st.gid || '')) return; // after the landing
+    capKey = key;
+    let m = null;
+    try { m = ns.match && typeof ns.match.material === 'function' ? ns.match.material(g.moves()) : null; } catch (e) { console.error(e); m = null; }
+    capInfo = m;
+    const my = st.myColor;
+    const peer = other(my);
+    const adv = m ? (my === 'w' ? m.adv : -m.adv) : 0;
+    fillCap('g-cap-me', m ? m[my] : null, peer, adv > 0 ? adv : 0);
+    fillCap('g-cap-peer', m ? m[peer] : null, my, adv < 0 ? -adv : 0);
+  }
+
+  // caps {p, n, b, r, q} captured by one player; `color` = the color of those
+  // pieces (the other player's); plus = material lead to show (0 = none).
+  function fillCap(id, caps, color, plus) {
+    const el = $(id);
+    el.textContent = '';
+    el.className = 'gcap c' + color;
+    const words = [];
+    if (caps) {
+      for (const t of CAP_ORDER) {
+        const n = Math.max(0, Math.min(16, caps[t] | 0));
+        if (!n) continue;
+        const grp = document.createElement('span');
+        grp.className = 'cg';
+        for (let i = 0; i < n; i++) {
+          const ic = document.createElement('i');
+          ic.textContent = CAP_GLYPH[t] + VS15;
+          grp.appendChild(ic);
+        }
+        el.appendChild(grp);
+        words.push(n + ' ' + (n > 1 ? { p: 'peões', n: 'cavalos', b: 'bispos', r: 'torres', q: 'damas' } : { p: 'peão', n: 'cavalo', b: 'bispo', r: 'torre', q: 'dama' })[t]);
+      }
+    }
+    if (plus > 0) {
+      const b = document.createElement('b');
+      b.className = 'adv';
+      b.textContent = '+' + plus;
+      el.appendChild(b);
+    }
+    el.dataset.text = words.join(', ') + (plus > 0 ? ' (+' + plus + ')' : '');
   }
 
   // Seconds of connection lost: the larger of ns.match.lostFor() (on a
@@ -2443,6 +2633,19 @@
     if (diagOpen) updateDiag();
   }
 
+  // F4: the 3D view's own pixel ratio (adaptive: 2 -> 1.5 -> 1.25).
+  function renderDpr() {
+    const v = V();
+    try { return v && typeof v.getDpr === 'function' ? ' (3D ' + v.getDpr() + ')' : ''; } catch (e) { return ''; }
+  }
+
+  function warmText() {
+    const v = V();
+    let w = '-';
+    try { if (v && typeof v.isWarm === 'function') w = v.isWarm() ? 'sim' : 'não'; } catch (e) { w = 'erro'; }
+    return w;
+  }
+
   function secsAgo(ms) { return ms ? ((Date.now() - ms) / 1000).toFixed(1) + ' s' : '-'; }
 
   function liveText() {
@@ -2503,6 +2706,13 @@
       ' · ld ' + loadedPct(neededSets()) + ' · outro ' + (mpx && mpx.peer ? (mpx.peer.set || '-') + '/' + (mpx.peer.ld == null ? '-' : mpx.peer.ld) : '-') +
       ' · vista ' + (lookSets || '-') + ' + ' + (lookBoard || '-') + ' · cerimônia ' + (assembling ? 'TOCANDO' : assembleDue ? 'pendente' : assembleCount + 'x'));
     if (ns.audio && typeof ns.audio.state === 'function') { try { lines.push('som: ' + JSON.stringify(ns.audio.state())); } catch (e) { /* optional */ } }
+    // F4
+    lines.push('ajustes: animação ' + prefs.anim + ' · mov. reduzido ' + prefs.rm + (systemReduced() ? ' (sistema: ligado)' : '') +
+      ' · vibração ' + (prefs.vib ? 'ligada' : 'desligada') + (canVibrate() ? '' : ' (sem vibração)') + (viewPrefsNote ? ' · vista: ' + viewPrefsNote : '') +
+      ' · aquecida ' + warmText());
+    const hh = ns.net.health;
+    if (hh) lines.push('servidor: ' + hh.state + (hh.detail ? ' (' + hh.detail + ')' : '') + ' · sockets sem abrir ' + hh.openFails + ' · sondagens ' + hh.probes);
+    if (capInfo) lines.push('capturas: brancas ' + JSON.stringify(capInfo.w) + ' · pretas ' + JSON.stringify(capInfo.b) + ' · material ' + capInfo.adv);
     const tilt = ns.ready && ns.view3d ? ns.view3d.tilt.state() : null;
     lines.push('3D: ' + (ns.ready ? 'carregado' + (ns.loadMs != null ? ' em ' + ns.loadMs + ' ms' : '') : (loadFailed ? 'FALHOU' : 'carregando')) +
       ' · vista ' + viewState + (viewErr ? ' (' + viewErr + ')' : '') + ' · animando ' + animating +
@@ -2511,7 +2721,7 @@
     const vv = window.visualViewport;
     lines.push('tela: janela ' + window.innerWidth + 'x' + window.innerHeight +
       (vv ? ' · visualViewport ' + Math.round(vv.width) + 'x' + Math.round(vv.height) + ' +' + Math.round(vv.offsetTop) : '') +
-      ' · canvas ' + cv.clientWidth + 'x' + cv.clientHeight + ' · dpr ' + (window.devicePixelRatio || 1) +
+      ' · canvas ' + cv.clientWidth + 'x' + cv.clientHeight + ' · dpr ' + (window.devicePixelRatio || 1) + renderDpr() +
       ' · visão ' + viewPreset);
     if (tapLog.length) lines.push('toques (mais novo primeiro):\n  ' + tapLog.slice(-8).reverse().join('\n  '));
     return lines.join('\n');
@@ -2574,6 +2784,7 @@
   // -- Setup ----------------------------------------------------------------
 
   function init() {
+    applyPrefs(); // F4: html.rm now; the view's part in onReady
     const appVer = ns.native.version();
     $('ver').textContent = 'v' + ns.config.VERSION + (appVer ? ' · app ' + appVer : '');
     $('ver').addEventListener('click', versionTap);
@@ -2607,8 +2818,16 @@
     $('c-board').querySelector('.car-mid').addEventListener('click', () => { if (boardStat(myBoard).state === 'error') retryLoad('tabuleiro', myBoard); });
     $('c-mix-dele').addEventListener('click', () => setMix('dele'));
     $('c-mix-meu').addEventListener('click', () => setMix('meu'));
-    $('c-sound').addEventListener('click', soundClick);
-    $('m-sound').addEventListener('click', soundClick);
+    // F4: AJUSTES (menu, lobby, game ⋯) and its switches.
+    $('b-settings').addEventListener('click', openSettings);
+    $('c-settings').addEventListener('click', openSettings);
+    $('m-settings').addEventListener('click', () => { sheetOpen = false; openSettings(); });
+    $('aj-close').addEventListener('click', closeSettings);
+    $('ajustes').addEventListener('click', (e) => { if (e.target === $('ajustes')) closeSettings(); });
+    document.querySelectorAll('#ajustes [data-aj]').forEach((b) => b.addEventListener('click', () => settingClick(b.dataset.aj, b.dataset.v)));
+    $('b-credits').addEventListener('click', () => log('CRÉDITOS'));
+    $('sala-retry').addEventListener('click', serverRetry);
+    $('conv-retry').addEventListener('click', serverRetry);
     // A touch anywhere skips the ceremony (PRONTO etc. still work).
     window.addEventListener('pointerdown', () => {
       if (assembling && V()) { V().skipAnimation(); log('cerimônia pulada por toque'); }
@@ -2794,7 +3013,14 @@
       setMix(m) { setMix(m); return mix; },
       fx() { return fxLog.slice(); },
       audio() { return ns.audio && ns.audio.state ? ns.audio.state() : null; },
-      animating() { return animating; }
+      animating() { return animating; },
+      // F4
+      settings() { return { anim: prefs.anim, rm: prefs.rm, vib: prefs.vib, muted: ns.audio ? !!ns.audio.muted : null, open: ajOpen, vibRow: !$('aj-vib').classList.contains('hidden'), html: document.documentElement.classList.contains('rm'), view: viewPrefsNote }; },
+      setting(key, val) { settingClick(key, val); return this.settings(); },
+      openSettings() { openSettings(); return true; },
+      captures() { return { me: $('g-cap-me').dataset.text || '', peer: $('g-cap-peer').dataset.text || '', meCls: $('g-cap-me').className, peerCls: $('g-cap-peer').className, meGlyphs: $('g-cap-me').querySelectorAll('i').length, peerGlyphs: $('g-cap-peer').querySelectorAll('i').length, meAdv: ($('g-cap-me').querySelector('.adv') || {}).textContent || '', peerAdv: ($('g-cap-peer').querySelector('.adv') || {}).textContent || '', info: capInfo }; },
+      warm() { return { warm: warmText(), assembleDue }; },
+      server() { return Object.assign({}, ns.net.health || {}, { text: serverTrouble(), net: ns.net.status }); }
     };
     log('?dev: window.Xadrez.debug ligado');
   }

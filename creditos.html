@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Xadrez 3D · créditos</title>
+  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#0f1115">
+  <!-- Static credits page (F4). Same look as styles.css (colours, font,
+       buttons), copied here on purpose: no game CSS/JS, no ?v= to keep in
+       sync. Same content as CREDITS.md; keep both in step. Works without JS. -->
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --line: #2a2f3a;
+      --text: #eef0f4;
+      --muted: #9aa1ad;
+      --faint: #626a78;
+      --accent: #f2c14e;
+      --accent-ink: #1a1405;
+      --radius: 14px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+    }
+    main {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    header { text-align: center; margin: 8px 0 6px; }
+    .logo { font-size: 48px; line-height: 1; color: var(--accent); }
+    h1 { margin: 6px 0 4px; font-size: 28px; letter-spacing: 0.08em; font-weight: 800; }
+    h2 {
+      margin: 14px 0 0;
+      color: var(--faint);
+      font-size: 13px;
+      letter-spacing: 0.18em;
+      font-weight: 700;
+    }
+    p { margin: 0; line-height: 1.45; }
+    .sub { color: var(--muted); font-size: 15px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .card h3 { margin: 0; font-size: 18px; letter-spacing: 0.02em; }
+    .card h3 small { color: var(--muted); font-weight: 600; font-size: 14px; }
+    .what { color: var(--muted); font-size: 14px; }
+    .meta { font-size: 14px; color: var(--text); }
+    .meta b { color: var(--accent); font-weight: 700; }
+    .note { font-size: 13px; color: var(--muted); }
+    a { color: var(--accent); overflow-wrap: anywhere; }
+    ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+    li + li { margin-top: 4px; }
+    details {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 0 16px;
+    }
+    summary {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-size: 15px;
+    }
+    summary::marker, summary::-webkit-details-marker { color: var(--accent); }
+    /* License texts: reflowed into paragraphs (same words, no 80-column
+       hard breaks, which wrapped badly at 393 px). */
+    .lic { margin: 0 0 14px; display: flex; flex-direction: column; gap: 8px; }
+    .lic p { font-size: 13px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+    .btn {
+      display: block;
+      width: 100%;
+      min-height: 52px;
+      padding: 14px 18px;
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      background: var(--accent);
+      color: var(--accent-ink);
+      font: 700 16px var(--font);
+      letter-spacing: 0.06em;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn:active { transform: scale(0.97); }
+    .back-top { margin-top: 4px; }
+    footer { margin-top: 10px; display: flex; flex-direction: column; gap: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="btn back-top" href="./">VOLTAR</a>
+
+    <header>
+      <div class="logo" aria-hidden="true">&#9822;</div>
+      <h1>CRÉDITOS</h1>
+      <p class="sub">o que o Xadrez 3D usa de outras pessoas, e as licenças</p>
+    </header>
+
+    <h2>BIBLIOTECAS E MODELO 3D</h2>
+
+    <section class="card">
+      <h3>three.js <small>r185</small></h3>
+      <p class="what">desenha o tabuleiro e as peças em 3D</p>
+      <p class="meta">three.js authors · licença <b>MIT</b></p>
+      <a href="https://github.com/mrdoob/three.js" rel="noopener" target="_blank">github.com/mrdoob/three.js</a>
+    </section>
+
+    <section class="card">
+      <h3>chess.js <small>1.4.0</small></h3>
+      <p class="what">regras do xadrez: lances legais, xeque, mate e empates</p>
+      <p class="meta">Jeff Hlywa · licença <b>BSD-2-Clause</b></p>
+      <a href="https://github.com/jhlywa/chess.js" rel="noopener" target="_blank">github.com/jhlywa/chess.js</a>
+    </section>
+
+    <section class="card">
+      <h3>qrcode-generator <small>1.4.4</small></h3>
+      <p class="what">o QR do convite para a sala</p>
+      <p class="meta">Kazuhiko Arase · licença <b>MIT</b></p>
+      <a href="https://github.com/kazuhikoarase/qrcode-generator" rel="noopener" target="_blank">github.com/kazuhikoarase/qrcode-generator</a>
+      <p class="note">"QR Code" é marca registrada da DENSO WAVE INCORPORATED.</p>
+    </section>
+
+    <section class="card">
+      <h3>ZzFX <small>1.4.0</small></h3>
+      <p class="what">sintetiza os sons (madeira e plástico), sem arquivos de áudio</p>
+      <p class="meta">Frank Force · licença <b>MIT</b></p>
+      <a href="https://github.com/KilledByAPixel/ZzFX" rel="noopener" target="_blank">github.com/KilledByAPixel/ZzFX</a>
+      <p class="note">Modificado: gera os sons uma vez e só os repete depois.</p>
+    </section>
+
+    <section class="card">
+      <h3>Chess Set <small>Poly Haven</small></h3>
+      <p class="what">as peças do set Clássico e o tabuleiro Mármore</p>
+      <p class="meta">Riley Queen · licença <b>CC0</b> (domínio público)</p>
+      <a href="https://polyhaven.com/a/chess_set" rel="noopener" target="_blank">polyhaven.com/a/chess_set</a>
+      <p class="note">Modificado: peças separadas, escala normalizada, texturas
+        redimensionadas, casas do Mármore recoloridas e legendas a-h/1-8.</p>
+    </section>
+
+    <h2>FEITO PARA O JOGO</h2>
+    <ul>
+      <li>O set Brinquedo, o tabuleiro Madeira, as animações e os efeitos.</li>
+      <li>O app Android e o ícone do cavalo: código próprio, sem bibliotecas.</li>
+      <li>A conexão entre os celulares, que veio do jogo Axis Invaders.</li>
+      <li>Salas e histórico: Supabase. Site: GitHub Pages.</li>
+    </ul>
+
+    <h2>TEXTOS DAS LICENÇAS</h2>
+
+    <details>
+      <summary>three.js (MIT)</summary>
+<div class="lic">
+        <p>The MIT License</p>
+        <p>Copyright © 2010-2026 three.js authors</p>
+        <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+        <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+        <p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>chess.js (BSD-2-Clause)</summary>
+<div class="lic">
+        <p>Copyright (c) 2025, Jeff Hlywa (jhlywa@gmail.com) All rights reserved.</p>
+        <p>Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:</p>
+        <p>1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.</p>
+        <p>2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.</p>
+        <p>THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>qrcode-generator (MIT)</summary>
+<div class="lic">
+        <p>The MIT License (MIT)</p>
+        <p>Copyright (c) 2009 Kazuhiko Arase</p>
+        <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+        <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+        <p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>ZzFX (MIT)</summary>
+<div class="lic">
+        <p>MIT License</p>
+        <p>Copyright (c) 2019 Frank Force</p>
+        <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+        <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+        <p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Chess Set, Poly Haven (CC0 1.0)</summary>
+<div class="lic">
+        <p>Dedicado ao domínio público pela Creative Commons CC0 1.0 Universal. Não exige atribuição nem cópia do texto; creditamos por cortesia.</p>
+      </div>
+      <p class="note" style="margin-bottom:14px"><a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noopener" target="_blank">creativecommons.org/publicdomain/zero/1.0</a></p>
+    </details>
+
+    <footer>
+      <a class="btn" href="./">VOLTAR</a>
+    </footer>
+  </main>
+  <!-- Optional (the page works without it): inside the Android app the system
+       back button calls Xadrez.back(); without it the app would close here
+       instead of returning to the game (android/README.md, "Voltar"). This
+       page never loads the game's scripts, so the stub cannot clash. -->
+  <script>
+    window.Xadrez = { back: function () { location.replace('./'); return true; } };
+  </script>
+</body>
+</html>

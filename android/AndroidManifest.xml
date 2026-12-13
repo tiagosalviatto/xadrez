@@ -3,8 +3,8 @@
 <!-- Own package: installs side by side with the axis-invaders app (com.axisinvaders.nfcbridge). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.tiagosalviatto.xadrez"
-    android:versionCode="1"
-    android:versionName="0.1">
+    android:versionCode="2"
+    android:versionName="0.5">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.NFC" />

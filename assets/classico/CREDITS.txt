@@ -41,3 +41,6 @@ tabuleiro). Mesma licenca CC0 1.0. Como regenerar: tools/README.md.
 No jogo (F3, codigo; os .glb acima nao mudam): src/sets/classico.js desenha
 as pecas so pelo lado de fora (FrontSide no lugar de doubleSided) e
 src/view/board.js desenha as legendas a-h/1-8 por cima do tabuleiro Marmore.
+
+Creditos do projeto inteiro (F4): CREDITS.md na raiz do repositorio e a pagina
+creditos.html do jogo (link CREDITOS no menu), com este asset e as bibliotecas.

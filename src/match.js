@@ -1027,6 +1027,40 @@
     return true;
   }
 
+  // -- F4: captured pieces and material ----------------------------------------
+  // Derived from the move list only (the truth), so it reads the same after a
+  // resume, an st or a reload. material(moves?) (default: the current game)
+  // -> { w: {p, n, b, r, q}, b: {...}, adv, ply } or null (no chess.js, or a
+  // list that doesn't replay). w = pieces captured BY white (black pieces),
+  // en passant included; adv = white's material on the board minus black's
+  // (p1 n3 b3 r5 q9), so a promotion counts too. The replay is cached and
+  // extended move by move while the list only grows (one game), and rebuilt
+  // when it doesn't (a new game, a shorter st).
+  const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  let matCache = null; // { moves: [uci], game, caps: {w, b} }
+
+  function emptyCaps() { return { p: 0, n: 0, b: 0, r: 0, q: 0 }; }
+
+  function material(moves) {
+    if (moves == null) moves = state.game ? state.game.moves() : [];
+    if (!Array.isArray(moves) || !ns.rules || typeof ns.Chess !== 'function') return null;
+    let c = matCache;
+    const prefix = c && c.moves.length <= moves.length && c.moves.every((u, i) => u === moves[i]);
+    if (!prefix) {
+      try { c = { moves: [], game: ns.rules.create(), caps: { w: emptyCaps(), b: emptyCaps() } }; } catch (e) { return null; }
+    }
+    for (let i = c.moves.length; i < moves.length; i++) {
+      const info = c.game.applyUci(moves[i]);
+      if (!info) { matCache = null; return null; }
+      c.moves.push(moves[i]);
+      if (info.captured && VALUE[info.captured.type] != null && info.captured.type !== 'k') c.caps[info.color][info.captured.type]++;
+    }
+    matCache = c;
+    let adv = 0;
+    for (const p of c.game.pieces()) adv += (p.color === 'w' ? 1 : -1) * (VALUE[p.type] || 0);
+    return { w: Object.assign({}, c.caps.w), b: Object.assign({}, c.caps.b), adv, ply: c.moves.length };
+  }
+
   // Debug/test view of the internals (not used by the UI).
   function debug() {
     return {
@@ -1048,6 +1082,7 @@
     state, on, setReady, play, resign, offerDraw, answerDraw, backToRoom, update,
     canPlay, canOfferDraw, debug,
     savedGame, resume, discardSaved, abandon, lostFor,
+    material, // F4: captured pieces + material balance, from the move list
     ABANDON_AFTER, DEFAULT_SET,
     startGate: null, // F3: optional () => bool, set by the UI (see gateOpen)
     rng: null // tests may set a seeded random() here

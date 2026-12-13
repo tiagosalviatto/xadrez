@@ -5,7 +5,7 @@
 // animation goes through ONE function (rebuildPieces): setPosition, setSets,
 // the WebGL context restore and dispose/mount all use it.
 //
-//   import { view3d } from './view/view3d.js?v=f3a';   // also default export
+//   import { view3d } from './view/view3d.js?v=f4a';   // also default export
 //   await view3d.mount(canvas);
 //   view3d.setSets({ w: setObj, b: setObj });           // ns.sets.load(...) results
 //   view3d.setBoard(boardDef);                          // ns.boards.load(...) result
@@ -14,6 +14,8 @@
 //   await view3d.animateMove(info);                     // MoveInfo of ns.rules
 //   view3d.playCheck('e8'); view3d.playMate('e8', 'w'); view3d.playAssembly();
 //   const off = view3d.onFx((e) => audio.play(e.type, e.set));
+//   await Promise.race([view3d.prewarmAll(), sleep(3000)]); view3d.playAssembly();   // F4
+//   view3d.setSpeed(0.5); view3d.setReducedMotion(true | false | null); view3d.getDpr();
 //
 // Pieces: SetObj.makePiece(type, color), base at y=0. Each piece is
 // root (moves on x/z) > body (lift, hop, squash, lean, tip over) > set object
@@ -33,18 +35,36 @@
 // picture (sound and vibration in sync). setSpeed(0.5) = "rápida".
 // Everything is still render-on-demand: frames only while a job, a tween, a
 // particle or a gesture is alive.
+//
+// F4 (performance):
+// - Shader / upload prewarm: every set and board the registry has loaded,
+//   their fade variants, the particles, the check disc and the highlights are
+//   compiled and DRAWN once, off-screen, while nobody watches an animation
+//   (idle time after mount / setSets / setBoard / a registry download). The
+//   first ceremony then compiles nothing. prewarmAll() -> Promise<bool>,
+//   isWarm() let the UI wait (with its own cap) before playAssembly; a
+//   ceremony asked for while still cold draws what it shows synchronously
+//   BEFORE its first frame (a pause instead of a ceremony that jumps ahead).
+// - Adaptive DPR: starts at min(devicePixelRatio, 2) (or the level this
+//   device remembered in localStorage 'xadrez-dpr'); while animating, a frame
+//   time average above 22 ms for a sustained stretch drops one level
+//   (2 -> 1.5 -> 1.25). Never goes back up during the session. ?dpr=N fixes
+//   it (test), ?dpr=auto forgets the remembered level. getDpr().
+// - setReducedMotion(true|false|null): the app's option over the system's
+//   prefers-reduced-motion (null = follow the system, live).
+// - setSpeed(0.5) also shortens the turn pulse and the selection lift.
 
 import * as THREE from 'three';
-import { createBrinquedoSet } from '../sets/brinquedo.js?v=f3a';
-import { createStage, CAMERA } from './scene.js?v=f3a';
-import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=f3a';
-import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=f3a';
-import { createAnimator, ease } from './anim.js?v=f3a';
-import { createTilt } from './tilt.js?v=f3a';
-import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=f3a';
-import { createGestures } from './gestures.js?v=f3a';
-import { profileOf, setTip } from './motion.js?v=f3a';
-import { createFx } from './fx.js?v=f3a';
+import { createBrinquedoSet } from '../sets/brinquedo.js?v=f4a';
+import { createStage, CAMERA } from './scene.js?v=f4a';
+import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=f4a';
+import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=f4a';
+import { createAnimator, ease } from './anim.js?v=f4a';
+import { createTilt } from './tilt.js?v=f4a';
+import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=f4a';
+import { createGestures } from './gestures.js?v=f4a';
+import { profileOf, setTip } from './motion.js?v=f4a';
+import { createFx } from './fx.js?v=f4a';
 
 const LIFT = 0.12;             // selected piece rises this much
 const LIFT_MS = 120;
@@ -71,8 +91,26 @@ const MAX_PIECES = 48;         // shadow instances (32 + room for promotions in 
 const BLOB_OPACITY = 0.72;
 const TYPES = 'pnbrqk';
 
-const reducedMotion = typeof matchMedia === 'function' &&
-  matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Adaptive DPR (F4).
+const DPR_STEPS = [2, 1.5, 1.25];
+const DPR_KEY = 'xadrez-dpr';
+const DPR_SLOW_MS = 22;        // average frame time above this = too slow
+const DPR_EMA_K = 0.1;         // moving-average weight of one frame
+const DPR_MIN_FRAMES = 12;     // frames before the average means anything
+const DPR_SUSTAIN = 24;        // consecutive slow-average frames before a step down
+const DPR_CLAMP_MS = 100;      // one hitch (GC, compile, tab switch) counts as 100 ms at most
+const DPR_CONFIRM = 24;        // frames measured after a step to see if it helped
+
+// Prewarm (F4).
+const WARM_DELAY_MS = 150;     // after the event that asked for it, then idle time
+const WARM_RETRY_MS = 400;     // something is animating: try again this much later
+const WARM_READY_MAX_MS = 1500;   // KHR_parallel_shader_compile: wait for the programs this long at most
+const WARM_GIVEUP_MS = 12000;  // prewarmAll() resolves false after this
+
+// Reduced motion: the system setting, live, unless the app overrides it.
+const reducedMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+let reducedOverride = null;    // null = follow the system
+let reducedMotion = !!(reducedMq && reducedMq.matches);
 
 // ---------------------------------------------------------------- state
 
@@ -123,6 +161,14 @@ function on(target, type, fn, opts) {
 }
 
 const requestRender = () => { if (stage) stage.requestRender(); };
+
+// One line in the game's ?diag panel (ns.diag, another front), if present.
+function diag(msg) {
+  try {
+    const d = window.Xadrez && window.Xadrez.diag;
+    if (d && typeof d.log === 'function') d.log('vista: ' + msg);
+  } catch (err) { /* no panel */ }
+}
 
 // ---------------------------------------------------------------- sets and boards
 
@@ -227,7 +273,11 @@ function makeRecord(type, color, square) {
   const root = new THREE.Group();
   root.add(body);
   const meshes = [];
-  vis.traverse((o) => { if (o.isMesh) meshes.push({ mesh: o, base: o.material }); });
+  vis.traverse((o) => {
+    if (!o.isMesh) return;
+    meshes.push({ mesh: o, base: o.material });
+    if (!Array.isArray(o.material) && !baseOwner.has(o.material)) baseOwner.set(o.material, set);
+  });
   const m = metricsFor(set, type);
   const rec = {
     id: nextId++, type, color, square, root, body, vis, meshes, set,
@@ -315,7 +365,7 @@ function applyLifts(instant) {
       rec.body.position.y = want;
       continue;
     }
-    rec.liftTween = animator.tween(LIFT_MS, (e) => {
+    rec.liftTween = animator.tween(LIFT_MS * speed, (e) => {
       rec.body.position.y = y0 + (want - y0) * e;
     });
   }
@@ -327,9 +377,11 @@ function applyLifts(instant) {
 // Shared clones of the set's materials, one per (kind, level), so a piece can
 // glow or fade without owning materials: 'gold' / 'red' only change the
 // emissive uniform (same shader program as the base); 'fade' is transparent
-// (one more program per material family, compiled ahead by prewarm()).
+// (one more program per material family, compiled and drawn ahead by the
+// prewarm below).
 // The clones are ours (disposed when their set goes away); the bases never.
 const tintCache = new Map();   // base material -> {gold: [], red: [], fade: []}
+const baseOwner = new Map();   // base material -> SetObj it belongs to (pruneTints keeps known sets)
 function tintMaterial(base, kind, level) {
   let entry = tintCache.get(base);
   if (!entry) { entry = {}; tintCache.set(base, entry); }
@@ -377,65 +429,361 @@ function setGlow(rec, amount) {
   setTint(rec, 'gold', amount);
 }
 
-// Drops the clones of materials no live piece uses any more (after setSets).
+// Drops the clones of materials no live piece uses any more (after setSets),
+// except those of the sets the game knows (current, default, registry): those
+// stay compiled and drawn (the prewarm), so the lobby carousel CLÁSSICO ->
+// BRINQUEDO -> CLÁSSICO compiles nothing again. Bounded: 2 sets x a few
+// materials x 28 clones.
 function pruneTints() {
   const used = new Set();
   for (const rec of live) for (const m of rec.meshes) used.add(m.base);
+  const known = new Set(knownSets());
   for (const [base, entry] of tintCache) {
-    if (used.has(base)) continue;
+    if (used.has(base) || known.has(baseOwner.get(base))) continue;
     for (const k in entry) for (const m of entry[k]) m.dispose();
     tintCache.delete(base);
-    // Disposing the clones may free the fade program: if this set comes back
-    // (lobby carousel CLÁSSICO -> BRINQUEDO -> CLÁSSICO) prewarm() must compile
-    // it again, or the first capture compiles it on its first frame (a hitch).
-    warmed.delete(base);
+    const owner = baseOwner.get(base);
+    if (owner) warmedSets.delete(owner);   // its fade program may be gone: warm it again if it comes back
+    baseOwner.delete(base);
   }
 }
 
-// Compiles, ahead of time, the shader programs an animation would otherwise
-// compile on its first frame (a visible hitch on a phone): the transparent
-// variant of each piece material (captures fade) and the particles.
-let warmed = new WeakSet();
-function prewarm() {
-  if (!stage || !world || stage.lost || !stage.scene) return;
+// ---------------------------------------------------------------- prewarm (F4)
+//
+// The first frame that uses a shader program pays for it: the link (three
+// asks for the program log on first use, a synchronous wait for the driver),
+// the geometry and texture uploads, and on some drivers (SwiftShader, some
+// mobile GPUs) a draw-time variant of the program. Measured on the headless
+// bench: the first ceremony lost 1.7 s + 1.0 s to it. So, while nobody is
+// watching an animation, everything an animation can show is compiled
+// (phase 1, all at once: cheap, the driver links in the background) and then
+// drawn once, one UNIT per idle task (phase 2) so the page stays responsive
+// in between: 'scene' (the scene as it is + particles, check disc and
+// highlights), then each known set (both colours, every type, and the fade
+// variant a capture uses), then each loaded board. A unit's frame is replaced
+// by a normal frame in the same task (the browser only presents the last
+// one). Never during an animation, a gesture or with a finger down.
+
+let warmedSets = new WeakSet();    // SetObj drawn in THIS renderer
+let warmedBoards = new WeakSet();  // BoardDef drawn in THIS renderer
+let warmedExtras = false;          // the 'scene' unit (particles, disc, highlights)
+let warmTimer = 0;
+let warmIdle = 0;
+let warmRunning = false;
+let warmPending = null;            // {units: [...], t0} between phase 1 and the last draw
+const warmWaiters = new Set();     // resolve fns of prewarmAll()
+const warmLog = [];                // {phase, ms, unit, why} (debug)
+let warmFrames = 0;                // renders done by the prewarm (outside stage.stats.frames)
+let regOff = [];                   // registry onChange unsubscribers
+
+function registry(kind) {
+  try {
+    const r = window.Xadrez && window.Xadrez[kind];
+    return r && typeof r.get === 'function' && Array.isArray(r.list) ? r : null;
+  } catch (err) { return null; }
+}
+
+function readyOf(kind) {
+  const r = registry(kind);
+  const out = [];
+  if (!r) return out;
+  for (const it of r.list) {
+    try { const v = r.get(it.id); if (v) out.push(v); } catch (err) { /* not loaded */ }
+  }
+  return out;
+}
+
+// Current sets first (they are what the ceremony shows), then the rest.
+function knownSets() {
+  const out = [];
+  for (const s of [sets.w, sets.b, fallbackSet, ...readyOf('sets')]) if (isSetObj(s) && !out.includes(s)) out.push(s);
+  return out;
+}
+
+// Same id = same build (the default Madeira and the registry's Madeira).
+function knownBoards() {
+  const out = [boardDef || defaultBoard];
+  for (const b of readyOf('boards')) {
+    if (b && typeof b.build === 'function' && !out.some((o) => o === b || (o.id && o.id === b.id))) out.push(b);
+  }
+  return out;
+}
+
+function warmTodo() {
+  return {
+    sets: knownSets().filter((s) => !warmedSets.has(s)),
+    boards: knownBoards().filter((b) => !warmedBoards.has(b)),
+    extras: !warmedExtras,
+  };
+}
+
+const todoEmpty = (t) => !t.sets.length && !t.boards.length && !t.extras;
+
+function isWarm() {
+  if (!stage || !world || stage.lost) return false;
+  return todoEmpty(warmTodo());
+}
+
+// Something on screen is moving (or a finger is down): not now.
+function warmBusy() {
+  return !!((animator && animator.busy()) || (pulse && pulse.busy()) || (particles && particles.alive) ||
+    camTween || assembling > 0 || isGesturing() || activePointers.size);
+}
+
+function settleWarmWaiters() {
+  if (!warmWaiters.size) return;
+  const ok = isWarm();
+  if (!ok && stage && !stage.lost) return;
+  for (const fn of Array.from(warmWaiters)) fn(ok);
+  warmWaiters.clear();
+}
+
+function scheduleWarm(delay = WARM_DELAY_MS) {
+  if (!stage || !world) return;
+  if (warmTimer || warmIdle) return;
+  warmTimer = setTimeout(() => {
+    warmTimer = 0;
+    const go = () => { warmIdle = 0; warmStep(); };
+    if (typeof requestIdleCallback === 'function') warmIdle = requestIdleCallback(go, { timeout: 800 });
+    else go();
+  }, Math.max(0, delay));
+}
+
+function cancelWarm() {
+  clearTimeout(warmTimer);
+  warmTimer = 0;
+  if (warmIdle && typeof cancelIdleCallback === 'function') cancelIdleCallback(warmIdle);
+  warmIdle = 0;
+  if (warmPending) for (const u of warmPending.units) disposeUnit(u);
+  warmPending = null;
+}
+
+// Small, inside the view (a draw outside the frustum may skip the fragment
+// stage), spread over the centre; the frame is replaced anyway.
+function placeWarm(group, obj, k) {
+  const i = group.children.length;
+  obj.position.set(((i % 6) - 2.5) * 0.5, 0.2, (Math.floor(i / 6) % 4 - 1.5) * 0.5);
+  obj.scale.multiplyScalar(k);
+  obj.traverse((o) => { o.frustumCulled = false; });
+  group.add(obj);
+}
+
+// One unit = {kind: 'scene' | 'set' | 'board', target, group, temp}.
+function buildUnits(todo) {
+  const units = [];
+  if (todo.extras) units.push({ kind: 'scene', target: null, group: new THREE.Group(), temp: null });
+  for (const set of todo.sets) {
+    const group = new THREE.Group();
+    for (const color of ['w', 'b']) {
+      for (const type of TYPES) {
+        let obj = null;
+        try { obj = set.makePiece(type, color); } catch (err) { console.warn('[view3d] prewarm makePiece:', err); }
+        if (!obj) continue;
+        const fades = [];
+        obj.traverse((o) => {
+          if (!o.isMesh || Array.isArray(o.material)) return;
+          if (!baseOwner.has(o.material)) baseOwner.set(o.material, set);
+          // the fade variant (a capture), on the same geometry
+          fades.push(new THREE.Mesh(o.geometry, tintMaterial(o.material, 'fade', 6)));
+        });
+        placeWarm(group, obj, 0.25);
+        for (const f of fades) placeWarm(group, f, 0.25);
+      }
+    }
+    if (typeof set.prepare === 'function') {
+      try { set.prepare(stage.renderer); } catch (err) { console.warn('[view3d] prepare do set:', err); }
+    }
+    units.push({ kind: 'set', target: set, group, temp: null });
+  }
+  for (const def of todo.boards) {
+    const group = new THREE.Group();
+    let temp = null;
+    if (def !== (boardDef || defaultBoard)) {   // the one in the scene is drawn by any frame
+      try { temp = def.build(stage.renderer); } catch (err) { console.warn('[view3d] prewarm do tabuleiro ' + (def.id || '?') + ':', err); }
+      const obj = boardObject(temp);
+      if (obj) placeWarm(group, obj, 0.2);
+      else temp = null;
+    }
+    units.push({ kind: 'board', target: def, group, temp });
+  }
+  for (const u of units) u.group.name = 'prewarm-' + u.kind;
+  return units;
+}
+
+function disposeUnit(u) {
+  if (u.group.parent) u.group.parent.remove(u.group);
+  if (u.temp) disposeBoard(u.temp);
+  u.temp = null;
+}
+
+const unitName = (u) => u.kind + (u.target && u.target.id ? ':' + u.target.id : '');
+
+// Everything hidden that an animation can show, on (the 'scene' unit).
+function warmExtrasOn() {
+  if (particles) {
+    for (const kind of ['dust', 'glint', 'confetti', 'pop']) particles.burst(kind, 0, 0.3, 0, 1);
+    particles.step(performance.now());
+    particles.setDisc(0, 0, 0.6);
+  }
+  if (world) world.hl.set({ selected: 'e2', targets: [{ sq: 'e4', capture: false }, { sq: 'd5', capture: true }], lastMove: { from: 'e7', to: 'e5' }, check: 'e1' });
+}
+
+function warmExtrasOff() {
+  if (particles) particles.clear();
+  if (world) world.hl.set(highlights);
+}
+
+// Phase 1: compile() only (never compileAsync: with KHR_parallel_shader_compile
+// the driver builds the programs in the background after compile() anyway, and
+// three's compileAsync polls properties.get(material).currentProgram.isReady()
+// every 10 ms and throws an uncaught TypeError when one of those materials is
+// disposed before it is ready: the lobby does setSets + setBoard in one tick).
+function warmCompile(units) {
   const scene = stage.scene;
-  const tmp = new THREE.Group();
-  const geo = new THREE.BoxGeometry(0.001, 0.001, 0.001);
-  for (const rec of live) {
-    for (const m of rec.meshes) {
-      if (Array.isArray(m.base) || warmed.has(m.base)) continue;
-      warmed.add(m.base);
-      const mesh = new THREE.Mesh(geo, tintMaterial(m.base, 'fade', 6));
-      mesh.position.set(0, -40, 0);
-      tmp.add(mesh);
-    }
-  }
-  // Sets that can upload their textures ahead (Clássico: SetObj.prepare).
-  for (const s of [sets.w, sets.b]) {
-    if (s && typeof s.prepare === 'function' && !warmed.has(s)) {
-      warmed.add(s);
-      try { s.prepare(stage.renderer); } catch (err) { console.warn('[view3d] prepare do set:', err); }
-    }
-  }
+  for (const u of units) scene.add(u.group);
   const discWas = particles ? particles.disc.visible : false;
   const ptsWas = particles ? particles.points.visible : false;
   if (particles) { particles.disc.visible = true; particles.points.visible = true; }
-  scene.add(tmp);
-  // compile(), never compileAsync(): with KHR_parallel_shader_compile the
-  // driver already builds the programs in the background after compile()
-  // (three only waits for them at their first draw). compileAsync() adds a
-  // 10 ms poll that reads properties.get(material).currentProgram.isReady()
-  // and throws an uncaught TypeError when one of those materials is
-  // disposed before it is ready (the lobby does setSets + setBoard in one
-  // tick: the old board's materials, and pruneTints' clones, go away).
   try {
     stage.renderer.compile(scene, stage.camera);
   } catch (err) {
     console.warn('[view3d] prewarm:', err);
   }
-  scene.remove(tmp);
   if (particles) { particles.disc.visible = discWas; particles.points.visible = ptsWas; }
-  geo.dispose();
+  for (const u of units) scene.remove(u.group);
+}
+
+// Are the programs linked yet (KHR_parallel_shader_compile)? Our own poll,
+// defensive: a program three dropped meanwhile is simply not in the list.
+function programsReady() {
+  try {
+    const r = stage.renderer;
+    if (!r.extensions.has('KHR_parallel_shader_compile')) return true;
+    for (const p of r.info.programs || []) if (typeof p.isReady === 'function' && !p.isReady()) return false;
+  } catch (err) { /* treat as ready */ }
+  return true;
+}
+
+// Phase 2, one unit: a frame with it, then the normal frame in the same task.
+function warmDraw(u) {
+  const scene = stage.scene;
+  const r = stage.renderer;
+  scene.add(u.group);
+  if (u.kind === 'scene') warmExtrasOn();
+  try {
+    r.render(scene, stage.camera);
+    warmFrames++;
+  } catch (err) {
+    console.warn('[view3d] prewarm (desenho):', err);
+  }
+  if (u.kind === 'scene') warmExtrasOff();
+  disposeUnit(u);
+  updateShadows();
+  // Always (also while the view is hidden): the canvas must never keep the
+  // warm frame as its last presented picture.
+  if (!stage.lost) {
+    try { r.render(scene, stage.camera); warmFrames++; } catch (err) { console.warn('[view3d] prewarm (quadro):', err); }
+  }
+  if (u.kind === 'scene') { warmedExtras = true; warmedBoards.add(boardDef || defaultBoard); }
+  else if (u.kind === 'set') warmedSets.add(u.target);
+  else warmedBoards.add(u.target);
+}
+
+function logWarm(phase, t0, what, why) {
+  warmLog.push({ phase, ms: Math.round(performance.now() - t0), what, why, at: Math.round(t0) });
+  if (warmLog.length > 60) warmLog.shift();
+}
+
+// One step of the idle prewarm: phase 1 for everything not warm, then one
+// unit per step (after the programs are ready or WARM_READY_MAX_MS).
+function warmStep() {
+  if (!stage || !world || stage.lost || warmRunning) return;
+  if (warmBusy()) { scheduleWarm(WARM_RETRY_MS); return; }
+  warmRunning = true;
+  try {
+    if (!warmPending || !warmPending.units.length) {
+      const todo = warmTodo();
+      if (todoEmpty(todo)) { warmPending = null; settleWarmWaiters(); return; }
+      const t0 = performance.now();
+      warmPending = { units: buildUnits(todo), t0 };
+      warmCompile(warmPending.units);
+      logWarm('compilar', t0, warmPending.units.map(unitName).join(' '), 'ocioso');
+      scheduleWarm(programsReady() ? 0 : 50);
+      return;
+    }
+    if (!programsReady() && performance.now() - warmPending.t0 < WARM_READY_MAX_MS) { scheduleWarm(50); return; }
+    const u = warmPending.units.shift();
+    const t0 = performance.now();
+    warmDraw(u);
+    logWarm('desenhar', t0, unitName(u), 'ocioso');
+    if (!warmPending.units.length) warmPending = null;
+    if (isWarm()) settleWarmWaiters();
+    else scheduleWarm(0);
+  } finally {
+    warmRunning = false;
+  }
+}
+
+// What the ceremony shows (the current board and pieces, particles) has
+// never been drawn in this renderer.
+function sceneCold() {
+  return !warmedExtras || !warmedSets.has(setFor('w')) || !warmedSets.has(setFor('b')) ||
+    !warmedBoards.has(boardDef || defaultBoard);
+}
+
+// The ceremony asked while that is cold: the 'scene' unit (the scene as it is
+// now + particles, disc, highlights), now. The fade variants and the other
+// sets / boards stay for idle time.
+function warmNow(why) {
+  if (!stage || !world || stage.lost || !sceneCold()) return false;
+  const t0 = performance.now();
+  let u = warmPending && warmPending.units.find((x) => x.kind === 'scene');
+  if (u) warmPending.units.splice(warmPending.units.indexOf(u), 1);
+  else u = buildUnits({ sets: [], boards: [], extras: true })[0];
+  warmCompile([u]);
+  warmDraw(u);
+  logWarm('cena', t0, unitName(u), why);
+  diag(`${why}: pré-aquecida na hora (${Math.round(performance.now() - t0)} ms)`);
+  if (!isWarm()) scheduleWarm();
+  return true;
+}
+
+// For the UI: resolves true when every loaded set / board is compiled and
+// drawn (at once when it already is), false when the view is not mounted,
+// the context is lost or it took more than WARM_GIVEUP_MS. Starts the work
+// right away (still never during an animation). The UI caps its own wait.
+function prewarmAll() {
+  if (!stage || !world || stage.lost) return Promise.resolve(false);
+  if (isWarm()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; clearTimeout(guard); warmWaiters.delete(fin); resolve(v); };
+    const guard = setTimeout(() => fin(isWarm()), WARM_GIVEUP_MS);
+    warmWaiters.add(fin);
+    if (!warmTimer && !warmIdle && !warmRunning) scheduleWarm(0);
+  });
+}
+
+function resetWarm() {
+  cancelWarm();
+  warmedSets = new WeakSet();
+  warmedBoards = new WeakSet();
+  warmedExtras = false;
+}
+
+// Phase 1 right away for whatever is not warm yet (what the F3 prewarm did
+// synchronously), the draws in the next idle tasks.
+function warmFirstCompile() {
+  if (!stage || !world || stage.lost) return;
+  if (warmBusy() || warmRunning) { scheduleWarm(); return; }
+  cancelWarm();
+  const todo = warmTodo();
+  if (todoEmpty(todo)) return;
+  const t0 = performance.now();
+  warmPending = { units: buildUnits(todo), t0 };
+  warmCompile(warmPending.units);
+  logWarm('compilar', t0, warmPending.units.map(unitName).join(' '), 'montagem/troca');
+  scheduleWarm();
 }
 
 // ---------------------------------------------------------------- blob shadows
@@ -606,6 +954,7 @@ function makeCtx(tracks) {
       tracks.push({ at, dur: 0, event: true, skipPrio: SKIP_PRIO[type] || 0, fn: (p, skipped) => emit(type, rec, extra, skipped) });
     },
     burst(at, kind, x, y, z, n) {
+      if (reducedMotion) return;   // no particles in reduced motion
       tracks.push({ at, dur: 0, event: true, skipPrio: 0, fn: (p, skipped) => {
         if (!skipped && particles && visible) particles.burst(kind, x, y + (world ? world.boardY : 0), z, n);
       } });
@@ -776,6 +1125,11 @@ const WAVE_RANKS = [1, 8, 2, 7, 3, 6, 4, 5];
 function playAssembly(opts = {}) {
   if (!world || !animator) return Promise.resolve(false);
   skipAnimation();                 // anything still playing lands first
+  // Still cold (the UI did not wait for prewarmAll): draw what the ceremony
+  // shows NOW, before its first frame (a pause with the board still, instead
+  // of a ceremony whose first frame eats its first second). Other sets and
+  // boards stay for idle time.
+  if (visible && !document.hidden) warmNow('cerimônia');
   const total = Math.max(600, Math.min(ASSEMBLY_MAX_MS, Number(opts && opts.ms) || ASSEMBLY_MS));
   const recs = Array.from(bySquare.values()).filter((r) => !r.dying && !r.removed);
   matePose = null;                 // everybody stands up for the ceremony
@@ -852,13 +1206,127 @@ function setSpeed(k) {
   const v = Number(k);
   speed = isFinite(v) && v > 0 ? Math.min(3, Math.max(0.1, v)) : 1;
   if (animator) animator.setSpeed(speed);
+  if (pulse) pulse.setSpeed(speed);
   if (particles) particles.setSpeed(speed);
   return speed;
 }
 
+function getSpeed() { return speed; }
+
+// ---------------------------------------------------------------- reduced motion (F4)
+
+// true / false = the app's option wins; null = follow the system setting
+// (prefers-reduced-motion, live). Jobs already playing keep their style; a
+// switch to reduced lands them at once (nothing keeps hopping).
+function setReducedMotion(v) {
+  reducedOverride = v === null || v === undefined ? null : !!v;
+  applyReduced();
+  return reducedMotion;
+}
+
+function isReducedMotion() { return reducedMotion; }
+
+function applyReduced() {
+  const was = reducedMotion;
+  reducedMotion = reducedOverride !== null ? reducedOverride : !!(reducedMq && reducedMq.matches);
+  if (reducedMotion && !was && stage) skipAnimation();
+}
+
+if (reducedMq) {
+  const onMq = () => applyReduced();
+  if (typeof reducedMq.addEventListener === 'function') reducedMq.addEventListener('change', onMq);
+  else if (typeof reducedMq.addListener === 'function') reducedMq.addListener(onMq);
+}
+
+// ---------------------------------------------------------------- adaptive DPR (F4)
+
+const dpr = {
+  fixed: null,       // ?dpr=N: this cap, no adaptation, nothing saved
+  cap: DPR_STEPS[0],
+  ema: 0, n: 0, slow: 0,
+  prevNow: -1,       // rAF time of the previous frame when it asked for another
+  confirm: null,     // {before, cap} after a step: did it help?
+  done: false,       // nothing more to gain this session
+  steps: [],         // [{from, to, ema}] (debug)
+  slowSim: null,     // _debug: fn(dpr) -> ms of busy work per animated frame
+};
+
+function readDprPrefs() {
+  let q = null;
+  try { q = new URLSearchParams(location.search).get('dpr'); } catch (err) { /* no URL */ }
+  if (q === 'auto' || q === 'reset') {
+    try { localStorage.removeItem(DPR_KEY); } catch (err) { /* private mode */ }
+  } else if (q !== null && q !== '') {
+    const n = Number(q.replace(',', '.'));
+    if (isFinite(n) && n > 0) { dpr.fixed = n; dpr.cap = n; dpr.done = true; return; }
+  }
+  let saved = NaN;
+  try { saved = Number(localStorage.getItem(DPR_KEY)); } catch (err) { /* private mode */ }
+  if (DPR_STEPS.includes(saved)) dpr.cap = saved;
+}
+readDprPrefs();
+
+function saveDpr(v) {
+  try { localStorage.setItem(DPR_KEY, String(v)); } catch (err) { /* private mode */ }
+}
+
+function getDpr() {
+  if (stage) return stage.view.dpr;
+  return Math.min(window.devicePixelRatio || 1, dpr.cap);
+}
+
+// Called from onFrame, BEFORE the render of that frame (a resized drawing
+// buffer starts blank; this frame fills it). Only frames that follow an
+// animated frame count, so nothing here runs at rest.
+function measureFrame(now) {
+  const chained = dpr.prevNow >= 0;
+  const iv = chained ? now - dpr.prevNow : 0;
+  dpr.prevNow = -1;
+  if (dpr.done || !chained || iv <= 0 || document.hidden || !visible) return;
+  const x = Math.min(DPR_CLAMP_MS, iv);
+  dpr.ema = dpr.n ? dpr.ema + (x - dpr.ema) * DPR_EMA_K : x;
+  dpr.n++;
+  if (dpr.n < DPR_MIN_FRAMES) return;
+  if (dpr.confirm) {
+    if (dpr.n < DPR_CONFIRM) return;
+    // Remembered only if the step really helped (an iPhone in Low Power Mode
+    // runs rAF at 30 fps whatever the resolution: no gain, nothing saved, no
+    // further steps this session).
+    if (dpr.ema < dpr.confirm.before * 0.9) {
+      if (!dpr.fixed) saveDpr(dpr.confirm.cap);
+      diag(`DPR ${dpr.confirm.cap} ajudou (média ${dpr.confirm.before.toFixed(1)} -> ${dpr.ema.toFixed(1)} ms): lembrado`);
+    } else {
+      dpr.done = true;
+      diag(`DPR ${dpr.confirm.cap} não ajudou (média ${dpr.confirm.before.toFixed(1)} -> ${dpr.ema.toFixed(1)} ms): não lembrado`);
+    }
+    dpr.confirm = null;
+    dpr.slow = 0;
+    return;
+  }
+  if (dpr.ema > DPR_SLOW_MS) dpr.slow++;
+  else dpr.slow = 0;
+  if (dpr.slow >= DPR_SUSTAIN) stepDprDown();
+}
+
+function stepDprDown() {
+  const dev = window.devicePixelRatio || 1;
+  const cur = Math.min(dev, dpr.cap);
+  const next = DPR_STEPS.find((v) => v < dpr.cap - 1e-6 && v < cur - 1e-6);
+  if (next === undefined || !stage) { dpr.done = true; return; }
+  dpr.steps.push({ from: cur, to: Math.min(dev, next), ema: +dpr.ema.toFixed(1) });
+  dpr.confirm = { before: dpr.ema, cap: next };
+  dpr.cap = next;
+  diag(`DPR ${cur} -> ${Math.min(dev, next)} (quadro médio ${dpr.ema.toFixed(1)} ms)`);
+  dpr.ema = 0; dpr.n = 0; dpr.slow = 0;
+  stage.setMaxDpr(next);
+}
+
+
 // ---------------------------------------------------------------- frame loop
 
 function onFrame(now) {
+  const rafNow = now;
+  if (debugClock === null) measureFrame(rafNow);
   if (debugClock !== null) now = debugClock;
   const t = performance.now();
   if (perf) {
@@ -872,7 +1340,15 @@ function onFrame(now) {
   const fxMore = particles ? particles.step(now) : false;
   updateShadows();
   if (viewDirty) emitView();
+  const anim = more || pulseMore || fxMore;
+  if (anim && dpr.slowSim && debugClock === null) {
+    const until = performance.now() + Math.max(0, Number(dpr.slowSim(getDpr())) || 0);
+    while (performance.now() < until) { /* _debug: a slow phone */ }
+  }
   if (perf) perf.cpu.push(performance.now() - t);
+  // Only animation frames feed the DPR average (a gesture's frames follow
+  // the finger's event rate, not the GPU).
+  dpr.prevNow = anim ? rafNow : -1;
   return more || camMore || pulseMore || fxMore;
 }
 
@@ -1260,6 +1736,7 @@ function mount(canvas) {
     animator.setSpeed(speed);
     camAnim = createAnimator(requestRender);
     pulse = createAnimator(requestRender);
+    pulse.setSpeed(speed);     // setSpeed() before (re)mount holds for the turn pulse too
     stage = createStage(canvas, {
       onFrame,
       onCameraChange() { viewDirty = true; },
@@ -1268,13 +1745,15 @@ function mount(canvas) {
       onContextLost() { skipAnimation(); },
       onContextRestored() {
         const list = currentList();
+        cancelWarm();
         disposeWorld();
         buildWorld();
-        warmed = new WeakSet();
+        resetWarm();
         rebuildPieces(list, true);
-        prewarm();
+        warmFirstCompile();
       },
     });
+    if (dpr.cap !== stage.maxDpr) stage.setMaxDpr(dpr.cap);
     picker = createPicker(stage.camera, canvas);
     stage.rig.set(camState);
     if (pendingInsets) stage.setInsets(pendingInsets);
@@ -1282,7 +1761,7 @@ function mount(canvas) {
     buildWorld();
     rebuildPieces(pending, true);
     pending = [];
-    warmed = new WeakSet();   // a new renderer: nothing is compiled / uploaded in it yet
+    resetWarm();              // a new renderer: nothing is compiled / uploaded in it yet
     gestures = createGestures(canvas, gestureCb);
     on(window, 'pointerdown', onAnyDown, true);
     on(window, 'pointerup', onAnyUp, true);
@@ -1291,7 +1770,17 @@ function mount(canvas) {
     on(document, 'visibilitychange', onVisibility);
     stage.setVisible(visible);
     stage.fit();
-    prewarm();
+    // Registry downloads (Clássico, Mármore) get warmed when they land.
+    for (const kind of ['sets', 'boards']) {
+      const r = registry(kind);
+      if (r && typeof r.onChange === 'function') {
+        try {
+          const off = r.onChange((id, st) => { if (st && st.state === 'ready') scheduleWarm(); });
+          if (typeof off === 'function') regOff.push(off);
+        } catch (err) { console.warn('[view3d] registry.onChange:', err); }
+      }
+    }
+    warmFirstCompile();
     resolve();
   });
   // A WebGL failure becomes a rejected promise, and mount() can be retried.
@@ -1316,7 +1805,10 @@ function setSets(s) {
   if (pulse) pulse.skip();
   rebuildPieces(currentList(), true);
   pruneTints();
-  prewarm();
+  // A set that is already warm (the registry ones, warmed when they loaded)
+  // costs nothing here; a new one gets its programs started now (compile is
+  // cheap and asynchronous in the driver) and its draw in the next idle time.
+  if (!isWarm()) warmFirstCompile();
   return true;
 }
 
@@ -1330,6 +1822,16 @@ function setBoard(def) {
     return false;
   }
   if (def === boardDef) return false;
+  const cur = boardDef || defaultBoard;
+  if (world && def.id && def.id === cur.id && boardObject(world.board)) {
+    // The same board under another def object (the default Madeira vs the
+    // registry's, which the lobby sets right before the ceremony): keep the
+    // one built and uploaded (F4: a rebuild re-uploads its texture in the
+    // frame before the ceremony).
+    if (warmedBoards.has(cur)) warmedBoards.add(def);
+    boardDef = def;
+    return true;
+  }
   boardDef = def;
   if (!world || !stage || !stage.scene) return true;
   const old = world.board;
@@ -1343,6 +1845,7 @@ function setBoard(def) {
   disposeBoard(old);
   stage.scene.add(newObj);
   world.board = nb;
+  if (!isWarm()) scheduleWarm();
   requestRender();
   return true;
 }
@@ -1412,6 +1915,11 @@ function dispose() {
   if (camAnim && stage) camAnim.skip();
   if (stage) camState = stage.rig.get();
   saveState(camState);
+  cancelWarm();
+  for (const off of regOff) { try { off(); } catch (err) { /* gone */ } }
+  regOff = [];
+  for (const fn of Array.from(warmWaiters)) fn(false);
+  warmWaiters.clear();
   if (stage || world) pending = currentList();
   if (pulse) pulse.skip();
   if (camAnim) camAnim.cancel();
@@ -1516,10 +2024,40 @@ const _debug = {
   clock(ms) { debugClock = typeof ms === 'number' && isFinite(ms) ? ms : null; requestRender(); },
   renderInfo() { const i = stage && stage.renderer.info.render; return i ? { calls: i.calls, triangles: i.triangles, points: i.points } : null; },
   planned: () => (animator ? animator.planned() : []),   // planned ms of the last jobs (move, check, ...)
+  pulsePlanned: () => (pulse ? pulse.planned() : []),    // same for the turn pulse (F4)
   get speed() { return speed; },
   get sets() { return { w: sets.w && sets.w.id, b: sets.b && sets.b.id, wMotion: profileOf(sets.w).id, bMotion: profileOf(sets.b).id }; },
   get board() { return world ? world.board.id || (boardDef && boardDef.id) || 'madeira' : null; },
   tintClones() { let n = 0; for (const e of tintCache.values()) for (const k in e) n += e[k].length; return n; },
+  // F4
+  programs: () => (stage ? (stage.renderer.info.programs || []).length : 0),
+  memory: () => (stage ? { ...stage.renderer.info.memory, programs: (stage.renderer.info.programs || []).length } : null),
+  warmLog: () => warmLog.slice(),
+  get warmFrames() { return warmFrames; },
+  warmTodo: () => { const t = warmTodo(); return { sets: t.sets.map((x) => x.id || '?'), boards: t.boards.map((x) => x.id || '?'), extras: t.extras }; },
+  get reducedOverride() { return reducedOverride; },
+  dprInfo: () => ({
+    dpr: getDpr(), cap: dpr.cap, fixed: dpr.fixed, device: window.devicePixelRatio || 1,
+    ema: +dpr.ema.toFixed(2), n: dpr.n, slow: dpr.slow, confirm: dpr.confirm ? { ...dpr.confirm } : null,
+    done: dpr.done, steps: dpr.steps.slice(), saved: (() => { try { return localStorage.getItem(DPR_KEY); } catch (err) { return null; } })(),
+    buffer: stage ? [stage.renderer.domElement.width, stage.renderer.domElement.height] : null,
+  }),
+  // Back to a fresh session at `cap` (tests only: the game never goes up).
+  dprReset(cap = DPR_STEPS[0], { forget = true } = {}) {
+    if (forget) { try { localStorage.removeItem(DPR_KEY); } catch (err) { /* private mode */ } }
+    Object.assign(dpr, { fixed: null, cap, ema: 0, n: 0, slow: 0, prevNow: -1, confirm: null, done: false, steps: [] });
+    if (stage) stage.setMaxDpr(cap);
+    return getDpr();
+  },
+  // Feeds synthetic frame intervals (ms) to the DPR logic, no render.
+  dprFeed(intervals) {
+    let t = 1000;
+    for (const iv of intervals) { dpr.prevNow = t; t += iv; measureFrame(t); }
+    dpr.prevNow = -1;
+    return getDpr();
+  },
+  // fn(currentDpr) -> ms of busy work added to every animated frame (null = off).
+  slowFrames(fn) { dpr.slowSim = typeof fn === 'function' ? fn : (typeof fn === 'number' ? () => fn : null); },
 };
 
 function requestRenderPublic() { requestRender(); }
@@ -1530,6 +2068,7 @@ export const view3d = {
   setPreset, getPreset, resetView, onViewChange, playTurnPulse, isGesturing,
   projectSquare, pickCheck,
   setSets, getSets, setBoard, getBoard, playCheck, playMate, playAssembly, setSpeed, onFx,
+  prewarmAll, isWarm, getDpr, setReducedMotion, isReducedMotion, getSpeed,
   PRESETS, PRESET_ORDER,
   _debug,
 };
@@ -1539,5 +2078,6 @@ export {
   setPreset, getPreset, resetView, onViewChange, playTurnPulse, isGesturing,
   projectSquare, pickCheck,
   setSets, getSets, setBoard, getBoard, playCheck, playMate, playAssembly, setSpeed, onFx,
+  prewarmAll, isWarm, getDpr, setReducedMotion, isReducedMotion, getSpeed,
 };
 export default view3d;

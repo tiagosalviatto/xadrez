@@ -7,7 +7,7 @@
   <!-- ?v= forces browsers to fetch matching versions of every file after a
        release (GitHub Pages lets them cache each file for 10 minutes, which
        otherwise mixes old and new files). Bump it on every release. -->
-  <link rel="stylesheet" href="styles.css?v=f3a">
+  <link rel="stylesheet" href="styles.css?v=f4a">
   <link rel="icon" href="data:,">
   <meta name="theme-color" content="#0f1115">
   <meta name="mobile-web-app-capable" content="yes">
@@ -45,10 +45,14 @@
         <button id="b-continue" class="btn primary big2 hidden"><b id="b-continue-name">CONTINUAR</b><small id="b-continue-sub"></small></button>
         <button id="b-play" class="btn primary">JOGAR COM ALGUÉM</button>
         <button id="b-hist" class="btn">HISTÓRICO</button>
+        <!-- F4: one AJUSTES panel (#ajustes) for the menu, the lobby and the game's ⋯ -->
+        <button id="b-settings" class="btn">AJUSTES</button>
         <a class="btn" href="spikes/3d/">TESTE 3D</a>
         <a class="btn" href="spikes/brinquedo/">SET BRINQUEDO</a>
       </div>
-      <footer class="foot"><span id="ver" class="ver"></span></footer>
+      <!-- F4: credits and licenses (creditos.html); the version as before
+           (5 taps on it = diagnostics). -->
+      <footer class="foot"><span id="ver" class="ver"></span><a id="b-credits" class="credits" href="creditos.html">CRÉDITOS</a></footer>
     </section>
 
     <!-- NOME -->
@@ -67,6 +71,8 @@
       <p class="label">SALA</p>
       <div id="sala-code" class="code"></div>
       <div id="sala-err" class="err hidden"></div>
+      <!-- F4: the server is asleep / no internet (ns.net.health): reconnect now -->
+      <button id="sala-retry" class="btn hidden">TENTAR DE NOVO</button>
       <div id="sala-qr" class="qr"></div>
       <p id="sala-qrhint" class="hint">o outro celular aponta a câmera para o QR</p>
       <p id="sala-url" class="url"></p>
@@ -107,6 +113,7 @@
       </div>
       <div id="conv-wait" class="stack hidden">
         <p id="conv-status" class="status"></p>
+        <button id="conv-retry" class="btn hidden">TENTAR DE NOVO</button>
         <p id="conv-load" class="hint small"></p>
         <button class="btn ghost" data-back>VOLTAR AO MENU</button>
       </div>
@@ -162,7 +169,8 @@
         <button id="b-ready" class="btn primary big" disabled>carregando 3D…</button>
         <div class="lrow">
           <button id="c-hist" class="btn small">HISTÓRICO</button>
-          <button id="c-sound" class="btn small sound" aria-label="som"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M16 9l6 6M22 9l-6 6"/></svg><span id="c-sound-text">SOM</span></button>
+          <!-- F4: AJUSTES (animation, reduced motion, sound, vibration); was SOM -->
+          <button id="c-settings" class="btn small icobtn" aria-label="ajustes"><svg class="ico gear" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.4"/><path class="teeth" d="M18.2 12.0L21.4 12.0M16.4 16.4L18.6 18.6M12.0 18.2L12.0 21.4M7.6 16.4L5.4 18.6M5.8 12.0L2.6 12.0M7.6 7.6L5.4 5.4M12.0 5.8L12.0 2.6M16.4 7.6L18.6 5.4"/></svg><span>AJUSTES</span></button>
           <button class="btn small ghost" data-back>SAIR DA SALA</button>
         </div>
         <!-- ?dev only: the F0 vibration test. -->
@@ -187,9 +195,13 @@
           <small id="g-peer-color"></small>
         </div>
         <span id="g-peer-note" class="gnote"></span>
+        <!-- F4: pieces this player captured (+N material), just under the bar,
+             over the empty space above the board (taps go through). -->
+        <div id="g-cap-peer" class="gcap" aria-label="peças capturadas pelo outro jogador"></div>
       </header>
 
       <footer id="g-bottom" class="gbar gbottom">
+        <div id="g-cap-me" class="gcap" aria-label="peças que você capturou"></div>
         <div class="gwho">
           <b id="g-me"></b>
           <small id="g-me-color"></small>
@@ -207,7 +219,7 @@
           <button id="m-resign" class="btn">DESISTIR</button>
           <button id="m-tilt" class="btn">EFEITO 3D</button>
           <button id="m-recal" class="btn hidden">RECENTRALIZAR EFEITO 3D</button>
-          <button id="m-sound" class="btn sound"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M16 9l6 6M22 9l-6 6"/></svg><span id="m-sound-text">SOM</span></button>
+          <button id="m-settings" class="btn icobtn"><svg class="ico gear" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.4"/><path class="teeth" d="M18.2 12.0L21.4 12.0M16.4 16.4L18.6 18.6M12.0 18.2L12.0 21.4M7.6 16.4L5.4 18.6M5.8 12.0L2.6 12.0M7.6 7.6L5.4 5.4M12.0 5.8L12.0 2.6M16.4 7.6L18.6 5.4"/></svg><span>AJUSTES</span></button>
           <button id="m-hist" class="btn">HISTÓRICO</button>
           <button id="m-diag" class="btn">DIAGNÓSTICO</button>
           <button id="m-leave" class="btn">SAIR DA PARTIDA</button>
@@ -300,6 +312,45 @@
       </div>
     </div>
 
+    <!-- AJUSTES (F4): one panel for the menu, the lobby and the game's ⋯.
+         Remembered on this phone (localStorage); applied at boot. -->
+    <div id="ajustes" class="overlay sheet ajustes hidden">
+      <div class="box stack">
+        <h2>AJUSTES</h2>
+        <div class="aj-row">
+          <small>ANIMAÇÃO</small>
+          <div class="seg" role="radiogroup" aria-label="velocidade das animações">
+            <button class="seg-btn" role="radio" data-aj="anim" data-v="normal">NORMAL</button>
+            <button class="seg-btn" role="radio" data-aj="anim" data-v="rapida">RÁPIDA</button>
+          </div>
+        </div>
+        <div class="aj-row">
+          <small>MOVIMENTO REDUZIDO</small>
+          <div class="seg" role="radiogroup" aria-label="movimento reduzido">
+            <button class="seg-btn" role="radio" data-aj="movimento" data-v="sistema">COMO NO<br>APARELHO</button>
+            <button class="seg-btn" role="radio" data-aj="movimento" data-v="ligado">LIGADO</button>
+          </div>
+          <span id="aj-rm-sub" class="aj-sub"></span>
+        </div>
+        <div class="aj-row">
+          <small>SOM</small>
+          <div class="seg" role="radiogroup" aria-label="som">
+            <button class="seg-btn" role="radio" data-aj="som" data-v="1">LIGADO</button>
+            <button class="seg-btn" role="radio" data-aj="som" data-v="0">DESLIGADO</button>
+          </div>
+        </div>
+        <div id="aj-vib" class="aj-row hidden">
+          <small>VIBRAÇÃO</small>
+          <div class="seg" role="radiogroup" aria-label="vibração">
+            <button class="seg-btn" role="radio" data-aj="vibracao" data-v="1">LIGADA</button>
+            <button class="seg-btn" role="radio" data-aj="vibracao" data-v="0">DESLIGADA</button>
+          </div>
+        </div>
+        <button id="aj-close" class="btn primary">FECHAR</button>
+        <p id="aj-ver" class="hint small"></p>
+      </div>
+    </div>
+
     <!-- Generic confirmation (back button, DESISTIR, SAIR...) -->
     <div id="dlg" class="overlay hidden">
       <div class="box stack">
@@ -326,30 +377,30 @@
 
   <p id="load-err" class="loaderr hidden"></p>
 
-  <script src="src/config.js?v=f3a"></script>
-  <script src="src/store.js?v=f3a"></script>
+  <script src="src/config.js?v=f4a"></script>
+  <script src="src/store.js?v=f4a"></script>
   <!-- F2: match history / scoreboard (Supabase table public.partidas, with a
        localStorage queue while the table or the network is missing). -->
-  <script src="src/history.js?v=f3a"></script>
-  <script src="src/net.js?v=f3a"></script>
-  <script src="src/room.js?v=f3a"></script>
-  <script src="src/rules.js?v=f3a"></script>
-  <script src="src/match.js?v=f3a"></script>
-  <script src="src/native.js?v=f3a"></script>
-  <script src="vendor/qrcode.js?v=f3a"></script>
-  <script src="src/qr.js?v=f3a"></script>
+  <script src="src/history.js?v=f4a"></script>
+  <script src="src/net.js?v=f4a"></script>
+  <script src="src/room.js?v=f4a"></script>
+  <script src="src/rules.js?v=f4a"></script>
+  <script src="src/match.js?v=f4a"></script>
+  <script src="src/native.js?v=f4a"></script>
+  <script src="vendor/qrcode.js?v=f4a"></script>
+  <script src="src/qr.js?v=f4a"></script>
   <!-- F3: sound effects (ZzFX synth, MIT; ns.audio) -->
-  <script src="src/vendor/zzfx.js?v=f3a"></script>
-  <script src="src/audio.js?v=f3a"></script>
-  <script src="src/tick.js?v=f3a"></script>
-  <script src="src/ui.js?v=f3a"></script>
-  <script src="src/main.js?v=f3a"></script>
-  <script src="src/immersive.js?v=f3a"></script>
+  <script src="src/vendor/zzfx.js?v=f4a"></script>
+  <script src="src/audio.js?v=f4a"></script>
+  <script src="src/tick.js?v=f4a"></script>
+  <script src="src/ui.js?v=f4a"></script>
+  <script src="src/main.js?v=f4a"></script>
+  <script src="src/immersive.js?v=f4a"></script>
   <!-- three.js + chess.js + the 3D view: publishes ns.THREE/Chess/view3d and
        fires 'xadrez-ready' (src/bridge.js). Modules run after the classic
        scripts above. -->
   <!-- onerror: bridge.js itself failed to download (seen on a flaky server):
        say so now instead of after ui.js's 12 s timeout. -->
-  <script type="module" src="src/bridge.js?v=f3a" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
+  <script type="module" src="src/bridge.js?v=f4a" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
 </body>
 </html>

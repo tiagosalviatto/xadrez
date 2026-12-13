@@ -18,9 +18,9 @@
 // first load() call (ENTRAR / COMEÇAR), with real download progress.
 
 import * as THREE from 'three';
-import { createBrinquedoSet } from './brinquedo.js?v=f3a';
-import { loadGlb, createClassicoSet, CLASSICO_URL, CLASSICO_BYTES } from './classico.js?v=f3a';
-import { createBoard, createMarbleBoard, MARMORE_URL, MARMORE_BYTES } from '../view/board.js?v=f3a';
+import { createBrinquedoSet } from './brinquedo.js?v=f4a';
+import { loadGlb, createClassicoSet, CLASSICO_URL, CLASSICO_BYTES } from './classico.js?v=f4a';
+import { createBoard, createMarbleBoard, MARMORE_URL, MARMORE_BYTES } from '../view/board.js?v=f4a';
 
 function createRegistry(kind, defs) {
   const list = Object.freeze(defs.map((d) => Object.freeze({ id: d.id, name: d.name })));

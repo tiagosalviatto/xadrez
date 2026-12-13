@@ -6,8 +6,13 @@ O app Android **do jogo**: uma WebView em tela cheia com o jogo publicado
 não sai do jogo: na tela da sala, o outro celular (iPhone ou Android) encosta na traseira
 deste e abre o convite.
 
-Pacote `com.tiagosalviatto.xadrez`. Versão atual: **0.1** (versionCode 1). O código veio do
+Pacote `com.tiagosalviatto.xadrez`. Versão atual: **0.5** (versionCode 2). O código veio do
 app do axis-invaders (`teste-claude/android-nfc-bridge`, versão 0.3), com os nomes trocados.
+
+| Versão | versionCode | O que mudou no app |
+|---|---|---|
+| 0.1 | 1 | F0: cópia renomeada do app do axis, permissão `VIBRATE`, ponte `XadrezNative`. |
+| 0.5 | 2 | F4: ícone próprio (cavalo dourado desenhado em `tools/make-icons.ps1`, sem fonte de terceiros), versão alinhada com a do jogo (0.5-f4). Código Java igual ao da 0.1. Mesma chave de assinatura: instala por cima. |
 
 **Baixar no celular:** https://tiagosalviatto.github.io/xadrez/android/apk/xadrez.apk
 
@@ -54,9 +59,11 @@ desde o carregamento da página. Todos os métodos são síncronos e devolvem **
 | `clearInvite()` | `"ok"` | Apaga o convite ativo. |
 | `nfcState()` | `"none"`, `"nohce"`, `"off"` ou `"on"` | `none`: sem NFC; `nohce`: NFC sem emulação de cartão; `off`: NFC desligado; `on`: pronto. |
 | `openNfcSettings()` | `"ok"` | Abre os ajustes de NFC (ou de rede sem fio, se não houver). |
-| `version()` | ex.: `"0.1"` | `versionName` do app. |
+| `version()` | ex.: `"0.5"` | `versionName` do app. |
 
-O user agent da WebView termina com ` XadrezApp/<versão>` (hoje ` XadrezApp/0.1`).
+O user agent da WebView termina com ` XadrezApp/<versão>` (hoje ` XadrezApp/0.5`). O jogo
+(`src/net.js`, `src/native.js`) reconhece o app só pelo prefixo `XadrezApp/`, de qualquer
+versão: não troque esse prefixo.
 
 **Regras do convite** (`UrlRules`, testado em `test/UrlRulesTest.java`):
 
@@ -117,8 +124,13 @@ Dentro de `android\`:
 - Sem `-Jdk`/`-Sdk`, o script usa `JAVA_HOME` e `ANDROID_SDK_ROOT` (depois `ANDROID_HOME`, depois `%LOCALAPPDATA%\Android\Sdk`).
 - Se o Windows bloquear scripts: `powershell -ExecutionPolicy Bypass -File .\build.ps1 -Jdk ... -Sdk ...`
 - Saída: `build\xadrez.apk`. A pasta `build\` não vai para o git.
-- Ícones: `tools\make-icons.ps1` gera de novo os `res\mipmap-*\ic_launcher*.png` (cavalo branco
-  da fonte Segoe UI Symbol sobre `#14181F`, a cor de `res\values\colors.xml`).
+- Ícones: `tools\make-icons.ps1` gera de novo os `res\mipmap-*\ic_launcher*.png`: cavalo
+  dourado (`#f2c14e`, o destaque do jogo) desenhado com curvas no próprio script (sem fonte nem
+  arte de terceiros), sobre o fundo do jogo (`#0f1115`) com um xadrez discreto. Gera o ícone
+  antigo (`ic_launcher`, 48 a 192 px) e as camadas do ícone adaptável (`ic_launcher_bg` e
+  `ic_launcher_fg`, 108 a 432 px; o `fg` também é a camada monocromática do Android 13+).
+  O cavalo cabe no círculo seguro de 66/108 (o script foi conferido: raio máximo de 128 de
+  132 px em 432 px).
 
 ### A chave de assinatura (keystore)
 
@@ -210,10 +222,21 @@ arquivos JS/CSS mudam de endereço a cada versão pelo `?v=`). Um APK novo só �
 quando muda algo do próprio app: código Java, manifesto, ícone ou regras de URL. Nesse caso,
 suba `versionCode`/`versionName`, recompile e copie para `apk\`.
 
+## Licenças
+
+O APK só tem código nosso (Java puro, sem bibliotecas) e o ícone desenhado no
+`tools\make-icons.ps1`. As bibliotecas e os modelos 3D de terceiros são do **jogo** (o site
+que a WebView abre), e os créditos e as licenças deles ficam em `CREDITS.md`, na raiz do
+repositório, e na página `creditos.html` do jogo, que abre dentro do app (é um endereço em
+`/xadrez/`).
+
 ## Resultado do teste
 
-Nenhum ainda. A versão 0.1 compila, passa nos testes (`build.ps1 -Test`) e o APK passa no
-`apksigner verify`, mas **ainda não rodou num celular**. Registrar aqui: data, modelo e versão
-do Android, modelo e versão do iOS do iPhone, se o aviso apareceu sozinho ou só pelo leitor
-da Central de Controle, quantos acertos em 3 tentativas, e o resultado do item 9 (com o axis
-instalado).
+O APK 0.1 foi testado no Poco X8 Pro (Android 16) com o iPhone 16 como convidado:
+convite NFC, tela parada, vibração e segundo plano aprovados. Detalhes em
+`docs/RESULTADOS-F0.md`. O item 9 (com o app do axis instalado no mesmo aparelho) segue sem
+registro.
+
+A versão 0.5 (2026-12-13) compila, passa nos testes (`build.ps1 -Test`: 169 + 385 checagens),
+passa no `apksigner verify` e está assinada com a mesma chave da 0.1 (certificado SHA-256
+`b1a754c9…5e80b4`). Tamanho: 71.440 bytes. **Ainda não foi instalada num celular.**

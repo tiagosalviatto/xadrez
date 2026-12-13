@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Xadrez 3D · bancada da vista 3D (F3)</title>
+  <title>Xadrez 3D · bancada da vista 3D (F4)</title>
   <meta name="theme-color" content="#23262d">
   <!-- Dev bench for src/view/view3d.js: tap-tap chess against yourself, no
        network. Uses vendor/chess-1.4.0.js directly through a tiny local
@@ -15,7 +15,10 @@
        F3: SETS cycles Brinquedo / Clássico / misto (src/sets/registry.js when
        present), TABULEIRO Madeira / Mármore, CERIMÔNIA plays the assembly,
        RÁPIDA toggles setSpeed(0.5). ?cenarios runs every animation scenario
-       (window.__viewTest.scenarios); ?auto the 19-move sequence. -->
+       (window.__viewTest.scenarios); ?auto the 19-move sequence.
+       F4: MOVIMENTO cycles setReducedMotion(null / true / false), PRÉ-AQUECER
+       runs prewarmAll(); the HUD shows DPR and prewarm state; ?dpr=N fixes the
+       pixel ratio. -->
   <style>
     html, body {
       margin: 0; height: 100%; overflow: hidden;
@@ -87,6 +90,8 @@
     <button id="bBoard">TABULEIRO: MADEIRA</button>
     <button id="bAsm">CERIMÔNIA</button>
     <button id="bSpeed">RÁPIDA: NÃO</button>
+    <button id="bRed">MOVIMENTO: SISTEMA</button>
+    <button id="bWarm" class="dbg">PRÉ-AQUECER</button>
   </div>
   <div id="promo" class="hidden">
     <p>promover para</p>
@@ -113,6 +118,6 @@
       }
     }, 10000);
   </script>
-  <script type="module" src="view-test.js?v=f3a"></script>
+  <script type="module" src="view-test.js?v=f4a"></script>
 </body>
 </html>

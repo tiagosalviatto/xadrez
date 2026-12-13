@@ -15,7 +15,12 @@
 // A profile only PUSHES TRACKS into the job timeline the view builds (anim.js
 // jobs, so skip / speed / FIFO work the same for everything). It gets a
 // context C from view3d.js:
-//   C.reduced                 prefers-reduced-motion
+//   C.reduced                 reduced motion (system setting or the app's
+//                             option, view3d.setReducedMotion): no hops,
+//                             squash, particles or shaking; a move is a short
+//                             slide, a capture a fade, check / mate only a
+//                             static highlight (the mated king is simply shown
+//                             lying down). C.burst is a no-op then.
 //   C.push(at, dur, fn)       state track; fn(1) must leave the final state
 //   C.ev(at, type, rec, x?)   onFx event at that instant ('lift', 'land', ...)
 //   C.burst(at, kind, x, y, z, n?)  particles at that instant (fx.js)
@@ -30,7 +35,7 @@
 // speed (anim.js multiplies them by view3d.setSpeed).
 
 import * as THREE from 'three';
-import { ease } from './anim.js?v=f3a';
+import { ease } from './anim.js?v=f4a';
 
 const DEG = Math.PI / 180;
 const _ax = new THREE.Vector3();
@@ -100,6 +105,17 @@ function reducedVanish(C, v, at, kind) {
   C.ev(at, 'capture', v);
   C.push(at, 150, (p) => { C.tint(v, 'fade', p); if (p >= 1) C.remove(v); });
   return at + 150;
+}
+
+// Reduced motion, check / mate: the red highlight switches on, stays still for
+// `ms` and switches off (no pulse, no sway). Both profiles.
+function staticGlow(C, k, at, ms, amount) {
+  C.push(at, ms, (p) => {
+    if (p >= 1) { C.tint(k, 'red', 0); C.disc(null, 0); return; }
+    C.tint(k, 'red', amount);
+    C.disc(k, 1);
+  });
+  return at + ms;
 }
 
 // Glow + small pop of the promoted piece, shared by both profiles.
@@ -206,13 +222,14 @@ const peso = {
   check(C, k, at) {
     C.ev(at, 'check', k);
     const MS = 640;
+    if (C.reduced) return staticGlow(C, k, at, MS, 0.85);
     const dir = k.color === 'w' ? -1 : 1;      // sways toward the enemy side
     C.push(at, MS, (p) => {
       if (p >= 1) { C.tint(k, 'red', 0); C.disc(null, 0); setLean(k.body, 0, 0, 0); return; }
       const w = Math.sin(Math.PI * p);
       C.tint(k, 'red', 0.85 * w);
       C.disc(k, w);
-      if (!C.reduced) setLean(k.body, 0.35, dir, 3.2 * DEG * Math.sin(3 * Math.PI * p) * (1 - p));
+      setLean(k.body, 0.35, dir, 3.2 * DEG * Math.sin(3 * Math.PI * p) * (1 - p));
     });
     return at + MS;
   },
@@ -222,16 +239,16 @@ const peso = {
     const { dx, dz } = fallDir(k);
     const r = k.baseR;
     const ANG = 90 * DEG;
+    if (C.reduced) {
+      C.push(at, 0, () => { setTip(k.body, dx, dz, ANG, r); C.pose(k, { dx, dz, ang: ANG, r }); });
+      C.ev(at, 'mate', k, { winner });
+      return staticGlow(C, k, at, RISE + FALL + BOUNCE, 0.9);
+    }
     C.push(at, RISE + FALL + BOUNCE, (p) => {
       const w = p >= 1 ? 0 : Math.min(1, p * 4) * (1 - ease.inQuad(p));
       C.tint(k, 'red', 0.9 * w);
       C.disc(k, p >= 1 ? 0 : w);
     });
-    if (C.reduced) {
-      C.push(at + RISE, 0, () => { setTip(k.body, dx, dz, ANG, r); C.pose(k, { dx, dz, ang: ANG, r }); });
-      C.ev(at + RISE, 'mate', k, { winner });
-      return at + RISE + FALL + BOUNCE;
-    }
     C.push(at, RISE, (p) => {             // a last wobble
       setLean(k.body, dx, dz, -2.5 * DEG * Math.sin(Math.PI * p));
     });
@@ -345,12 +362,12 @@ const elastico = {
     C.ev(at, 'check', k);
     const HOP = 270, SHAKE = 380;
     const body = k.body;
+    if (C.reduced) return staticGlow(C, k, at, HOP + SHAKE, 0.85);
     C.push(at, HOP + SHAKE, (p) => {
       const w = p >= 1 ? 0 : Math.sin(Math.PI * p);
       C.tint(k, 'red', 0.85 * w);
       C.disc(k, w);
     });
-    if (C.reduced) return at + HOP + SHAKE;
     C.push(at, HOP, (p) => {
       if (p >= 1) { body.position.y = 0; body.scale.set(1, 1, 1); return; }
       body.position.y = 0.32 * Math.sin(Math.PI * p);
@@ -372,16 +389,16 @@ const elastico = {
     const r = k.baseR;
     const ANG = 90 * DEG;
     const body = k.body;
+    if (C.reduced) {
+      C.push(at, 0, () => { setTip(body, dx, dz, ANG, r); C.pose(k, { dx, dz, ang: ANG, r }); });
+      C.ev(at, 'mate', k, { winner });
+      return staticGlow(C, k, at, SPIN + FALL + BOUNCE, 0.9);
+    }
     C.push(at, SPIN + FALL + BOUNCE, (p) => {
       const w = p >= 1 ? 0 : Math.min(1, p * 5) * (1 - ease.inQuad(p));
       C.tint(k, 'red', 0.9 * w);
       C.disc(k, p >= 1 ? 0 : w);
     });
-    if (C.reduced) {
-      C.push(at + SPIN, 0, () => { setTip(body, dx, dz, ANG, r); C.pose(k, { dx, dz, ang: ANG, r }); });
-      C.ev(at + SPIN, 'mate', k, { winner });
-      return at + SPIN + FALL + BOUNCE;
-    }
     C.push(at, SPIN, (p) => {               // hop and spin two turns
       if (p >= 1) { body.position.set(0, 0, 0); body.scale.set(1, 1, 1); setLean(body, 0, 0, 0); return; }
       body.position.set(0, 0.5 * Math.sin(Math.PI * p), 0);

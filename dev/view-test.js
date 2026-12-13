@@ -21,16 +21,34 @@
 // (order, set, timing) and the time budgets, plus frame times per profile and
 // "no render at rest".
 //
+// F4: MOVIMENTO (setReducedMotion null / true / false), PRÉ-AQUECER
+// (prewarmAll), DPR and prewarm state in the HUD. runScenarios() also runs
+// the F4 scenarios (runF4): ceremony after prewarmAll on a cold mount (and
+// without waiting), adaptive DPR with synthetic and with really slow frames,
+// reduced motion switched live, setSpeed(0.5) on every animation, memory
+// after 20 set / board swaps; the worst long task of a ceremony comes from a
+// PerformanceObserver('longtask').
+//
 // Console / automation: window.__viewTest = {ok, errors, warnings, booted,
 //   auto, runAuto(opts), goto(ply), tapSquare(sq), tapAt(x, y), view, game(),
 //   pickCheck, scenarios, runScenarios(opts), applyCombo(i), fx (events)}.
 
 import * as THREE from 'three';
-import { view3d } from '../src/view/view3d.js?v=f3a';
+import { view3d } from '../src/view/view3d.js?v=f4a';
 import { Chess } from '../vendor/chess-1.4.0.js';
 
 const T = window.__viewTest;
 const $ = (id) => document.getElementById(id);
+
+// Long tasks (Chrome): the worst main-thread block inside a time window.
+const longTasks = [];
+try {
+  new PerformanceObserver((l) => {
+    for (const e of l.getEntries()) longTasks.push([e.startTime, e.duration]);
+    if (longTasks.length > 600) longTasks.splice(0, 200);
+  }).observe({ type: 'longtask', buffered: true });
+} catch (err) { /* not Chrome */ }
+const worstTask = (t0, t1) => Math.round(Math.max(0, ...longTasks.filter(([st, d]) => st + d >= t0 && st <= t1).map(([, d]) => d)));
 
 // Fixed game: e.p. (5), promotion with capture (9), O-O-O (12), O-O (15),
 // check (18), plain captures (7, 18, 19).
@@ -181,6 +199,8 @@ function updateHud() {
   let g = `giroscópio: ${ts.status} · permissão: ${ts.permission}`;
   if (ts.listening) g += ` · lados ${fmt(ts.yaw)}° altura ${fmt(ts.pitch)}°`;
   lines.push(g);
+  const di = view3d._debug.dprInfo();
+  lines.push(`DPR ${di.dpr} (teto ${di.cap}${di.fixed ? ', fixo ?dpr' : ''}${di.done ? ', parado' : ''}, média ${di.ema} ms) · pré-aquecido ${view3d.isWarm() ? 'sim' : 'não'} · movimento reduzido ${view3d.isReducedMotion() ? 'sim' : 'não'} (${view3d._debug.reducedOverride === null ? 'sistema' : 'app'}) · velocidade ${view3d.getSpeed()}`);
   lines.push(`erros ${T.errors.length} · avisos ${T.warnings.length}${T.pickCheck ? ` · autoteste toque: ${T.pickCheck.errors} erros/${T.pickCheck.checked}` : ''}${T.auto ? ` · auto: ${T.auto.done ? (T.auto.ok ? 'OK' : 'FALHOU') : 'rodando ' + T.auto.steps.length + '/' + SEQ.length}` : ''}`);
   hudEl.textContent = lines.join('\n');
   $('bTilt').textContent = ts.listening ? 'DESLIGAR EFEITO 3D' : 'ATIVAR EFEITO 3D';
@@ -217,7 +237,7 @@ async function play(uci, { skipAfterMs = -1, during = [] } = {}) {
   updateStatus();
   animating++;
   const t0 = performance.now();
-  const times = {};
+  const times = { t0: Math.round(t0 - T00) };   // F4: same clock as the fx log
   const stamp = (k) => (r) => { times[k] = Math.round(performance.now() - t0); return r; };
   const proms = [view3d.animateMove(info).then(stamp('move'))];
   const res0 = game.result();
@@ -432,6 +452,22 @@ $('bCtx').addEventListener('click', () => {
 $('bSets').addEventListener('click', () => { applyCombo((combo + 1) % COMBOS.length).catch((e) => msg(String(e.message || e))); });
 $('bBoard').addEventListener('click', () => { applyBoard(boardId === 'madeira' ? 'marmore' : 'madeira').catch((e) => msg(String(e.message || e))); });
 $('bAsm').addEventListener('click', () => { if (!autoRunning && !scenRunning) view3d.playAssembly(); });
+const RED_LABEL = { null: 'SISTEMA', true: 'REDUZIDO', false: 'NORMAL' };
+$('bRed').addEventListener('click', () => {
+  const cur = view3d._debug.reducedOverride;
+  const next = cur === null ? true : cur === true ? false : null;
+  view3d.setReducedMotion(next);
+  $('bRed').textContent = 'MOVIMENTO: ' + RED_LABEL[String(next)];
+  updateHud();
+});
+$('bWarm').addEventListener('click', () => {
+  const t0 = performance.now();
+  view3d.prewarmAll().then((ok) => {
+    msg(`prewarmAll: ${ok} em ${Math.round(performance.now() - t0)} ms`);
+    setTimeout(() => msg(null), 2500);
+    updateHud();
+  });
+});
 $('bSpeed').addEventListener('click', () => {
   const k = view3d._debug.speed === 1 ? 0.5 : 1;
   view3d.setSpeed(k);
@@ -452,7 +488,7 @@ const setCache = {};
 
 async function loadRegistry() {
   try {
-    reg = await import('../src/sets/registry.js?v=f3a');
+    reg = await import('../src/sets/registry.js?v=f4a');
     if (!reg.sets || !reg.boards) reg = null;
   } catch (err) {
     reg = null;
@@ -467,11 +503,11 @@ async function loadSet(id) {
   if (reg) {
     s = await reg.sets.load(id);
   } else if (id === 'brinquedo') {
-    const m = await import('../src/sets/brinquedo.js?v=f3a');
+    const m = await import('../src/sets/brinquedo.js?v=f4a');
     s = { motion: 'elastico', ...m.createBrinquedoSet(THREE) };
   } else {
     try {
-      const m = await import('../src/sets/classico.js?v=f3a');
+      const m = await import('../src/sets/classico.js?v=f4a');
       s = m.createClassicoSet(THREE, await m.loadGlb(m.CLASSICO_URL, m.CLASSICO_BYTES));
     } catch (err) {
       const b = await loadSet('brinquedo');
@@ -544,6 +580,7 @@ async function runOne(sc, c, extra = {}) {
   view3d._debug.perfStart();
   const base = Math.round(now() - T00);
   const r = await play(sc.uci, extra.opts || {});
+  if (r) r.base = base;
   const pf = view3d._debug.perfStop();
   const plans = view3d._debug.planned().slice(-(r && r.results ? r.results.length : 1));
   await settle();
@@ -598,7 +635,7 @@ async function runOne(sc, c, extra = {}) {
   return row;
 }
 
-async function runScenarios({ combos = [0, 1, 2], restMs = 1200 } = {}) {
+async function runScenarios({ combos = [0, 1, 2], restMs = 1200, f4 = true } = {}) {
   if (scenRunning || autoRunning) return T.scenarios;
   scenRunning = true;
   const out = { done: false, ok: false, rows: [], perf: {}, rest: null };
@@ -617,7 +654,9 @@ async function runScenarios({ combos = [0, 1, 2], restMs = 1200 } = {}) {
           if (r.times.move > 120 + SLACK + 60) row.problems.push('skip demorou ' + r.times.move + ' ms');
           // Events after the skip call actually ran (the 120 ms timer fires late
           // on the software-GL bench, so a 'lift' due at ~110 ms may land at 117).
-          const at = r.times.skipAt != null ? r.times.skipAt : 120;
+          // (skipAt counts from play()'s start, the events from `base` a few
+          // ms earlier: on the software-GL bench that gap reached 24 ms.)
+          const at = (r.times.skipAt != null ? r.times.skipAt : 120) + Math.max(0, (r.times.t0 || 0) - (r.base || 0));
           const late = evs.filter((e) => e.t > at + 1 || e.skipped);
           if (late.length > 1 || late.some((e) => !e.skipped)) row.problems.push('eventos depois do skip (aos ' + at + ' ms): ' + late.map((e) => e.type + '@' + e.t + (e.skipped ? '*' : '')).join(','));
         },
@@ -796,16 +835,22 @@ async function runScenarios({ combos = [0, 1, 2], restMs = 1200 } = {}) {
       });
     }
 
+    if (f4) await runF4(out);
+
     reset();
     await settle(300);
     // At rest: no frame at all. First wait for the last frame already asked
     // for (a software-GL frame can take > 1 s) to come and go.
     const stats = view3d._debug.stage.stats;
     for (let i = 0, f = -1; i < 40; i++) { if (stats.frames === f) break; f = stats.frames; await sleep(700); }
+    await view3d.prewarmAll();   // a pending idle prewarm is a one-off, not "rendering at rest"
+    await quiet();
+    const wf0 = view3d._debug.warmFrames;
     view3d._debug.perfStart();
     await sleep(restMs);
     out.rest = view3d._debug.perfStop();
-    if (out.rest.frames !== 0) out.rows.push({ name: 'repouso', combo: '-', problems: [`${out.rest.frames} quadros em ${restMs} ms parado`] });
+    out.rest.warmFrames = view3d._debug.warmFrames - wf0;
+    if (out.rest.frames !== 0 || out.rest.warmFrames !== 0) out.rows.push({ name: 'repouso', combo: '-', problems: [`${out.rest.frames} quadros (+${out.rest.warmFrames} de prewarm) em ${restMs} ms parado`] });
     // Frame times per profile (moves only, all scenarios of the combo).
     for (const c of combos) {
       const rows = out.rows.filter((r) => r.combo === COMBOS[c].label && r.perf && r.perf.interval && r.perf.interval.n && !/cerim/.test(r.name));
@@ -830,6 +875,340 @@ async function runScenarios({ combos = [0, 1, 2], restMs = 1200 } = {}) {
   return out;
 }
 
+// ---------------------------------------------------------------- F4 scenarios
+
+const progs = () => view3d._debug.programs();
+
+// No frame asked for and none drawn for 400 ms (the software GL of the
+// headless bench can hold a requested rAF for a second or more).
+async function quiet(maxMs = 15000) {
+  const st = view3d._debug.stage;
+  const t0 = now();
+  let f = st.stats.frames, since = now();
+  while (now() - t0 < maxMs) {
+    await sleep(100);
+    if (st.rafPending || st.stats.frames !== f || view3d._debug.busy()) { f = st.stats.frames; since = now(); continue; }
+    if (now() - since >= 400) return true;
+  }
+  return false;
+}
+
+async function remount() {
+  view3d.dispose();
+  await view3d.mount($('c'));
+  setInsets();
+  view3d.setOrientation(orientation);
+  reset();
+}
+
+// Samples snapshot anomalies of one square while an animation plays.
+function sampleSquare(sq, re) {
+  const seen = new Set();
+  const id = setInterval(() => {
+    for (const a of view3d._debug.snapshot().anomalies) if (a.startsWith(sq + ':') && re.test(a)) seen.add(a);
+  }, 10);
+  return () => { clearInterval(id); return Array.from(seen); };
+}
+
+async function runF4(out) {
+  const D = view3d._debug;
+  const row = (name, combo = '-') => { const r = { name, combo, problems: [] }; out.rows.push(r); return r; };
+  const lastPlan = () => D.planned().slice(-1)[0];
+
+  // 1) Ceremony on a cold page after prewarmAll (what the UI does, with a cap).
+  {
+    const r = row('F4 prewarm · cerimônia depois do prewarmAll', 'MISTO');
+    await applyCombo(2);
+    if (reg) await applyBoard('marmore');
+    await remount();
+    const tW = now();
+    const ok = await Promise.race([view3d.prewarmAll(), sleep(20000).then(() => 'teto')]);
+    const warmMs = Math.round(now() - tW);
+    const wl = D.warmLog().filter((e) => e.at >= tW - 5000).map((e) => `${e.phase} ${e.what} ${e.ms}ms`).join(', ');
+    await settle(100);
+    const p0 = progs();
+    const log0 = D.warmLog().length;
+    D.perfStart();
+    const t0 = now();
+    const done = await view3d.playAssembly();
+    const t1 = now();
+    const pf = D.perfStop();
+    const p1 = progs();
+    const sync = D.warmLog().slice(log0).filter((e) => e.why === 'cerimônia');
+    r.times = { warmMs, total: Math.round(t1 - t0) };
+    r.perf = pf;
+    r.events = `prewarmAll=${ok} em ${warmMs} ms; programas ${p0}->${p1}; maior tarefa longa na cerimônia ${worstTask(t0, t1)} ms; intervalo máx ${pf.interval.max} ms em ${pf.frames} quadros; prewarm: ${wl}`;
+    r.longTask = worstTask(t0, t1);
+    if (ok !== true) r.problems.push('prewarmAll não terminou: ' + ok);
+    if (done !== true) r.problems.push('cerimônia resolveu ' + done);
+    if (p1 > p0) r.problems.push(`compilou ${p1 - p0} programa(s) durante a cerimônia`);
+    if (sync.length) r.problems.push('a cerimônia ainda pré-aqueceu na hora');
+    if (!view3d.isWarm()) r.problems.push('isWarm() falso depois da cerimônia');
+  }
+  // 2) Cold, no wait: the ceremony warms synchronously BEFORE its first frame.
+  {
+    const r = row('F4 prewarm · cerimônia fria sem esperar', 'MISTO');
+    await remount();
+    const t0 = now();
+    const p = view3d.playAssembly();
+    const tCall = now();
+    const p0 = progs();
+    const done = await p;
+    const t1 = now();
+    const p1 = progs();
+    const sync = D.warmLog().filter((e) => e.why === 'cerimônia').slice(-1)[0];
+    r.times = { call: Math.round(tCall - t0), total: Math.round(t1 - t0) };
+    r.planned = D.planned().slice(-1);
+    r.events = `pausa antes da cerimônia ${Math.round(tCall - t0)} ms (prewarm síncrono ${sync ? sync.ms : '-'} ms); programas ${p0}->${p1}; maior tarefa longa depois da pausa ${worstTask(tCall + 1, t1)} ms`;
+    r.longTask = worstTask(tCall + 1, t1);
+    if (done !== true) r.problems.push('cerimônia resolveu ' + done);
+    if (p1 > p0) r.problems.push(`compilou ${p1 - p0} programa(s) depois do primeiro quadro`);
+    if (!sync) r.problems.push('não houve prewarm síncrono (já estava quente?)');
+  }
+  if (reg) await applyBoard('madeira');
+  await applyCombo(0);
+  reset();
+  await settle();
+
+  // 3) Adaptive DPR, logic only (synthetic frame times, nothing rendered).
+  {
+    const r = row('F4 DPR · lógica (quadros sintéticos)');
+    const dev = window.devicePixelRatio || 1;
+    const fill = (n, v) => Array(n).fill(v);
+    const info = () => D.dprInfo();
+    // Slow frames one by one until the level changes (the frames after a
+    // step are the confirmation window, fed separately).
+    const feedUntilStep = (ms) => { const d0 = view3d.getDpr(); for (let i = 0; i < 200 && view3d.getDpr() === d0; i++) D.dprFeed([ms]); };
+    if (dev < 1.5) {
+      r.events = 'aparelho com DPR ' + dev + ': nada a reduzir';
+    } else {
+      const top = Math.min(dev, 2);
+      const lvl = (v) => Math.min(dev, v);
+      const steps = [];
+      D.dprReset(2);
+      D.dprFeed(fill(80, 16));
+      steps.push('16 ms: ' + view3d.getDpr());
+      if (view3d.getDpr() !== top) r.problems.push('baixou com 16 ms');
+      feedUntilStep(30);
+      steps.push('30 ms: ' + view3d.getDpr() + ' (média ' + info().steps.slice(-1)[0].ema + ' ms)');
+      if (view3d.getDpr() !== lvl(1.5)) r.problems.push('não baixou para 1,5 com 30 ms');
+      D.dprFeed(fill(40, 30));
+      steps.push('sem ganho: parado=' + info().done + ' salvo=' + info().saved);
+      if (!info().done || info().saved !== null) r.problems.push('sem ganho mas salvou ou continuou');
+      D.dprFeed(fill(100, 40));
+      if (view3d.getDpr() !== lvl(1.5)) r.problems.push('baixou de novo depois de parar');
+      D.dprReset(2);
+      feedUntilStep(30);
+      D.dprFeed(fill(40, 14));
+      steps.push('com ganho: salvo=' + info().saved);
+      if (info().saved !== '1.5') r.problems.push('com ganho não salvou 1.5 (' + info().saved + ')');
+      D.dprFeed(fill(120, 8));
+      if (view3d.getDpr() !== lvl(1.5)) r.problems.push('subiu no meio da partida');
+      if (dev > 1.25) {
+        feedUntilStep(30);
+        D.dprFeed(fill(40, 12));
+        steps.push('segundo degrau: ' + view3d.getDpr() + ' salvo=' + info().saved);
+        if (view3d.getDpr() !== 1.25 || info().saved !== '1.25') r.problems.push('segundo degrau errado');
+      }
+      D.dprReset(2);
+      D.dprFeed([...fill(30, 16), 2500, ...fill(40, 16)]);
+      steps.push('um engasgo de 2,5 s: ' + view3d.getDpr());
+      if (view3d.getDpr() !== top) r.problems.push('um engasgo isolado baixou o DPR');
+      r.events = steps.join(' · ');
+      D.dprReset(2);
+    }
+  }
+  // 4) Adaptive DPR with really slow frames (busy work in every animated frame).
+  {
+    const r = row('F4 DPR · quadros lentos simulados', 'BRINQUEDO');
+    const dev = window.devicePixelRatio || 1;
+    D.dprReset(2);
+    const cv = $('c');
+    const b0 = [cv.width, cv.height];
+    D.slowFrames((d) => (d > 1.6 ? 45 : 0));
+    reset();
+    let n = 0;
+    for (const uci of SEQ.slice(0, 10)) {
+      if (view3d.getDpr() < Math.min(dev, 2)) break;
+      await play(uci);
+      n++;
+    }
+    D.slowFrames(null);
+    await settle();
+    await quiet();
+    const di = D.dprInfo();
+    const rc = cv.getBoundingClientRect();
+    r.events = `DPR ${Math.min(dev, 2)} -> ${di.dpr} depois de ${n} lances; buffer ${b0.join('x')} -> ${cv.width}x${cv.height}; passos ${JSON.stringify(di.steps)}; salvo ${di.saved}`;
+    if (dev >= 1.5 && !(di.dpr < Math.min(dev, 2))) r.problems.push('não baixou com quadros de 45 ms');
+    if (Math.abs(cv.width - Math.floor(rc.width * di.dpr)) > 1) r.problems.push(`buffer ${cv.width} != ${Math.floor(rc.width * di.dpr)}`);
+    const sn = D.snapshot();
+    if (sn.anomalies.length) r.problems.push(...sn.anomalies);
+    const f0 = D.stage.stats.frames;
+    await sleep(1000);
+    if (D.stage.stats.frames !== f0) r.problems.push('quadros em repouso depois de baixar o DPR');
+    D.dprReset(2);
+    reset();
+    await settle();
+  }
+  // 5) Reduced motion, switched live.
+  {
+    const r = row('F4 movimento reduzido · ao vivo', 'BRINQUEDO');
+    await applyCombo(0);
+    const ev = [];
+    view3d.setReducedMotion(true);
+    if (!view3d.isReducedMotion()) r.problems.push('setReducedMotion(true) não ligou');
+    // capture = slide + fade, no confetti
+    reset(['e2e4', 'd7d5']);
+    await settle();
+    let st = { maxParticles: 0 };
+    let stop = sampleParticles(st);
+    const cap = await play('e4d5');
+    await settle();
+    stop();
+    const capPlan = lastPlan();
+    ev.push(`captura ${capPlan} ms, ${st.maxParticles} partículas`);
+    if (!cap || !(capPlan <= 320)) r.problems.push('captura reduzida planejada ' + capPlan + ' ms');
+    if (st.maxParticles) r.problems.push('partículas no modo reduzido: ' + st.maxParticles);
+    // check = static highlight: the king never moves (and in normal mode it does)
+    const kingMoves = async () => {
+      reset(['e2e4', 'f7f6']);
+      await settle();
+      const end = sampleSquare('e8', /inclinada|escala|deslocada|altura/);
+      await play('d1h5');
+      await settle();
+      return end();
+    };
+    const still = await kingMoves();
+    ev.push('xeque: rei ' + (still.length ? 'mexeu ' + still.join(',') : 'parado'));
+    if (still.length) r.problems.push('rei mexeu no xeque reduzido: ' + still.join(', '));
+    // mate: the king is shown lying down, no particles
+    reset(['f2f3', 'e7e5', 'g2g4']);
+    await settle();
+    st = { maxParticles: 0 };
+    stop = sampleParticles(st);
+    await play('d8h4');
+    await settle();
+    stop();
+    if (D.snapshot().mate !== 'e1') r.problems.push('mate reduzido sem o rei deitado');
+    if (st.maxParticles) r.problems.push('partículas no mate reduzido');
+    ev.push(`mate ${lastPlan()} ms, ${st.maxParticles} partículas`);
+    // ceremony = 200 ms fade; turn pulse = one glow, no wave
+    reset();
+    await settle();
+    await view3d.playAssembly();
+    const asmPlan = lastPlan();
+    if (!(asmPlan <= 200)) r.problems.push('cerimônia reduzida ' + asmPlan + ' ms');
+    await view3d.playTurnPulse('w');
+    const pulsePlan = D.pulsePlanned().slice(-1)[0];
+    ev.push(`cerimônia ${asmPlan} ms, pulso ${pulsePlan} ms`);
+    // live: normal again, the same check moves the king (proves the sampler)
+    view3d.setReducedMotion(false);
+    const moved = await kingMoves();
+    ev.push('normal: rei ' + (moved.length ? 'mexeu' : 'parado'));
+    if (!moved.length) r.problems.push('no modo normal o rei não mexeu (amostrador cego?)');
+    // switched to reduced in the middle of a move: lands at once, clean
+    reset(['e2e4', 'd7d5']);
+    await settle();
+    const t0 = now();
+    const pm = play('e4d5', { during: [{ at: 100, fn: () => view3d.setReducedMotion(true) }] });
+    const res = await pm;
+    const took = Math.round(now() - t0);
+    await settle();
+    ev.push(`trocado no meio do lance: terminou em ${took} ms`);
+    if (!res || res.results.some((x) => x !== true)) r.problems.push('lance trocado no meio: promessa != true');
+    const sn = D.snapshot();
+    if (sn.anomalies.length) r.problems.push(...sn.anomalies);
+    view3d.setReducedMotion(null);
+    const sys = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (view3d.isReducedMotion() !== sys) r.problems.push('setReducedMotion(null) não voltou ao sistema');
+    r.events = ev.join(' · ');
+  }
+  // 6) setSpeed(0.5): every animation half as long; callable at any moment.
+  {
+    const r = row('F4 velocidade 0,5', 'CLÁSSICO');
+    await applyCombo(1);
+    const ev = [];
+    const measure = async (k) => {
+      view3d.setSpeed(k);
+      const o = {};
+      reset(['e2e4', 'd7d5']); await settle(); await play('e4d5'); await settle(); o.capture = lastPlan();
+      reset(['e2e4', 'f7f6']); await settle(); await play('d1h5'); await settle(); o.check = D.planned().slice(-2);
+      reset(['f2f3', 'e7e5', 'g2g4']); await settle(); await play('d8h4'); await settle(); o.mate = D.planned().slice(-2);
+      reset(); await settle(); await view3d.playAssembly(); o.ceremony = lastPlan();
+      await view3d.playTurnPulse('w'); o.pulse = D.pulsePlanned().slice(-1)[0];
+      return o;
+    };
+    const n1 = await measure(1);
+    const n05 = await measure(0.5);
+    const half = (a, b) => Math.abs(b - a / 2) <= 2;
+    ev.push(`captura ${n1.capture}->${n05.capture}`, `lance+xeque ${n1.check}->${n05.check}`, `lance+mate ${n1.mate}->${n05.mate}`, `cerimônia ${n1.ceremony}->${n05.ceremony}`, `pulso ${n1.pulse}->${n05.pulse}`);
+    if (!half(n1.capture, n05.capture)) r.problems.push('captura não caiu pela metade');
+    for (let i = 0; i < 2; i++) {
+      if (!half(n1.check[i], n05.check[i])) r.problems.push('xeque não caiu pela metade');
+      if (!half(n1.mate[i], n05.mate[i])) r.problems.push('mate não caiu pela metade');
+    }
+    if (!half(n1.ceremony, n05.ceremony)) r.problems.push('cerimônia não caiu pela metade');
+    if (!half(n1.pulse, n05.pulse)) r.problems.push('pulso SUA VEZ não caiu pela metade');
+    // in the middle of a move: no error, this move keeps its speed, the next one is fast
+    view3d.setSpeed(1);
+    reset(['e2e4', 'd7d5']);
+    await settle();
+    const res = await play('e4d5', { during: [{ at: 100, fn: () => view3d.setSpeed(0.5) }] });
+    await settle();
+    const p1 = lastPlan();
+    await play('e7e6');
+    await settle();
+    const p2 = lastPlan();
+    ev.push(`trocada no meio: este ${p1}, o próximo ${p2}`);
+    if (!res || res.results.some((x) => x !== true)) r.problems.push('trocar no meio: promessa != true');
+    if (!(p2 < p1)) r.problems.push('o lance seguinte não ficou rápido');
+    // a speed chosen before (re)mount holds for every animator, the pulse too
+    view3d.setSpeed(0.5);
+    await remount();
+    await settle();
+    reset(['e2e4', 'd7d5']); await settle(); await play('e4d5'); await settle();
+    const rmCap = lastPlan();
+    await view3d.playTurnPulse('w');
+    const rmPulse = D.pulsePlanned().slice(-1)[0];
+    ev.push(`depois de remontar: captura ${rmCap}, pulso ${rmPulse}`);
+    if (!half(n1.capture, rmCap)) r.problems.push('remontado: captura perdeu a velocidade 0,5');
+    if (!half(n1.pulse, rmPulse)) r.problems.push('remontado: pulso SUA VEZ perdeu a velocidade 0,5');
+    view3d.setSpeed(1);
+    const sn = D.snapshot();
+    if (sn.anomalies.length) r.problems.push(...sn.anomalies);
+    r.events = ev.join(' · ');
+  }
+  // 7) Memory: 20 set / board swaps (lobby carousel), nothing grows.
+  {
+    const r = row('F4 memória · 20 trocas de set e tabuleiro');
+    const snap = () => ({ ...D.memory(), clones: D.tintClones(), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null });
+    // Compared in the SAME state: i = 4 and 16 (Clássico + Mármore), 7 and 19
+    // (Clássico + Madeira).
+    const m = {};
+    for (let i = 0; i < 20; i++) {
+      await applyCombo(i % 3);
+      if (reg) await applyBoard(i % 4 < 2 ? 'marmore' : 'madeira');
+      reset();
+      await view3d.prewarmAll();
+      await settle(30);
+      // Snapshot only at rest: on the software-GL bench the first frame of a
+      // rebuilt board can come 0.5-1 s late (GPU process busy), and before it
+      // its programs / texture are not counted yet (a timing artefact, not a leak).
+      if ([4, 7, 16, 19].includes(i)) { await quiet(); m[i] = snap(); }
+    }
+    r.events = `5ª/17ª troca: ${JSON.stringify(m[4])} / ${JSON.stringify(m[16])} · 8ª/20ª: ${JSON.stringify(m[7])} / ${JSON.stringify(m[19])}`;
+    for (const [a, b] of [[4, 16], [7, 19]]) {
+      for (const k of ['geometries', 'textures', 'programs', 'clones']) {
+        if (m[b][k] > m[a][k]) r.problems.push(`${k} cresceu ${m[a][k]} -> ${m[b][k]} (troca ${a + 1} -> ${b + 1})`);
+      }
+    }
+    if (reg) await applyBoard('madeira');
+    await applyCombo(0);
+    reset();
+    await settle();
+  }
+}
+
 // ---------------------------------------------------------------- boot
 
 const origError = console.error.bind(console);
@@ -838,7 +1217,7 @@ const origWarn = console.warn.bind(console);
 console.warn = (...a) => { T.warnings.push(a.map(String).join(' ')); origWarn(...a); };
 
 Object.assign(T, {
-  runAuto, goto, tapSquare, tapAt, reset, SEQ, runPickCheck, runScenarios, applyCombo, applyBoard, play,
+  runAuto, goto, tapSquare, tapAt, reset, SEQ, runPickCheck, runScenarios, applyCombo, applyBoard, play, runF4,
   view: view3d,
   game: () => game,
   tapCount: () => tapCount,
@@ -876,6 +1255,9 @@ async function boot() {
   updateHud();
   setInterval(() => { refreshOk(); updateHud(); }, 250);
   if (/[?&]pickcheck\b/.test(location.search)) runPickCheck();
+  // As the UI before the ceremony: let the idle prewarm finish first (its
+  // GPU work would otherwise delay the first frames of the sequence).
+  if (/[?&](cenarios|auto)\b/.test(location.search)) await Promise.race([view3d.prewarmAll(), sleep(20000)]);
   if (/[?&]cenarios\b/.test(location.search)) runScenarios();
   else if (/[?&]auto\b/.test(location.search)) runAuto();
   else if (orientation === game.turn()) view3d.playTurnPulse(game.turn());
