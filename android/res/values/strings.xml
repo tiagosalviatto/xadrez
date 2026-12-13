@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Xadrez 3D</string>
+    <string name="service_description">Xadrez 3D: convite da sala por NFC</string>
+    <string name="aid_group_description">Tag NFC Forum Type 4 (NDEF)</string>
+</resources>

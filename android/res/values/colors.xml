@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher icon background (the knight in ic_launcher_fg is white on this). -->
+    <color name="ic_launcher_bg">#14181F</color>
+    <!-- Knight colour, used by tools that regenerate the PNGs (kept here for reference). -->
+    <color name="ic_launcher_fg">#FFFFFF</color>
+</resources>

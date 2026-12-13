@@ -1,0 +1,9 @@
+# Android build output and signing key (the key stays in OneDrive, never in git)
+android/build/
+android/keystore/
+# Local tooling
+node_modules/
+.claude/
+*.log
+Thumbs.db
+desktop.ini

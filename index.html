@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Xadrez 3D</title>
+  <!-- ?v= forces browsers to fetch matching versions of every file after a
+       release (GitHub Pages lets them cache each file for 10 minutes, which
+       otherwise mixes old and new files). Bump it on every release. -->
+  <link rel="stylesheet" href="styles.css?v=f0a">
+  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#0f1115">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Xadrez 3D">
+</head>
+<body>
+  <main id="app">
+
+    <!-- MENU -->
+    <section class="screen" id="s-menu">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">&#9822;</div>
+        <h1>XADREZ <span>3D</span></h1>
+        <p class="sub">em dupla, um celular para cada</p>
+      </div>
+      <div class="actions">
+        <button id="b-play" class="btn primary">JOGAR COM ALGUÉM</button>
+        <a class="btn" href="spikes/3d/">TESTE 3D</a>
+        <a class="btn" href="spikes/brinquedo/">SET BRINQUEDO</a>
+      </div>
+      <footer class="foot"><span id="ver" class="ver"></span></footer>
+    </section>
+
+    <!-- NOME -->
+    <section class="screen" id="s-nome">
+      <form id="f-name" class="stack" autocomplete="off">
+        <label for="i-name" class="label">SEU NOME</label>
+        <input id="i-name" type="text" maxlength="16" autocomplete="off" autocapitalize="words"
+               spellcheck="false" enterkeyhint="go" placeholder="como o outro vai te ver">
+        <button type="submit" class="btn primary">COMEÇAR</button>
+        <button type="button" class="btn ghost" data-back>VOLTAR</button>
+      </form>
+    </section>
+
+    <!-- SALA (host waiting for the guest) -->
+    <section class="screen" id="s-sala">
+      <p class="label">SALA</p>
+      <div id="sala-code" class="code"></div>
+      <div id="sala-err" class="err hidden"></div>
+      <div id="sala-qr" class="qr"></div>
+      <p id="sala-qrhint" class="hint">o outro celular aponta a câmera para o QR</p>
+      <p id="sala-url" class="url"></p>
+      <p id="sala-status" class="status"></p>
+      <div class="nfc">
+        <div id="nfc-on" class="nfc-touch hidden">
+          <strong class="pulse">ENCOSTE O OUTRO CELULAR</strong>
+          <small>costas com costas, por 2 segundos</small>
+        </div>
+        <div id="nfc-off" class="stack hidden">
+          <p class="warn">NFC desligado: ligue para convidar encostando</p>
+          <button id="b-nfc" class="btn primary">LIGAR NFC</button>
+        </div>
+        <p id="nfc-none" class="hint hidden">este celular não convida por NFC: use o QR</p>
+        <a id="b-apk" class="btn hidden" href="android/apk/xadrez.apk">BAIXAR APP (CONVITE POR NFC)</a>
+        <p id="nfc-ios" class="hint hidden">no iPhone não há convite por NFC: use o QR</p>
+      </div>
+      <button class="btn ghost" data-back>VOLTAR</button>
+    </section>
+
+    <!-- CONVITE (guest opened ?room=XXXXXX) -->
+    <section class="screen" id="s-convite">
+      <p class="label">CONVITE</p>
+      <div class="code small">SALA <span id="conv-code"></span></div>
+      <div id="conv-ask" class="stack">
+        <p class="hint">alguém te chamou para jogar xadrez em dupla</p>
+        <button id="b-enter" class="btn primary">ENTRAR</button>
+        <button class="btn ghost" data-back>AGORA NÃO</button>
+      </div>
+      <div id="conv-wait" class="stack hidden">
+        <p id="conv-status" class="status"></p>
+        <button class="btn ghost" data-back>VOLTAR AO MENU</button>
+      </div>
+    </section>
+
+    <!-- CONECTADO (both phones) -->
+    <section class="screen" id="s-conectado">
+      <p class="label">CONECTADO · SALA <span id="c-code"></span></p>
+      <div class="pair">
+        <div class="who"><small id="c-me-role">VOCÊ</small><b id="c-me"></b></div>
+        <span class="vs">×</span>
+        <div class="who"><small id="c-peer-role">PARCEIRO</small><b id="c-peer"></b></div>
+      </div>
+      <dl class="stats">
+        <div><dt>latência</dt><dd id="c-rtt">-</dd></div>
+        <div><dt>mensagens/s</dt><dd id="c-rate">-</dd></div>
+        <div><dt>conexão</dt><dd id="c-net">-</dd></div>
+      </dl>
+      <button id="b-vib" class="btn primary big">VIBRAR</button>
+      <p id="c-vib" class="flash"></p>
+      <button class="btn ghost" data-back>SAIR DA SALA</button>
+
+      <div id="c-overlay" class="overlay hidden">
+        <div class="box stack">
+          <h2 id="c-ov-title">CONEXÃO PERDIDA</h2>
+          <p id="c-ov-msg" class="hint"></p>
+          <button class="btn" data-back>SAIR DA SALA</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Diagnostics panel (?diag or 5 taps on the version) -->
+  <aside id="diag" class="hidden" aria-label="diagnóstico">
+    <div class="diag-bar">
+      <b>DIAGNÓSTICO</b>
+      <button id="d-copy" class="btn mini">COPIAR LOG</button>
+      <button id="d-reset" class="btn mini">ZERAR MÁX.</button>
+      <button id="d-close" class="btn mini">FECHAR</button>
+    </div>
+    <pre id="d-live"></pre>
+    <pre id="d-log"></pre>
+  </aside>
+
+  <script src="src/config.js?v=f0a"></script>
+  <script src="src/store.js?v=f0a"></script>
+  <script src="src/net.js?v=f0a"></script>
+  <script src="src/room.js?v=f0a"></script>
+  <script src="src/native.js?v=f0a"></script>
+  <script src="vendor/qrcode.js?v=f0a"></script>
+  <script src="src/qr.js?v=f0a"></script>
+  <script src="src/tick.js?v=f0a"></script>
+  <script src="src/ui.js?v=f0a"></script>
+  <script src="src/main.js?v=f0a"></script>
+  <script src="src/immersive.js?v=f0a"></script>
+</body>
+</html>

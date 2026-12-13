@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Xadrez 3D — teste de dupla no PC</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #111; color: #aaa; font: 12px monospace; }
+    .row { display: flex; height: calc(100% - 22px); gap: 6px; padding: 0 6px; justify-content: center; }
+    iframe { flex: 0 1 420px; border: 1px solid #333; background: #000; }
+    p { margin: 4px 8px; height: 14px; }
+  </style>
+</head>
+<body>
+  <!-- Dev tool: both phones side by side in one visible tab. Left = host:
+       click JOGAR COM ALGUÉM and type a name. The right frame then opens the
+       invite for that room and joins by itself ("&auto", name CONVIDADO).
+       Frames don't persist the client id (net.js), so resume can't be tested
+       here: that needs real phones. -->
+  <p id="msg">esquerda = anfitrião: clique em JOGAR COM ALGUÉM · a direita entra sozinha na sala</p>
+  <div class="row">
+    <iframe id="host" src="../?net&amp;diag"></iframe>
+    <iframe id="guest" src="about:blank"></iframe>
+  </div>
+  <script>
+    const host = document.getElementById('host');
+    const guest = document.getElementById('guest');
+    const msg = document.getElementById('msg');
+    let code = null;
+    setInterval(() => {
+      let mp;
+      try { mp = host.contentWindow.Xadrez && host.contentWindow.Xadrez.room && host.contentWindow.Xadrez.room.mp; } catch (e) { return; }
+      const c = mp && mp.role === 'host' ? mp.code : null;
+      if (c && c !== code) {
+        code = c;
+        guest.src = '../?net&diag&auto&room=' + c;
+        msg.textContent = 'sala ' + c + ' · direita = convidado (entrou sozinho)';
+      }
+    }, 500);
+  </script>
+</body>
+</html>

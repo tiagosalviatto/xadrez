@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spike F0c · Set Brinquedo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2a2d33; color: #f2f2f2; font-family: system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #bar { position: fixed; top: 10px; left: 10px; display: flex; gap: 8px; flex-wrap: wrap; z-index: 2; }
+  #bar button { font: 700 13px system-ui, sans-serif; letter-spacing: .04em; padding: 9px 12px; border: 0; border-radius: 8px;
+    background: #ff6a55; color: #1b1b1b; cursor: pointer; }
+  #bar button.alt { background: #e9e3d4; }
+  #bar button[hidden] { display: none; }
+  #hud { position: fixed; right: 10px; top: 10px; z-index: 2; background: rgba(15,17,22,.78); border-radius: 8px; padding: 8px 10px;
+    font: 12px/1.35 ui-monospace, Consolas, monospace; }
+  #hud table { border-collapse: collapse; }
+  #hud td, #hud th { padding: 1px 6px; text-align: right; }
+  #hud th { font-weight: 700; color: #f0b62e; }
+  #hud td:first-child, #hud th:first-child { text-align: left; }
+  #hud .warn { color: #ff8a75; }
+  /* Phones in portrait: at the top-right the HUD covered the buttons and
+     swallowed their taps. Move it to the bottom, show only the two summary
+     lines, and let a tap on it toggle the per-piece table. */
+  @media (max-width: 640px) {
+    #hud { top: auto; left: 8px; right: 8px; bottom: 8px; font-size: 11px; padding: 5px 8px; }
+    #hud:not(.open) table { display: none; }
+    #hint { display: none; }
+  }
+  #hint { position: fixed; left: 10px; bottom: 10px; font-size: 12px; opacity: .7; z-index: 2; }
+  #err { position: fixed; inset: 0; display: none; place-items: center; background: #2a2d33; padding: 20px; text-align: center; z-index: 5; }
+</style>
+<script type="importmap">
+{"imports":{"three":"../../vendor/three-r185/three.module.min.js","three/addons/":"../../vendor/three-r185/addons/"}}
+</script>
+</head>
+<body>
+<div id="bar">
+  <button id="btnCam" type="button">CÂMERA DE JOGO</button>
+  <button id="btnSide" type="button" class="alt" hidden>LADO: BRANCAS</button>
+  <button id="btnSq" type="button" class="alt">CASAS: SIM</button>
+  <button id="btnSpin" type="button" class="alt">GIRO: SIM</button>
+</div>
+<div id="hud">carregando…</div>
+<div id="hint">Arraste para girar · roda do mouse para zoom (vitrine)</div>
+<div id="err"></div>
+<canvas id="c"></canvas>
+<script>
+  // Surface load/runtime errors on screen: phones have no devtools, and a failed
+  // module import would otherwise leave the HUD stuck on "carregando...".
+  window.addEventListener('error', function (e) {
+    var el = document.getElementById('err');
+    var src = e.target && e.target !== window && (e.target.src || e.target.href);
+    el.style.display = 'grid';
+    el.textContent = 'Erro: ' + (e.message || (src ? 'falha ao carregar ' + src : 'desconhecido'));
+  }, true);
+  // Tap the HUD to show/hide the per-piece table (only hidden on narrow screens).
+  document.getElementById('hud').addEventListener('click', function () {
+    this.classList.toggle('open');
+  });
+</script>
+<script>
+  // Android app back button (MainActivity BACK_JS calls Xadrez.back(): falsy
+  // closes the app). On a spike page, go back to the menu page instead.
+  window.Xadrez = window.Xadrez || {};
+  window.Xadrez.back = function () {
+    if (history.length > 1) { history.back(); return true; }
+    return false;
+  };
+</script>
+<script type="module" src="main.js?v=f0a"></script>
+</body>
+</html>

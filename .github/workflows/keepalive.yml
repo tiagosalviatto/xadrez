@@ -1,0 +1,51 @@
+# Keeps the Xadrez Supabase project (Free tier) from being paused for
+# inactivity: every 3 days it reads the 1-row public.keepalive table
+# (supabase/schema.sql) through the REST API with the public anon key.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL       e.g. https://<project-ref>.supabase.co (no trailing slash)
+#   SUPABASE_ANON_KEY  the anon/public key (same one as src/config.js)
+#
+# Note: GitHub disables scheduled workflows after 60 days without commits in
+# a public repository; re-enable it in the Actions tab if that happens.
+
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '23 9 */3 * *'   # 09:23 UTC every 3rd day of the month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read public.keepalive
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Secrets SUPABASE_URL and SUPABASE_ANON_KEY are required"
+            exit 1
+          fi
+          url="${SUPABASE_URL%/}/rest/v1/keepalive?select=id"
+          # A legacy anon key is a JWT ("eyJ..."): also send it as the bearer
+          # token. New publishable keys (sb_publishable_...) go in apikey only.
+          auth=()
+          case "$SUPABASE_ANON_KEY" in
+            eyJ*) auth=(-H "Authorization: Bearer $SUPABASE_ANON_KEY") ;;
+          esac
+          code=$(curl -sS -o body.txt -w '%{http_code}' --max-time 30 --retry 2 --retry-delay 15 \
+            -H "apikey: $SUPABASE_ANON_KEY" "${auth[@]}" "$url") || code="curl-failed"
+          echo "HTTP $code"
+          head -c 500 body.txt 2>/dev/null || true
+          echo
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase keep-alive failed (HTTP $code)"
+            exit 1
+          fi
