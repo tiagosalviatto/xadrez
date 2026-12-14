@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Xadrez 3D · teste do professor</title>
+  <meta name="theme-color" content="#0c0c0f">
+  <link rel="icon" href="data:,">
+  <!-- Spike P0 do professor (docs/plano-professor.md, seções 5.3 e 6). Página
+       isolada: não carrega o jogo, só o motor (Worker) e, com "3D ligado", a
+       vista 3D real (src/view/view3d.js + set Clássico + tabuleiro Madeira).
+       Parâmetros (para a bancada; o Tiago só toca nos botões):
+         ?auto       começa sozinho        ?sem3d     3D desligado
+         ?estresse   liga o estresse       ?semsimd   finge aparelho sem SIMD
+         ?referencia mede o lance de referência (sem 3D, sem linha de base)
+         ?semsonda   finge que a sonda de carga falhou
+         ?semsf      finge que o Stockfish falhou (o teste segue para o Lozza) -->
+  <style>
+    @font-face { font-family: 'Bricolage'; src: url('../../assets/fonts/bricolagegrotesque/BricolageGrotesque-800-Condensed.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+    @font-face { font-family: 'Figtree'; src: url('../../assets/fonts/figtree/Figtree-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+    @font-face { font-family: 'Figtree'; src: url('../../assets/fonts/figtree/Figtree-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+    /* Tokens copiados de styles.css (Palco), para não depender do jogo. */
+    :root {
+      --palco: #0c0c0f; --giz: #f3eee4; --apoio: #cfc9be; --apagado: #aaa49a; --sussurro: #8f8a82;
+      --voce: #ffb23e; --outro: #8ec5ff; --xeque: #ff4a3d; --tinta-voce: #1a1104; --ok: #5fd08a;
+      --folha: rgba(24, 24, 29, 0.94); --linha: rgba(243, 238, 228, 0.08); --chip: rgba(243, 238, 228, 0.09);
+      --voce-12: rgba(255, 178, 62, 0.12); --outro-12: rgba(142, 197, 255, 0.12); --xeque-12: rgba(255, 74, 61, 0.12);
+      --f-pico: 'Bricolage', 'Arial Narrow', sans-serif; --f-texto: 'Figtree', system-ui, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+      --sombra-btn: 0 10px 40px rgba(255, 178, 62, 0.28);
+    }
+    * { box-sizing: border-box; }
+    html { font-synthesis: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    html, body { margin: 0; background: var(--palco); color: var(--giz); font: 400 15px/1.45 var(--f-texto); }
+    body { padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px); max-width: 560px; margin: 0 auto; }
+    .marca { font: 600 13px var(--f-texto); letter-spacing: .12em; color: var(--sussurro); text-transform: uppercase; }
+    h1 { font: 800 40px/0.95 var(--f-pico); margin: 6px 0 10px; letter-spacing: -.01em; }
+    p { margin: 0 0 12px; color: var(--apoio); }
+    .peq { font-size: 13px; color: var(--sussurro); }
+    .grupo { margin: 16px 0 6px; font: 600 13px var(--f-texto); color: var(--sussurro); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { font: 600 15px var(--f-texto); color: var(--giz); background: var(--chip); border: 1px solid var(--linha);
+      border-radius: 999px; padding: 10px 14px; min-height: 44px; cursor: pointer; touch-action: manipulation; }
+    .chip[aria-pressed="true"] { background: var(--voce-12); border-color: var(--voce); color: var(--voce); }
+    .chip:disabled { opacity: .45; }
+    .btn1 { display: block; width: 100%; margin: 20px 0 8px; min-height: 56px; border: 0; border-radius: 16px;
+      background: var(--voce); color: var(--tinta-voce); font: 800 24px var(--f-pico); letter-spacing: .01em;
+      box-shadow: var(--sombra-btn); cursor: pointer; touch-action: manipulation; }
+    .btn1:disabled { opacity: .4; box-shadow: none; }
+    .btn2 { min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--linha); background: var(--chip);
+      color: var(--giz); font: 600 15px var(--f-texto); cursor: pointer; touch-action: manipulation; }
+    .btn2.perigo { color: var(--xeque); border-color: var(--xeque); background: var(--xeque-12); }
+    .linha-btn { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+    .linha-btn .btn2 { flex: 1 1 140px; }
+    #progresso { margin: 14px 0; }
+    .barra { height: 10px; border-radius: 99px; background: var(--chip); overflow: hidden; }
+    .barra > i { display: block; height: 100%; width: 0; background: var(--voce); transition: width .3s; }
+    #etapa { margin-top: 8px; font: 600 15px var(--f-texto); color: var(--giz); }
+    #etapa small { display: block; font: 400 13px var(--f-texto); color: var(--sussurro); }
+    #palco3d { position: relative; width: 100%; height: 34vh; min-height: 220px; max-height: 360px; margin: 12px 0;
+      border-radius: 16px; overflow: hidden; background: #000; }
+    #palco3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    #palco3d .rot { position: absolute; left: 10px; top: 8px; font: 600 13px var(--f-texto); color: var(--apoio);
+      text-shadow: 0 1px 3px #000; pointer-events: none; }
+    .aviso { border-radius: 14px; padding: 12px 14px; margin: 12px 0; font: 600 15px/1.4 var(--f-texto); }
+    .aviso.ruim { background: var(--xeque-12); color: #ffb0a8; border: 1px solid var(--xeque); }
+    .aviso.info { background: var(--outro-12); color: var(--outro); border: 1px solid rgba(142,197,255,.4); }
+    .aviso small { display: block; font-weight: 400; color: var(--apoio); margin-top: 4px; }
+    #vereditos { list-style: none; margin: 10px 0; padding: 0; }
+    #vereditos li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+    #vereditos b { flex: 0 0 auto; min-width: 92px; text-align: center; font: 600 13px var(--f-texto); border-radius: 8px; padding: 3px 6px; }
+    #vereditos .passa b { background: rgba(95,208,138,.15); color: var(--ok); }
+    #vereditos .falha b { background: var(--xeque-12); color: var(--xeque); }
+    #vereditos .anota b { background: var(--outro-12); color: var(--outro); }
+    #vereditos span { color: var(--apoio); font-size: 15px; }
+    #vereditos span em { display: block; font-style: normal; color: var(--sussurro); font-size: 13px; }
+    pre#texto { font: 11px/1.4 var(--mono); color: var(--apoio); background: var(--folha); border: 1px solid var(--linha);
+      border-radius: 12px; padding: 10px; white-space: pre-wrap; word-break: break-word; max-height: 50vh; overflow: auto;
+      -webkit-user-select: text; user-select: text; }
+    a { color: var(--outro); }
+    .oculto { display: none !important; }
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"../../vendor/three-r185/three.module.min.js","three/addons/":"../../vendor/three-r185/addons/"}}
+  </script>
+</head>
+<body>
+  <div class="marca">Xadrez 3D · teste</div>
+  <h1>Teste do professor</h1>
+  <p>Mede se o "cérebro" das dicas roda bem neste celular. Leva até 3 minutos. Deixe a tela ligada e
+    <b>não troque de app</b> enquanto roda. No fim, toque em <b>Copiar resultado</b> e cole na conversa.</p>
+
+  <div id="recarga" class="aviso ruim oculto"></div>
+  <div id="semsimd" class="aviso info oculto"></div>
+
+  <div id="opcoes">
+    <div class="grupo">Você está usando</div>
+    <div class="chips" id="rede">
+      <button class="chip" data-rede="wifi" aria-pressed="false">Wi-Fi</button>
+      <button class="chip" data-rede="4g" aria-pressed="false">4G / 5G</button>
+      <button class="chip" data-rede="?" aria-pressed="true">Não sei</button>
+    </div>
+    <div class="grupo">Opções</div>
+    <div class="chips">
+      <button class="chip" id="op3d" aria-pressed="true">3D ligado (como na partida)</button>
+      <button class="chip" id="opestresse" aria-pressed="false">Teste de estresse (+30 s)</button>
+    </div>
+  </div>
+
+  <button id="comecar" class="btn1">Começar teste</button>
+  <div class="linha-btn"><button id="parar" class="btn2 perigo oculto">Parar</button></div>
+
+  <div id="progresso" class="oculto">
+    <div class="barra"><i id="barra"></i></div>
+    <div id="etapa">…</div>
+  </div>
+
+  <div id="palco3d" class="oculto"><canvas id="c3d"></canvas><div class="rot" id="rot3d"></div></div>
+
+  <div id="saida" class="oculto">
+    <ul id="vereditos"></ul>
+    <div class="linha-btn">
+      <button id="copiar" class="btn2">Copiar resultado</button>
+      <button id="compartilhar" class="btn2 oculto">Compartilhar</button>
+    </div>
+    <pre id="texto"></pre>
+    <div class="linha-btn"><button id="selecionar" class="btn2">Selecionar o texto</button></div>
+  </div>
+
+  <p class="peq" style="margin-top:24px">Este teste não usa sua partida nem a internet além de baixar o motor
+    (~1,2 MB). <a href="../../">Voltar ao jogo</a></p>
+
+  <script src="../../src/sets/manifest.js?v=f5"></script>
+  <script src="posicoes.js?v=p0-1"></script>
+  <script src="spike.js?v=p0-2"></script>
+</body>
+</html>

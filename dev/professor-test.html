@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xadrez 3D: teste do analisador do professor</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; background: #111; color: #ccc; font: 13px/1.4 monospace; }
+    main { padding: 10px 14px; }
+    #summary { font-size: 20px; font-weight: bold; padding: 8px 0; }
+    .good { color: #4fdc7a; }
+    .bad { color: #ff6b6b; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { padding: 6px 0; border-bottom: 1px solid #222; }
+    li div { color: #999; white-space: pre-wrap; word-break: break-word; }
+    p { color: #888; }
+  </style>
+</head>
+<body>
+  <main>
+    <!-- Dev tool, no network: hand-written positions through the professor's
+         fact analyzer (src/professor/analista-core.js, a pure ES module that
+         imports ../../vendor/chess-1.4.0.js by relative path). Needs to be
+         served over http (python -m http.server at the repo root, then open
+         /dev/professor-test.html). Same tests in Node: node dev/professor-test.js
+         The detector bench (Lichess puzzles) is node tools/bancada-professor.mjs. -->
+    <div id="summary">rodando...</div>
+    <p>analisador de fatos do professor (src/professor/analista-core.js) · resultado também em window.__professorTest</p>
+    <ul id="list"></ul>
+  </main>
+  <script src="professor-test.js?v=f5"></script>
+  <script type="module">
+    const list = document.getElementById('list');
+    try {
+      const core = await import('../src/professor/analista-core.js?v=f5');
+      const res = await window.ProfessorTest.run({ core });
+      window.__professorTest = res;
+      window.ProfessorTest.render(res, list);
+    } catch (e) {
+      document.getElementById('summary').textContent = 'ERRO: ' + e.message;
+      document.getElementById('summary').className = 'bad';
+      window.__professorTest = { passed: 0, failed: 1, details: [{ name: 'carregar', ok: false, info: e.message }] };
+    }
+  </script>
+</body>
+</html>

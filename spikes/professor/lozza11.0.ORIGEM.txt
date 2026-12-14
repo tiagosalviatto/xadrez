@@ -1,0 +1,13 @@
+Lozza 11.0 (Colin Jenkins, https://github.com/op12no2/lozza), motor UCI em JavaScript puro.
+Usado só nesta página de spike como plano B (não vai para o jogo).
+
+Baixado sem alteração de:
+  https://github.com/op12no2/lozza/releases/download/v11.0/lozza11.0.js
+SHA-256:
+  36feb6a0614fd66148d454131371bd2e5d78d326c3cd10aca0e26483b3d213e1  lozza11.0.js
+
+Licença (arquivo LICENCE do repositório na tag v11.0, texto integral):
+  "Feel free to use as you like but I always appreciate an email
+   telling me about your project and how you use Lozza."
+(O LICENCE atual do master diz o mesmo com outras palavras: uso livre, com ou sem atribuição.
+O GitHub classifica como "Other / NOASSERTION": não é uma licença SPDX padrão.)

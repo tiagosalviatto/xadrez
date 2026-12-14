@@ -272,6 +272,24 @@ Se algo falhar, abra com `?dev&diag`, vá em ⋯ → DIAGNÓSTICO → **COPIAR L
 
 ---
 
+## Bloco P0: teste do professor no celular (página de teste, sem mudar o jogo)
+
+**O que é:** uma página que mede se o motor das dicas (Stockfish) roda bem no seu celular, antes de eu ligar o professor no jogo. Ela não mexe na partida nem no histórico. Leva uns 3 minutos por aparelho.
+
+**No Poco, dentro do APK** (o mais importante):
+1. Abra o app → **Créditos** (rodapé do menu) → **Teste do professor (medição no celular)**.
+2. Marque **Wi-Fi** ou **4G/5G** (o que você estiver usando), deixe **3D ligado** e toque em **Começar teste**.
+3. Não troque de app até acabar. No fim, toque em **Copiar resultado** e cole aqui no chat. Se o Copiar falhar, use **Selecionar o texto**.
+
+**No iPhone (Safari):**
+1. Abra https://tiagosalviatto.github.io/xadrez/spikes/professor/ e faça o mesmo.
+2. Depois, rode de novo com **Teste de estresse** ligado e cole os dois resultados.
+3. Se a página recarregar sozinha no meio, ela avisa e mostra o resultado parcial: cole assim mesmo, é exatamente o que eu preciso saber.
+
+**O que eu decido com isso:** se o Stockfish fica (ou se troco pelo Lozza, mais leve), quantos nós a dica pode pensar, e se vale pré-carregar o motor no começo da partida.
+
+**Enquanto isso:** sigo construindo as dicas no jogo (analisador, frases, botão), que não dependem deste resultado.
+
 ## Já feito (F0)
 
 - ✅ Supabase: projeto `xadrez` criado, chave publishable no código, tabela `keepalive` criada, secrets do GitHub criados.

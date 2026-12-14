@@ -1,0 +1,18 @@
+Stockfish.js 19 lite single-thread (pacote npm "stockfish" 19.0.2, por Chess.com / Nathan Rugg,
+sobre o Stockfish 19 do time oficial). Licença: GNU GPL v3 (Copying.txt, do próprio pacote).
+Código-fonte: https://github.com/nmrugg/stockfish.js  ·  https://github.com/official-stockfish/Stockfish
+
+Baixado sem alteração de:
+  https://unpkg.com/stockfish@19.0.2/bin/stockfish-19-lite-single.js
+  https://unpkg.com/stockfish@19.0.2/bin/stockfish-19-lite-single.wasm
+  https://unpkg.com/stockfish@19.0.2/Copying.txt
+
+SHA-256:
+  2ecba87750dc4dbd47085c1975610980f0cedba87ebab2e47a91f43ba5c3404c  stockfish-19-lite-single.js
+  ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de  stockfish-19-lite-single.wasm
+  0b383d5a63da644f628d99c33976ea6487ed89aaa59f0b3257992deac1171e6b  Copying.txt
+(Copying.txt confere com o "integrity" do unpkg: sha256-Czg9WmPaZE9ijZnDOXbqZIftiaqlnwsyV5kt6sEXHms=)
+
+REGRA: esta pasta tem a versão no nome e NUNCA é sobrescrita. O .js monta a URL do .wasm a partir
+de location.pathname (sem a query ?v=), então trocar o .wasm aqui deixaria celulares com o .js
+velho em cache misturando versões. Versão nova = pasta nova (vendor/stockfish-<versão>/).

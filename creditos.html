@@ -94,6 +94,16 @@
       font: 600 18px var(--f-texto);
       box-shadow: 0 10px 40px rgba(255, 178, 62, .28);
     }
+    .btn2 {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 52px;
+      border-radius: 18px;
+      border: 1.5px solid var(--voce);
+      color: var(--voce);
+      font: 600 16px var(--f-texto);
+    }
     .btn:active { opacity: .7; }
     footer { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
   </style>
@@ -146,6 +156,23 @@
       <a href="https://polyhaven.com/a/chess_set" rel="noopener" target="_blank">polyhaven.com/a/chess_set</a>
       <p class="note">Modificado: peças separadas, escala normalizada, texturas
         redimensionadas, casas do Mármore recoloridas e legendas a-h/1-8.</p>
+    </section>
+
+    <section class="card">
+      <h3>Stockfish <small>19 lite, via stockfish.js 19.0.2</small></h3>
+      <p class="what">o motor do professor (em teste; só é baixado quando o professor é usado)</p>
+      <p class="meta">The Stockfish developers · stockfish.js: Nathan Rugg · licença <b>GPL-3.0</b></p>
+      <a href="https://github.com/nmrugg/stockfish.js" rel="noopener" target="_blank">github.com/nmrugg/stockfish.js</a>
+      <p class="note">Sem alteração. Código-fonte: github.com/official-stockfish/Stockfish e o link acima.
+        Texto da licença em vendor/stockfish-19.0.2/Copying.txt.</p>
+    </section>
+
+    <section class="card">
+      <h3>Lichess: puzzles e aberturas</h3>
+      <p class="what">posições para testar o professor e os nomes das aberturas</p>
+      <p class="meta">lichess.org · licença <b>CC0</b> (domínio público)</p>
+      <a href="https://database.lichess.org/#puzzles" rel="noopener" target="_blank">database.lichess.org</a>
+      <p class="note">Também github.com/lichess-org/chess-openings (CC0).</p>
     </section>
 
     <h2>Fontes</h2>
@@ -255,6 +282,7 @@
     </details>
 
     <footer>
+      <a class="btn btn2" href="spikes/professor/">Teste do professor (medição no celular)</a>
       <a class="btn btn1" href="./">Voltar ao jogo</a>
     </footer>
   </main>
