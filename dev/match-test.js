@@ -1914,6 +1914,41 @@
     return out.join('; ');
   });
 
+  // ================================================================================
+  // -- P1 (professor Oscar) -----------------------------------------------------------
+  // ================================================================================
+
+  // Plan 5.2.6: the 'dica' message {gid, n} is an OPTIONAL message of PROTO 4
+  // (src/config.js). A client without a listener (0.6-f5, or these pages: the
+  // real net/room/match, no ui.js) gets it in the middle of a game and drops it
+  // (net.js: handlers[ev] missing = ignored); the game goes on. A page that
+  // listens (0.7-p1's ui.js) gets the payload.
+  scenario('45 P1: mensagem "dica" no meio da partida: sem ouvinte é ignorada, a partida segue; com ouvinte chega', async (env) => {
+    const W = makeWorld(env, 45);
+    const S = pairFS(W, env);
+    expect(startFS(W, S.H, S.G), 'partida não começou');
+    expect(playFS(W, () => [S.H, S.G], SCHOLAR.slice(0, 3)), 'início: ' + sumFS(W, S.H, S.G));
+    const gid = S.H.match.state.gid;
+    const errs0 = (W.errors || []).length;
+    const recv0 = S.G.net.stats.recv, recvH0 = S.H.net.stats.recv;
+    // host -> guest and guest -> host, nobody listening
+    expect(S.H.room.send('dica', { gid, n: 1 }) === true, 'room.send dica (anfitrião) não enviou');
+    expect(S.G.room.send('dica', { gid, n: 1 }) === true, 'room.send dica (convidado) não enviou');
+    W.run(3000);
+    expect(S.G.net.stats.recv > recv0 && S.H.net.stats.recv > recvH0, 'a mensagem não chegou ao outro (o teste não mediria nada)');
+    // the rest of the game, through the same pages
+    expect(playFS(W, () => [S.H, S.G], SCHOLAR), 'depois da dica: ' + sumFS(W, S.H, S.G));
+    bothFS(S.H, S.G, { winner: 'w', reason: 'mate' }, 'mate depois da dica');
+    expect((W.errors || []).length === errs0, 'erros: ' + (W.errors || []).slice(errs0).join(' | '));
+    // now with a listener on the guest (what 0.7-p1's ui.js does)
+    const got = [];
+    S.G.room.on('dica', (p) => got.push(p));
+    S.H.room.send('dica', { gid, n: 2 });
+    W.run(3000);
+    expect(got.length === 1 && got[0].gid === gid && got[0].n === 2, 'ouvinte: ' + JSON.stringify(got));
+    return 'sem ouvinte: ignorada nos dois sentidos, mate no lance 7; com ouvinte: {gid, n: 2} chegou';
+  });
+
   async function run(env) {
     const results = { passed: 0, failed: 0, details: [] };
     // rules for direct checks (same source, its own window).

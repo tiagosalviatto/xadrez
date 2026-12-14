@@ -372,6 +372,17 @@ const MAX_TARGETS = 32;
 
 // Selected square, legal targets (dot = empty, ring = capture; drawn over
 // everything), last move (two tinted squares) and check (reddish king square).
+// P1: the professor's hint (h.dica = {de, para}): see below.
+export const DICA = {
+  color: 0xffb23e,       // --voce (amber = you)
+  opacity: 0.9,
+  shaft: 0.18,           // shaft width (squares)
+  head: 0.42,            // head width
+  headLen: 0.36,         // head length
+  trim: 0.3,             // the arrow stops this short of each square's centre
+  lastDim: 0.2,          // last-move tint while a hint is shown (normal 0.42)
+  lastOpacity: 0.42,
+};
 export function createHighlights() {
   const group = new THREE.Group();
   group.name = 'highlights';
@@ -409,6 +420,60 @@ export function createHighlights() {
     group.add(m);
   }
 
+  // P1 (plan 3.1): the professor's hint. A flat amber arrow from centre to
+  // centre (trimmed 0.3 square at each end; a knight gets a straight one), an
+  // amber ring on the origin, a faint disc + ring on the destination. Shape,
+  // never a filled square: the last move is a filled yellow pair, dimmed to
+  // 0.2 while the hint is up. Over everything (depthTest off, renderOrder 11,
+  // above the target dots' 10). Built HERE so the 'scene' prewarm unit
+  // compiles and draws it (view3d warmExtrasOn): the first hint compiles nothing.
+  // dicaAnim(grow, alpha, pulse) is driven by view3d's entrance tween.
+  const dicaMat = (op) => new THREE.MeshBasicMaterial({
+    color: DICA.color, transparent: true, opacity: op, depthTest: false, depthWrite: false, toneMapped: false,
+  });
+  const arrowMat = dicaMat(DICA.opacity), ringMat = dicaMat(DICA.opacity), discMat = dicaMat(0.35);
+  const shaftGeo = new THREE.PlaneGeometry(1, DICA.shaft).rotateX(-Math.PI / 2).translate(0.5, 0, 0);
+  const headShape = new THREE.Shape();
+  headShape.moveTo(0, -DICA.head / 2);
+  headShape.lineTo(DICA.headLen, 0);
+  headShape.lineTo(0, DICA.head / 2);
+  headShape.closePath();
+  const headGeo = new THREE.ShapeGeometry(headShape).rotateX(-Math.PI / 2);
+  const ringGeo = new THREE.RingGeometry(0.40, 0.47, 40).rotateX(-Math.PI / 2);
+  const discGeo = new THREE.CircleGeometry(0.35, 32).rotateX(-Math.PI / 2);
+  const arrow = new THREE.Group();
+  arrow.name = 'dica-seta';
+  const shaft = new THREE.Mesh(shaftGeo, arrowMat);
+  const head = new THREE.Mesh(headGeo, arrowMat);
+  arrow.add(shaft, head);
+  const ringFrom = new THREE.Mesh(ringGeo, ringMat);
+  const ringTo = new THREE.Mesh(ringGeo, ringMat);
+  const discTo = new THREE.Mesh(discGeo, discMat);
+  const dicaParts = [arrow, ringFrom, ringTo, discTo];
+  for (const m of [shaft, head, ringFrom, ringTo, discTo]) { m.renderOrder = 11; m.frustumCulled = false; }
+  for (const m of dicaParts) { m.visible = false; group.add(m); }
+  let dicaLen = 0;                        // arrow length (squares) of the hint on screen
+  const dicaState = { grow: 1, alpha: 1, pulse: 1 };
+  function applyDica() {
+    const { grow, alpha, pulse } = dicaState;
+    const L = dicaLen * Math.max(0, Math.min(1, grow));
+    const hl = Math.min(DICA.headLen, L);
+    shaft.scale.x = Math.max(1e-4, L - hl);
+    shaft.visible = L - hl > 1e-3;
+    head.position.x = L - hl;
+    head.scale.setScalar(Math.max(1e-4, hl / DICA.headLen));
+    arrowMat.opacity = DICA.opacity * alpha;
+    ringMat.opacity = DICA.opacity * alpha;
+    discMat.opacity = 0.35 * alpha;
+    ringTo.scale.setScalar(pulse);
+  }
+  function dicaAnim(grow, alpha, pulse) {
+    if (grow != null) dicaState.grow = grow;
+    if (alpha != null) dicaState.alpha = alpha;
+    if (pulse != null) dicaState.pulse = pulse;
+    applyDica();
+  }
+
   const _m = new THREE.Matrix4();
   const putAt = (mesh, sq, y) => {
     const p = squareToXZ(sq);
@@ -425,6 +490,22 @@ export function createHighlights() {
     if (h.lastMove) {
       putAt(last[0], h.lastMove.from, last[0].position.y);
       putAt(last[1], h.lastMove.to, last[1].position.y);
+    }
+    // P1: the hint (arrow + rings), and the last move dimmed under it.
+    for (const m of dicaParts) m.visible = false;
+    lastMat.opacity = h.dica ? DICA.lastDim : DICA.lastOpacity;
+    if (h.dica) {
+      const a = squareToXZ(h.dica.de), b = squareToXZ(h.dica.para);
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const d = Math.hypot(dx, dz) || 1;
+      dicaLen = Math.max(0.2, d - 2 * DICA.trim);
+      arrow.position.set(a.x + dx / d * DICA.trim, 0.03, a.z + dz / d * DICA.trim);
+      arrow.rotation.set(0, Math.atan2(-dz, dx), 0);
+      putAt(ringFrom, h.dica.de, 0.03);
+      putAt(ringTo, h.dica.para, 0.03);
+      putAt(discTo, h.dica.para, 0.028);
+      arrow.visible = true;
+      applyDica();
     }
     let nd = 0, nr = 0;
     for (const t of h.targets) {
@@ -446,7 +527,19 @@ export function createHighlights() {
     lastMat.dispose(); checkMat.dispose(); checkTex.dispose(); selMat.dispose(); markMat.dispose();
     dots.geometry.dispose(); rings.geometry.dispose();
     dots.dispose(); rings.dispose();
+    arrowMat.dispose(); ringMat.dispose(); discMat.dispose();
+    shaftGeo.dispose(); headGeo.dispose(); ringGeo.dispose(); discGeo.dispose();
   }
 
-  return { group, set, dispose };
+  // dicaInfo(): what the hint shows now (tests / ?dev).
+  function dicaInfo() {
+    return {
+      visible: arrow.visible, len: +dicaLen.toFixed(3), grow: dicaState.grow, alpha: dicaState.alpha, pulse: dicaState.pulse,
+      lastOpacity: lastMat.opacity, arrowOpacity: arrowMat.opacity,
+      from: ringFrom.visible ? xzToSquare(ringFrom.position.x, ringFrom.position.z) : null,
+      to: ringTo.visible ? xzToSquare(ringTo.position.x, ringTo.position.z) : null,
+    };
+  }
+
+  return { group, set, dispose, dicaAnim, dicaInfo };
 }

@@ -38,6 +38,7 @@ Supabase Realtime para ligar os dois celulares.
    **Ajustes** (no menu, no lobby e no ⋯; fica guardado no aparelho): animação **Normal** ou
    **Rápida**, **Reduzir movimento** (como no celular, ou sempre ligado), **Som** e, no
    Android, **Vibração**.
+   **Dica do Oscar** (o professor): ver [abaixo](#dicas-do-oscar-o-professor).
 6. **Fim**, em três tempos: na vitória, "Xeque-mate" grande, depois "Você venceu" com o
    placar e por fim os botões; na derrota, o tabuleiro fica em primeiro plano, com luz fria e
    um título menor ("Ana levou essa."). Um toque pula para o fim. **Revanche** é um toque só:
@@ -60,6 +61,35 @@ nunca convida por NFC: a Apple não deixa um app comum virar etiqueta NFC.
   diferente** (`PROTO`, ver [Versões](#versões-proto-e-v)): aparece "versão diferente"; feche o
   app dos recentes e recarregue o Safari. Versões do jogo com o mesmo `PROTO` (ex.: 0.5 e 0.6)
   jogam juntas.
+
+### Dicas do Oscar (o professor)
+
+- Na sua vez, o botão **Dica · 3** (lâmpada, à direita de "sua vez") pede uma dica ao Oscar.
+  Cada jogador tem **3 dicas por partida**. Cada dica é **1 lance** (uma seta âmbar no
+  tabuleiro, com um anel na casa de saída e outro na de chegada) e **1 frase** em português
+  ("Cavalo para f3 (Cf3)" + o motivo: centro, desenvolvimento, peça sem defesa, mate...).
+- A primeira dica baixa o motor (Stockfish, ~1,2 MB, uma vez; depois fica no cache) e
+  mostra "abrindo…"; as outras mostram "pensando…". No PC uma dica leva menos de 1 s; no
+  celular ainda não foi medido (estimativa: 1 a 2 s).
+- Fechar a dica (✕) e tocar de novo **na mesma posição** mostra a mesma dica sem gastar
+  outra. Jogar um lance, o fim da partida ou sair da tela cancelam uma dica que ainda não
+  chegou, **sem gastar**. Recarregar a página **não devolve** dicas (o contador é por
+  partida).
+- **O outro é sempre avisado:** "Ana usou uma dica · 1 de 3" (aviso azul-gelo) e, no
+  nome dela, "· 1 dica". O tabuleiro do outro não mostra a seta.
+- Sem IA na nuvem: o lance vem do Stockfish 19 rodando **no próprio celular** (num Web
+  Worker), e a frase sai de um catálogo de frases prontas escolhida por um analisador que só
+  afirma o que conferiu na linha do motor (`docs/plano-professor.md`).
+- Se o celular não roda o motor (sem WebAssembly SIMD: iPhone com iOS anterior ao 16.4), o
+  botão fica apagado: "Professor indisponível neste celular". Duas falhas seguidas fazem o
+  mesmo até a próxima partida; uma falha avisa "O professor não respondeu. A dica não foi
+  gasta."
+- No ⋯: "Dicas do Oscar · 2 de 3 restantes". Com `?dev`, as dicas não têm limite (para
+  testes) e o cartão diz "sem limite (?dev)".
+- O cartão não cobre o tabuleiro: numa tela baixa ele fica compacto e, se ainda não couber, o
+  tabuleiro sobe o necessário enquanto ele está aberto (`src/ui.js` `dicaAjustar`). O leitor
+  de tela recebe o texto por uma região `role="status"` que está sempre na árvore.
+- Ao sair da tela do jogo, os dois Workers (motor e analista) são encerrados.
 
 ### Histórico
 
@@ -97,7 +127,8 @@ Compilação, testes, ponte `XadrezNative` e regras do convite: [`android/README
 |---|---|
 | `index.html`, `styles.css` | o jogo: telas em HTML/CSS por cima de um canvas WebGL; `styles.css` tem as cores, fontes e peças comuns (direção de arte Palco) |
 | `css/sala.css`, `css/partida.css` | o estilo da SALA, da chegada e do lobby; e o da partida e do FIM |
-| `src/` | scripts clássicos no namespace `window.Xadrez` (`config`, `net`, `room`, `match`, `rules`, `store`, `history`, `tick`, `ui`, `main`, `audio`, `native`, `immersive`, `qr`) |
+| `src/` | scripts clássicos no namespace `window.Xadrez` (`config`, `net`, `room`, `match`, `rules`, `store`, `history`, `tick`, `ui`, `main`, `audio`, `native`, `immersive`, `qr`, `professor`) |
+| `src/professor.js`, `src/professor/` | o professor Oscar: `professor.js` (fila do motor, vigia, contador de dicas) e, em Workers, o analista (`analista.js` + `analista-core.js`, frases em pt-BR); o motor é o `vendor/stockfish-19.0.2/` e o livro de aberturas é `assets/professor/aberturas-v1.json` |
 | `src/bridge.js` | o único módulo ES: carrega three.js e chess.js pelo import map, publica `Xadrez.THREE`/`Xadrez.Chess` e dispara `xadrez-ready` |
 | `src/view/` | a vista 3D (módulos ES): cena, câmera, gestos, toque, animação, efeitos, tabuleiros |
 | `src/sets/` | os sets de peças (Clássico, Brinquedo) e o registro de sets e tabuleiros |
@@ -129,6 +160,9 @@ e abra `http://127.0.0.1:8000/`. (No Claude Code, a configuração `xadrez` do
 | `dev/match-test.html` | protocolo da partida sem rede: anfitrião e convidado num barramento que perde, duplica, atrasa e reordena mensagens, mais os cenários da retomada (app morto, aba recarregada, 10 min fora) com relógio simulado |
 | `dev/view-test.html` | a vista 3D sozinha, sem rede (toque-toque contra você mesmo); `?auto` joga uma sequência de 19 lances, `?cenarios` roda todos os cenários de animação; o resultado fica em `window.__viewTest` |
 | `dev/asset-test.html` | confere os sets e tabuleiros (tamanhos, triângulos, orientação) |
+| `dev/professor-test.html` | o analista do professor (fatos, frases, escolha do lance); também roda no Node: `node dev/professor-test.js` |
+| `dev/professor-motor-test.html` | a fila do motor, a vigia, o contador e o leitor UCI com transcrições reais; também `node dev/professor-motor-test.js` |
+| `dev/professor-motor.html` | o motor e o analista de verdade num punhado de posições (`?auto`), com tempos |
 
 Parâmetros na URL do jogo:
 
@@ -168,15 +202,20 @@ Parâmetros na URL do jogo:
 
 ## Versões, PROTO e `?v=`
 
-- **`VERSION`** (em `src/config.js`, hoje `0.6-f5`): aparece no rodapé do menu e no
+- **`VERSION`** (em `src/config.js`, hoje `0.7-p1`): aparece no rodapé do menu e no
   diagnóstico. No app, o rodapé mostra também a versão do APK (`· app 0.5`).
 - **`PROTO`** (hoje `4`): versão do protocolo de rede. Sobe a cada mudança de mensagem, de
   versão do chess.js ou de formato dos sets. Celulares com `PROTO` diferente não se
   conectam ("versão diferente"); `VERSION` diferente com o mesmo `PROTO` conecta e joga.
+  Mensagens **opcionais** do PROTO 4 (um cliente sem ouvinte as ignora, então não sobem o
+  `PROTO`): `vib` e, desde a 0.7-p1, `dica` `{gid, n}` (o aviso de que o outro usou uma dica).
+  A 0.6-f5 e a 0.7-p1 jogam juntas; quem está na 0.6 só não vê o aviso.
 - **`?v=`**: o GitHub Pages deixa o navegador guardar cada arquivo por 10 minutos. A cada
-  versão, **todo** `?v=` muda junto, com o mesmo valor (hoje `f5`): os scripts e os três CSS
+  versão, **todo** `?v=` muda junto, com o mesmo valor (hoje `p1`): os scripts e os três CSS
   (`styles.css`, `css/sala.css`, `css/partida.css`) no `index.html` **e** todo `import` de
   `src/view/*.js` e `src/sets/*.js`, em todos os arquivos (inclusive `dev/`). Sem isso, um celular pode misturar arquivos velhos e novos.
+- **O motor e o livro do professor** também levam a versão no nome da pasta/arquivo
+  (`vendor/stockfish-19.0.2/`, `aberturas-v1.json`): o `?v=` não chega ao `.wasm`.
 - **Modelos 3D** levam a versão no nome (`pecas-v1.glb`): um arquivo publicado nunca é
   sobrescrito; um modelo novo vira `-v2`.
 - **App Android:** `versionCode`/`versionName` no `android/AndroidManifest.xml`. O user agent
@@ -198,6 +237,10 @@ Parâmetros na URL do jogo:
   insuficiente, 3 repetições, 50 lances) acontecem sozinhos.
 - **Sets mistos:** as peças do outro aparecem no set dele; **TUDO NO MEU SET** muda só a sua
   vista. O tabuleiro é preferência local.
+- **Professor no aparelho, sob demanda:** o Oscar (Stockfish + analista) roda em Web Workers
+  e só existe depois do 1º toque em **Dica**, nunca na SALA nem no lobby (o convite NFC
+  depende do tick de 250 ms). A frase nunca afirma o que o código não conferiu; na dúvida,
+  ela é genérica.
 
 O porquê de cada uma está em [`docs/plano.md`](docs/plano.md).
 
@@ -205,6 +248,8 @@ O porquê de cada uma está em [`docs/plano.md`](docs/plano.md).
 
 - [`docs/plano.md`](docs/plano.md): proposta, stack, protocolo, fases e verificação.
 - [`docs/pesquisa.md`](docs/pesquisa.md): a pesquisa que embasou o plano.
+- [`docs/plano-professor.md`](docs/plano-professor.md): o plano do professor Oscar (motor,
+  analista, frases, UX, testes).
 - [`docs/RESULTADOS-F0.md`](docs/RESULTADOS-F0.md): resultados dos testes em celular da F0.
 - [`docs/PASSOS-TIAGO.md`](docs/PASSOS-TIAGO.md): o que mudou em cada fase, os testes e as
   decisões a revisar.

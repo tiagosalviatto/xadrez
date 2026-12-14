@@ -645,6 +645,82 @@ body.fim-ver #board { transform: none !important; opacity: 1 !important; }
   .f-acoes { bottom: calc(env(safe-area-inset-bottom) + 12px); gap: 4px; }
 }
 
+/* -- P1: o professor Oscar (chip no HUD, cartão da dica, aviso do outro) ------------- */
+/* Chip on my state line, at the right: absolute inside #g-bottom, so the block's
+   height (gameInsets, the camera) never changes. 36 px drawn, 44 px of touch. */
+.g-dica-chip {
+  position: absolute;
+  right: 0;
+  top: 26px;                 /* centred on #g-turn-text (l1 32 + 2 + 21/2 - 18) */
+  height: 36px;
+  min-height: 36px;
+  gap: 6px;
+  padding: 0 14px 0 11px;
+  background: rgba(12, 12, 15, .66);
+  box-shadow: inset 0 0 0 1px var(--linha);
+  text-shadow: none;
+  pointer-events: auto;
+  transition: color var(--t-toque), background var(--t-toque), opacity 180ms var(--assenta);
+}
+.g-dica-chip::before { content: ''; position: absolute; inset: -4px -2px; }   /* 44 px to touch */
+.g-dica-chip svg { width: 19px; height: 19px; color: var(--voce); }
+.g-dica-chip b { font-weight: 600; color: var(--voce); }
+.g-dica-chip.apagado { color: var(--sussurro); background: rgba(12, 12, 15, .4); box-shadow: none; }
+.g-dica-chip.apagado svg, .g-dica-chip.apagado b { color: var(--sussurro); }
+.g-dica-chip.ocupado { color: var(--apoio); }
+#s-jogo #g-dica-chip { pointer-events: auto; }
+/* while the card is up the bottom block steps aside (sai antes de entrar) */
+#g-bottom { transition: transform var(--t-ui) var(--assenta), opacity 180ms var(--assenta); }
+body.g-dica-on #g-bottom { opacity: 0; }
+body.g-dica-on #g-dica-chip { pointer-events: none; }
+/* The card: fixed over the bottom block, OUTSIDE it (gameInsets measures #g-bottom).
+   Only the ✕ takes the touch; the board stays reachable around it. */
+.g-dica {
+  position: fixed;
+  left: var(--m-folha);
+  right: var(--m-folha);
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  z-index: 9;
+  margin: 0;
+  padding: 10px 10px 14px 16px;
+  border-radius: 16px;
+  text-align: left;
+  background: var(--folha);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: inset 0 0 0 1px rgba(255, 178, 62, .16);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity 180ms var(--assenta), transform 180ms var(--assenta), visibility 0s linear 180ms;
+}
+body.g-dica-on .g-dica {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity var(--t-ui) var(--assenta) 200ms, transform var(--t-ui) var(--assenta) 200ms, visibility 0s linear 0s;
+}
+.g-dica .x { pointer-events: auto; width: 44px; height: 44px; background: transparent; }
+body:not(.g-dica-on) .g-dica .x { pointer-events: none; }
+.gd-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; margin: -6px -4px 0 0; }
+.gd-tit { font-weight: 600; color: var(--voce); }
+.gd-lance { margin: 0; }
+.gd-san { font-weight: 400; color: var(--sussurro); }
+.gd-frase { margin: 6px 0 0; }
+/* short screen / long phrase (src/ui.js dicaAjustar): the same card, smaller */
+.g-dica.compacta { padding: 6px 8px 10px 14px; }
+.g-dica.compacta .gd-cab { min-height: 26px; }
+.g-dica.compacta .gd-lance { font-size: 15px; line-height: 1.3; }
+.g-dica.compacta .gd-frase { margin-top: 2px; font-size: 13px; line-height: 1.35; }
+/* the ⋯ line (information, not a button) */
+#g-sheet .m-info { cursor: default; }
+#g-sheet .m-info .ico34 { color: var(--voce); }
+/* the other's action, in ice */
+.toast.gelo { box-shadow: inset 0 0 0 1px rgba(142, 197, 255, .45); }
+.toast.gelo b { font-weight: 600; color: var(--outro); }
+body.g-ended .g-dica { opacity: 0 !important; visibility: hidden !important; }
+
 /* -- Movimento reduzido (sistema ou AJUSTES) ---------------------------------------- */
 /* Sem deslocamento, sem clarão, sem faísca, sem tremor, sem faixa de xeque; o estado
    continua chegando por opacidade (200 ms). */
@@ -667,3 +743,8 @@ html.rm .gfim *, html.rm .gfim *::before, html.rm .gfim *::after { transition-du
 html.rm .roll > i { transition: none !important; }
 html.rm #g-promo button[data-promo], html.rm #g-sheet .linha-m { transition: none; }
 html.rm #g-promo button[data-promo]:active { transform: none; }
+html.rm .g-dica, html.rm body.g-dica-on .g-dica { transform: none; }
+html.rm .g-dica { transition: opacity 200ms linear, visibility 0s linear 200ms; }
+html.rm body.g-dica-on .g-dica { transition: opacity 200ms linear, visibility 0s linear 0s; }
+html.rm #g-bottom { transition: opacity 200ms linear; }
+html.rm .g-dica-chip:active { transform: none; }

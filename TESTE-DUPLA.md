@@ -2,7 +2,7 @@
 
 **Para que serve:** conferir o jogo inteiro com dois celulares reais: o **Poco X8 Pro**
 (anfitrião, no app Android) e o **iPhone 16** (convidado, no Safari). Leva uns 45 min.
-Versão deste roteiro: **0.6-f5** (visual novo "Palco"; o app continua o 0.5).
+Versão deste roteiro: **0.7-p1** (visual "Palco" + as dicas do Oscar; o app continua o 0.5).
 
 Site: **https://tiagosalviatto.github.io/xadrez/**. Se algo falhar, veja
 [Como mandar o diagnóstico](#como-mandar-o-diagnóstico) no fim.
@@ -18,7 +18,7 @@ Cores que valem em todas as telas, nos dois celulares: **âmbar = você**, **azu
    assim** → abrir → **Instalar** (instala por cima, sem perder nada).
 2. Poco: **NFC ligado**. iPhone: desbloqueado, fora da Câmera e da Wallet.
 3. Feche o app do Poco nos recentes e abra de novo; recarregue o Safari do iPhone.
-4. No rodapé do menu, os **dois** mostram **v0.6-f5** (o Poco mostra também **· app 0.5**).
+4. No rodapé do menu, os **dois** mostram **v0.7-p1** (o Poco mostra também **· app 0.5**).
    Se um ainda mostrar a versão antiga, espere uns minutos e repita o passo 3: o site guarda
    cache por até 10 min.
 5. O menu não pode mostrar **Teste 3D** nem **Set Brinquedo** (só aparecem com `?dev`).
@@ -196,6 +196,32 @@ Comece outra partida e jogue uns 6 lances.
    guardado uma resolução menor). Toque **Redefinir**: a linha mostra "redefinida" e, se
    havia "lembrada", ela some. Anote o que aparecia antes de tocar, nos dois celulares.
 
+## 7c. Dicas do Oscar (o professor, P1)
+
+Uma partida nova (sem `?dev`: com `?dev` as dicas não têm limite). Cores: âmbar = você,
+azul-gelo = o outro.
+
+| # | Quem | Faça | O que deve acontecer |
+|---|---|---|---|
+| 1 | os dois | olhe à direita de "sua vez" | um botão com **lâmpada** e **Dica · 3**. Na vez de quem joga, o número é âmbar; no outro celular o botão fica apagado (cinza) |
+| 2 | quem **não** está na vez | toque no botão | aviso "**A dica só vale na sua vez**". Nada mais acontece |
+| 3 | quem está na vez | toque em **Dica · 3** | o botão diz "pensando…" (na 1ª vez pode dizer "abrindo…": baixa o motor, ~1,2 MB). **Anote quantos segundos** até a dica aparecer, e se foi no 4G ou no Wi-Fi |
+| 4 | o mesmo | olhe a dica | uma **seta âmbar** cresce da peça até a casa (anel na saída, anel na chegada; a casa amarela do último lance fica mais fraca). O bloco de baixo some e entra um cartão: "**Dica do Oscar · 1 de 3**", o lance por extenso ("Cavalo para f3 (Cf3)") e uma frase curta. O tabuleiro continua tocável fora do cartão |
+| 5 | o **outro** | olhe a tela na hora | aviso azul-gelo "**Tiago usou uma dica · 1 de 3**" e, ao lado da cor dele em cima, "**brancas · 1 dica**". **Nenhuma seta** aparece no tabuleiro do outro |
+| 6 | quem pediu | toque no **⋯** | o cartão some e a seta fica; a folha tem a linha "**Dicas do Oscar · 2 de 3 restantes**". Feche: o cartão volta |
+| 6b | quem pediu | com o cartão aberto, mude a **VISÃO** (⋯) nas 3 posições | o cartão **nunca cobre casa** da sua fileira de baixo nem a seta. Num celular baixo o texto do cartão fica menor e, se precisar, o tabuleiro sobe um pouco e volta no ✕ |
+| 7 | quem pediu | toque no **✕** do cartão, depois em **Dica · 2** | o ✕ tira o cartão e a seta; o 2º toque mostra **a mesma dica de novo**, sem gastar (continua "1 de 3", e o outro **não** recebe novo aviso) |
+| 8 | quem pediu | jogue qualquer lance | a seta e o cartão somem |
+| 9 | quem pediu | na próxima vez, toque em **Dica · 2** e, antes de a dica chegar, jogue um lance | a dica é cancelada **sem gastar** (continua **Dica · 2** na vez seguinte) |
+| 10 | o mesmo | use a 2ª e a 3ª dica | depois da 3ª o botão vira "**Sem dicas**" (apagado); tocar nele avisa "**As 3 dicas desta partida acabaram**" |
+| 11 | o iPhone | recarregue o Safari no meio da partida | volta à partida sozinho, com o **mesmo** número de dicas (recarregar não devolve dicas) e a marca "· N dicas" do outro |
+| 12 | os dois | termine a partida | no FIM o botão e o cartão somem |
+| 13 | o Poco | **Reduzir movimento: Ligado** (Ajustes), peça uma dica | a seta e o cartão aparecem só esmaecendo (sem crescer, sem pulsar); "pensando" sem os pontinhos piscando |
+| 14 | o Poco | DIAGNÓSTICO (5 toques na versão) depois de algumas dicas | a linha "professor:" mostra "carga … ms", "última … ms … nós": anote os números |
+
+Se o botão ficar apagado com "**Indisponível**" desde o começo, o celular não roda o motor
+(iPhone com iOS anterior ao 16.4). Anote o modelo e a versão do iOS.
+
 ## 8. Convidado Android (se houver um 2º Android)
 
 1. Repita a seção 1 com o 2º Android no lugar do iPhone (NFC ligado, tela desbloqueada). No
@@ -214,6 +240,10 @@ Comece outra partida e jogue uns 6 lances.
 ## O que não está no jogo
 
 - Relógio, desfazer e pedir empate por regra (os empates automáticos acontecem sozinhos).
+- Dicas: só 3 por partida, só na sua vez, sem conversa com o Oscar, sem jogar contra ele
+  (o "Oscar adversário" é uma fase futura). Não dá para desligar o botão de dica ainda.
+- Celular na 0.6-f5 jogando com um na 0.7-p1: joga normal, mas o da 0.6 não vê o aviso de
+  dica do outro (nem tem o botão).
 - iPhone não convida por NFC (só QR). Anfitrião no navegador funciona, mas sem retomada.
 - App Android instalado por APK, sem loja.
 - Os dois celulares precisam estar no mesmo protocolo de rede (`PROTO`). Versões do jogo

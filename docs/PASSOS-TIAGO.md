@@ -290,6 +290,64 @@ Se algo falhar, abra com `?dev&diag`, vá em ⋯ → DIAGNÓSTICO → **COPIAR L
 
 **Enquanto isso:** sigo construindo as dicas no jogo (analisador, frases, botão), que não dependem deste resultado.
 
+## Bloco P1: dicas do Oscar (versão `0.7-p1`, sem APK novo)
+
+**O que mudou:** o professor tem nome, **Oscar**, e já está no jogo.
+- Na sua vez aparece, à direita de "sua vez", um botão com uma **lâmpada**: **Dica · 3**. Cada um tem **3 dicas por partida**.
+- Uma dica é **1 lance + 1 frase**: uma **seta âmbar** no tabuleiro (da peça até a casa) e um cartão embaixo com "Dica do Oscar · 1 de 3", o lance por extenso ("Cavalo para f3 (Cf3)") e uma frase curta com o motivo.
+- **O outro sempre fica sabendo:** aparece "Tiago usou uma dica · 1 de 3" (azul-gelo) e, ao lado da cor no alto, "brancas · 1 dica". A seta só aparece para quem pediu.
+- O motor (Stockfish) roda **no próprio celular** e só é baixado no **1º toque** em Dica (~1,2 MB, uma vez). Nada disso acontece na SALA nem no lobby, então o convite por NFC não é afetado.
+- Não existe IA na nuvem: a frase vem de um catálogo de frases prontas. Quando o Oscar não tem certeza do motivo, a frase é **genérica de propósito** (ex.: "É o lance que o Oscar recomenda aqui…"), em vez de inventar.
+- O **⋯** mostra "Dicas do Oscar · 2 de 3 restantes".
+
+**Teste no celular (≈10 min, Poco + iPhone).** Antes, confira `v0.7-p1` no rodapé dos dois. O roteiro passo a passo está em `TESTE-DUPLA.md`, seção **7c**.
+1. **A 1ª dica no 4G (o mais importante):** no iPhone, **desligue o Wi-Fi**. Comece uma partida e, na vez do iPhone, toque em **Dica · 3**. **Conte os segundos** até a seta aparecer (o botão diz "abrindo…" e depois "pensando…"). Anote o número. Depois, uma dica no Wi-Fi, para comparar.
+2. **As 3 dicas:** use as 3 dicas num dos celulares, em lances diferentes. Depois da 3ª, o botão vira **Sem dicas** e, ao tocar, avisa "As 3 dicas desta partida acabaram".
+3. **O outro vê o aviso:** a cada dica, o outro celular mostra "Tiago usou uma dica · N de 3" e a marca "· N dicas" ao lado da cor. **Nenhuma seta** aparece no celular do outro.
+4. **Sem dica na vez do outro:** toque em **Dica** quando **não** for a sua vez. Tem que aparecer "A dica só vale na sua vez" e nada mais.
+5. **Recarregar não devolve dicas:** no iPhone, depois de usar 1 ou 2 dicas, recarregue o Safari. A partida volta sozinha e o botão continua com o mesmo número (não volta para 3).
+6. **Mesma dica de novo, de graça:** feche o cartão no **✕** e toque em Dica de novo, sem jogar: tem que aparecer a **mesma** dica, ainda "1 de 3".
+6b. **O cartão não tapa o tabuleiro:** com uma dica na tela, olhe a **fileira de baixo** do tabuleiro (a sua) e mude a **VISÃO** (⋯ → Visão) nas 3 posições. O cartão nunca pode cobrir casa nem a seta. Num celular baixo (iPhone SE ou mini), o texto do cartão fica um pouco menor e, se ainda não couber, o **tabuleiro sobe um pouco** enquanto o cartão está aberto e volta ao lugar no ✕. Se em algum momento o cartão cobrir casa, mande um print.
+7. **Se aparecer "Indisponível" no botão desde o começo:** o celular não roda o motor (iPhone com iOS antes do 16.4). Me mande o modelo e a versão do iOS.
+8. Se algo der errado: 5 toques na versão → DIAGNÓSTICO → **COPIAR LOG** e me mande. A linha "professor:" mostra os tempos do motor.
+
+**As 10 dicas para dar nota (≈20 min, pode ser ao longo de 2 partidas).** É o teste que decide se as frases estão boas.
+- **Como:** jogue normalmente. Cada vez que você ou a outra pessoa usar uma dica, **tire um print** (a seta e a frase). Em 2 partidas vocês têm até 12 dicas (3 de cada um por partida); escolha **10**:
+  - **3 no começo da partida** (abertura, primeiros lances);
+  - **4 em momentos com tática** (alguém pode ganhar uma peça, há um xeque, uma peça está atacada);
+  - **3 em momentos calmos ou no final** (poucas peças).
+- **Para cada print, 3 notas de 1 a 5:**
+  - **Está certa?** A frase diz algo verdadeiro sobre o lance? (1 = falso; 5 = totalmente certo)
+  - **Entendi?** Dá para entender sem saber muito xadrez? (1 = confuso; 5 = claro)
+  - **Aprendi algo?** A frase ensina o **porquê** do lance? (1 = nada; 5 = aprendi)
+- **Me mande** os 10 prints com as 3 notas de cada um (ex.: "print 4: 5, 4, 2").
+- **Passa se** a média for 4 ou mais **e** nenhuma nota de "Está certa?" for 2 ou menos. Frase com nota 2 ou menos eu reescrevo antes de seguir.
+- **O que eu espero de você aqui:** cerca de 1 dica em cada 3 tem frase **genérica** ("Sem ganho imediato de material, este é o lance do motor…"). Ela não está errada, mas ensina pouco: a nota de "Aprendi algo?" dela deve ser baixa, e isso é informação útil para mim.
+
+**Decisões que tomei sem você (revise):**
+- **Botão de 36 px com área de toque de 44 px**, na linha de "sua vez", sem mudar a altura do bloco de baixo (a câmera não se mexe quando ele aparece).
+- **"Indisponível"** é o texto curto do botão quando o celular não roda o motor; a frase inteira ("Professor indisponível neste celular") aparece no aviso e para o leitor de tela. A frase inteira não cabe na linha num celular de 360 px.
+- **Se o analista falhar** (raro), a dica sai com o lance do motor e uma frase genérica, e **conta como gasta**. Se o motor falhar, **não** conta.
+- **"(e4)" não aparece** depois de "Peão para e4": seria repetido. Nas outras peças aparece ("Cavalo para f3 (Cf3)").
+- **Cavalo com seta reta** (como no Lichess); a seta em "L" fica para o polimento se você achar confusa.
+- **Sem pré-carga:** o motor só baixa no 1º toque. Se a 1ª dica no 4G passar de 3 s, a pré-carga depois do seu 1º lance é o próximo passo.
+- **Sem plano B (Lozza):** num celular sem SIMD o botão fica apagado.
+- **A marca "· N dicas" do outro** fica guardada no celular durante a partida (volta depois de recarregar).
+- **Com `?dev`** as dicas não têm limite (para testes) e o cartão mostra "sem limite (?dev)". No app não dá para usar `?dev`.
+- **Celular baixo:** quando o cartão não cabe entre o tabuleiro e o rodapé, primeiro o texto dele diminui; se ainda não couber, o tabuleiro sobe o necessário enquanto o cartão está aberto. O plano dizia "a câmera não se mexe" **e** "o cartão não cobre o tabuleiro"; nos celulares baixos as duas coisas não cabem juntas e eu escolhi não cobrir.
+- **O Oscar fala menos "é o único lance":** ele só diz isso quando o 2º melhor lance não ganha com folga e a posição não está perdida (ou quando só aquele lance escapa do mate). Antes ele dizia "qualquer outro lance perde muito" em posições em que o 2º lance também ganhava fácil.
+- **Ao sair da partida, o Oscar some inteiro** (motor e analista), para a SALA e o lobby ficarem leves. A próxima partida baixa de novo do cache (rápido).
+
+**Problemas conhecidos:**
+- **Nada foi medido em celular de verdade.** No PC, uma dica leva 0,4 a 1,2 s com o PC livre e até 2,5 s com dois navegadores e dois motores rodando juntos. No celular é estimativa: 1 a 2 s, mais o download na 1ª vez.
+- **O iPhone pode não abrir o analista** (um tipo de Worker que o Safari só tem desde o iOS 15). Se isso acontecer, a dica ainda sai, mas sempre com a frase genérica. Se no iPhone **todas** as frases forem genéricas e no Poco não, é isso: me avise.
+- **Lance de rei em posição perdida:** numa posição já perdida, com o rei em xeque e poucas casas, o Oscar pode indicar uma casa que leva a mate mais rápido do que a melhor (visto 1 vez em 40 dicas, numa posição de −19). A frase agora diz "a casa que o motor prefere", e não "a melhor casa". Melhorar isso exige mais tempo de motor (decisão sua).
+- **Frases fracas:** cerca de 1 em 3 dicas é genérica, e garfos sem xeque, cravadas e ataques descobertos quase nunca são nomeados (ficam para a P2).
+- **Jogar contra o Oscar** e **desligar o botão de dica** (nos Ajustes) ainda não existem.
+- Celular na 0.6-f5 jogando com um na 0.7-p1: joga normal, mas o da 0.6 não tem o botão nem vê o aviso.
+
+---
+
 ## Já feito (F0)
 
 - ✅ Supabase: projeto `xadrez` criado, chave publishable no código, tabela `keepalive` criada, secrets do GitHub criados.

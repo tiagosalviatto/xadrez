@@ -256,6 +256,8 @@
       flash((mp && mp.peer ? mp.peer.name : 'O outro') + ' vibrou o seu celular' + (ok ? '' : ' (este celular não vibra)'));
       log('vib recebido → navigator.vibrate(' + ms + ') = ' + ok);
     });
+    // P1: the other used a hint of the professor (optional message of PROTO 4).
+    ns.room.on('dica', (p) => { try { onPeerDica(p); } catch (e) { console.error(e); } });
   }
 
   function vibrate() {
@@ -398,6 +400,7 @@
     const by = e && e.by;
     log('partida retomada' + (by ? ' (fechada pelo ' + (by === 'host' ? 'anfitrião' : 'convidado') + ')' : ''));
     resumeWait = null;
+    dicaGuard('sync');
     if (screen === 'jogo') toast('Partida retomada');
     update();
   }
@@ -2002,7 +2005,8 @@
     // elements, no transform): hugHud moves the blocks only visually, so the
     // camera never chases them.
     const t = $('g-top'), b = $('g-bottom');
-    return { top: t.offsetTop + t.offsetHeight + 8, bottom: boardH() - b.offsetTop + 8 };
+    // P1: + the pixels the hint's card needs on a short screen (dicaAjustar)
+    return { top: t.offsetTop + t.offsetHeight + 8, bottom: boardH() - b.offsetTop + 8 + dicaShift };
   }
 
   // F5c (spec 4.6.3): the HUD hugs the board. With zoom 1, the PADRÃO view
@@ -2068,8 +2072,14 @@
       selected: sel,
       targets: targets.map(t => ({ sq: t.to, capture: !!t.capture })),
       lastMove: hl.lastMove,
-      check: hl.check
+      check: hl.check,
+      // P1: the professor's hint (mine only; the other phone never draws it)
+      dica: dicaArrow()
     });
+  }
+  function dicaArrow() {
+    const d = dicaNaTela();
+    return d ? { de: d.lance.de, para: d.lance.para } : null;
   }
 
   function clearSel() {
@@ -2106,7 +2116,9 @@
 
   function toast(text) {
     const el = $('g-toast');
+    el.style.top = '';
     el.textContent = text;
+    el.classList.remove('gelo');
     el.classList.remove('on');
     void el.offsetWidth; // restart the CSS animation
     el.classList.add('on');
@@ -2212,6 +2224,7 @@
 
   function onViewChange(s) {
     if (s && PRESET_NAME[s.preset]) viewPreset = s.preset;
+    dicaVista(s);
     // F5c: what hugHud needs (zoom 1, the preset's own view).
     if (s && typeof s.zoom === 'number') viewZoom = s.zoom;
     if (s) viewCustom = !!s.custom;
@@ -2229,6 +2242,7 @@
     const next = PRESETS[(PRESETS.indexOf(cur) + 1) % PRESETS.length];
     v.setPreset(next, true);
     viewPreset = next;
+    dicaRefit();
     setText('g-view-name', PRESET_NAME[next]);
     log('VISÃO → ' + PRESET_NAME[next]);
   }
@@ -2287,6 +2301,7 @@
   function onMatchMove(e) {
     const st = mst();
     const info = e.info;
+    dicaGuard('lance'); // P1: a move drops the hint (not spent)
     promo = null;
     sel = null;
     targets = [];
@@ -2383,6 +2398,7 @@
   }
 
   function onMatchSync(p) {
+    dicaGuard('sync'); // P1: only if the position changed
     promo = null;
     sel = null;
     targets = [];
@@ -2395,6 +2411,9 @@
 
   function onMatchEnd() {
     markGame();
+    // P1: the hint goes, the engine Worker is terminated (memory)
+    if (PROF()) { try { PROF().fimDaPartida(); } catch (err) { console.error(err); } }
+    dicaReq = null;
     sheetOpen = false;
     promo = null;
     resumeWait = null;
@@ -2953,7 +2972,7 @@
     const pName = names[peer] || '?';
 
     setText('g-peer', pName);
-    setText('g-peer-color', corPt(peer));
+    setText('g-peer-color', corPt(peer) + peerDicaMark(st)); // P1: "pretas · 1 dica"
     setText('g-me', names[my] || mp.name || '?');
     setText('g-me-color', corPt(my));
     updateCaptures(st);
@@ -3086,6 +3105,8 @@
     toggle('g-end', endUp && !fimVer);
     toggle('g-verres', endUp && fimVer);
     document.body.classList.toggle('fim-ver', endUp && fimVer);
+    // P1: the professor's chip, card and ⋯ line.
+    updateDica(st, playing && !lt && !endUp, myTurn, endUp);
     if (endUp) {
       if (fimGid !== st.gid) fimStart(st);
       if (endScoreGid !== st.gid) { endScoreGid = st.gid; endScoreSoon(0); }
@@ -3234,6 +3255,378 @@
     if (first || !html) { el.innerHTML = html; el.classList.remove('troca'); return; }
     el.classList.add('troca');
     lastSwapTimer = setTimeout(() => { el.innerHTML = lastShown; el.classList.remove('troca'); }, 190);
+  }
+
+  // -- P1: the professor Oscar's hints (docs/plano-professor.md 2.4, 3.1, 3.2, 4) ------
+  // ns.professor (src/professor.js) owns the engine, the analyst, the counter
+  // (3 per game per player, per gid, saved: a reload gives nothing back) and
+  // the cancellations by id; this part only draws it and wires it to the game:
+  // - the chip "Dica · 3" on my state line (#g-dica-chip, inside #g-bottom but
+  //   absolutely placed: the block's height, gameInsets and the camera never move);
+  // - the card #g-dica, OUTSIDE #g-bottom (over it; the block fades out first);
+  // - the arrow + rings on the board (view3d.setHighlights dica), mine only;
+  // - the 'dica' message {gid, n} to the other phone (an optional message of
+  //   PROTO 4, src/config.js): an ice toast "<nome> usou uma dica · 1 de 3" +
+  //   "· 1 dica" beside their colour in my HUD. An older client ignores it.
+  // The professor is NEVER asked anything outside the game screen: no Worker,
+  // no download in the room or the lobby (the NFC invite needs the tick).
+  // A hint exists only on my turn: my move, a sync / resume that changed the
+  // position, the end, leaving the screen and the page going to the
+  // background (the module's own) cancel it WITHOUT spending it.
+
+  const DICA_ABRINDO_MS = 400;   // "abrindo…" only after this (a warm engine says "pensando…")
+  const DICA_OUTRO_KEY = 'dicas-outro'; // localStorage 'xadrez-dicas-outro' = {gid, n}: the other's mark survives a reload
+  let dicaReq = null;            // the position I asked about {gid, ply, last}
+  let dicaGid = null;            // the game ns.professor was told about
+  let dicaSince = 0;             // performance.now() of the last pedir()
+  let dicaChipKey = '';
+  let dicaCardKey = '';
+  let dicaPeer = null;           // {gid, n}: the other's hints in this game
+  let dicaFitKey = '';           // what dicaAjustar last measured
+  let dicaShift = 0;             // extra bottom inset (px) while the card is up on a short screen
+  let dicaSrKey = '';            // what the screen reader was last told
+  let dicaSrTimer = 0;
+  let dicaFocoChip = false;      // the chip had the focus when it was tapped (keyboard / screen reader)
+
+  function PROF() { const p = ns.professor; return p && typeof p.pedir === 'function' ? p : null; }
+  function dicaLimite() { return (ns.config && ns.config.DICAS_POR_PARTIDA) || 3; }
+  function posOf(st) {
+    const m = st && st.game ? st.game.moves() : [];
+    return { gid: st ? st.gid : null, ply: m.length, last: m.length ? m[m.length - 1] : null };
+  }
+  const samePos = (a, b) => !!(a && b && a.gid === b.gid && a.ply === b.ply && a.last === b.last);
+
+  // The hint drawn on the board / in the card: only the one of THIS position.
+  function dicaNaTela() {
+    const pr = PROF();
+    const st = mst();
+    // dicaReq first: pushHighlights runs in the lobby too, and reading
+    // .estado there would run the professor's SIMD test outside the game
+    if (!pr || !st || !dicaReq || pr.estado !== 'mostrando') return null;
+    const d = pr.dicaAtual;
+    if (!d || !d.lance || !samePos(dicaReq, posOf(st))) return null;
+    return d;
+  }
+
+  // The position changed under a hint (a move, a sync, a resume): drop it, not spent.
+  function dicaGuard(why) {
+    const pr = PROF();
+    const st = mst();
+    // nothing asked in this game: nothing to drop (and no professor read
+    // outside the game screen: a 'sync' also comes in the lobby)
+    if (!pr || !dicaReq) return;
+    const e = pr.estado;
+    if (e !== 'abrindo' && e !== 'pensando' && e !== 'mostrando') return;
+    const playing = st && st.phase === 'playing' && !st.result;
+    if (!playing || !samePos(dicaReq, posOf(st)) || !ns.match.canPlay()) {
+      if (pr.cancelar(why)) log('dica cancelada (' + why + ')');
+      dicaReq = null;
+      pushHighlights();
+    }
+  }
+
+  function dicaPartida(st) {
+    const pr = PROF();
+    if (!pr || !st || !st.gid || dicaGid === st.gid) return;
+    dicaGid = st.gid;
+    dicaReq = null;
+    pr.partida(st.gid);
+    const saved = ns.store.getJSON(DICA_OUTRO_KEY, null);
+    dicaPeer = saved && saved.gid === st.gid && saved.n > 0 ? { gid: saved.gid, n: saved.n | 0 } : null;
+  }
+
+  function dicaTap() {
+    const pr = PROF();
+    const st = mst();
+    if (!pr || !st || !st.game || screen !== 'jogo') return;
+    if (!ns.match.canPlay() || st.pending) { toast('A dica só vale na sua vez'); return; }
+    dicaPartida(st);
+    const e = pr.estado;
+    if (e === 'abrindo' || e === 'pensando') return; // already on its way
+    if (e === 'indisponivel') { toast('Professor indisponível neste celular'); return; }
+    const req = posOf(st);
+    dicaReq = req;
+    dicaSince = performance.now();
+    dicaFocoChip = document.activeElement === $('g-dica-chip');
+    log('DICA pedida (lance ' + req.ply + ', estado ' + e + ')');
+    pr.pedir({ gid: st.gid, moves: st.game.moves(), cor: st.myColor }).then((r) => {
+      if (!r) return;
+      if (r.ok) {
+        log('dica ' + (r.repetida ? 'reaberta' : r.dica.n) + ': ' + (r.dica.lance && r.dica.lance.sanPt) +
+          (r.dica.ms != null ? ' em ' + r.dica.ms + ' ms' : '') + ' (' + r.dica.analista + ')');
+        if (!samePos(req, posOf(mst()))) dicaGuard('sync');
+      } else if (r.motivo === 'sem-dicas') toast('As ' + dicaLimite() + ' dicas desta partida acabaram');
+      else if (r.motivo === 'falhou' || r.motivo === 'indisponivel') { toast(r.mensagem || 'O professor não respondeu. A dica não foi gasta.'); log('dica: ' + r.motivo + ' (' + (r.detalhe || '') + ')'); }
+      else if (r.motivo !== 'cancelada') log('dica: ' + r.motivo + (r.mensagem ? ' (' + r.mensagem + ')' : ''));
+      update();
+    });
+    update();
+  }
+
+  function dicaFechar() {
+    const pr = PROF();
+    if (pr) pr.ocultar();
+    log('dica fechada (✕)');
+  }
+
+  // A hint was just spent: tell the other phone (courtesy, no resend).
+  function dicaGasta(ev) {
+    const st = mst();
+    if (!st || ev.gid !== st.gid) return;
+    const sent = ns.room.send('dica', { gid: ev.gid, n: ev.n });
+    log('dica ' + ev.n + (ev.semLimite ? ' (?dev, sem limite)' : ' de ' + ev.limite) + ' gasta · aviso ' + (sent ? 'enviado' : 'NÃO enviado'));
+  }
+
+  // 'dica' from the other phone: {gid, n}.
+  function onPeerDica(p) {
+    const st = mst();
+    const n = p && Number.isInteger(p.n) && p.n > 0 && p.n < 1000 ? p.n : 0;
+    if (!n || !st || typeof p.gid !== 'string' || p.gid !== st.gid) { log('aviso de dica ignorado (' + String(JSON.stringify(p)).slice(0, 80) + ')'); return; }
+    if (dicaPeer && dicaPeer.gid === p.gid && dicaPeer.n >= n) return; // repeated / late
+    dicaPeer = { gid: p.gid, n };
+    ns.store.setJSON(DICA_OUTRO_KEY, dicaPeer);
+    const lim = dicaLimite();
+    log('o outro usou a dica ' + n);
+    if (screen === 'jogo') toastGelo(peerNameNow(), ' usou uma dica · ' + n + (n <= lim ? ' de ' + lim : ''));
+    update();
+  }
+  function peerDicaMark(st) {
+    if (!dicaPeer || !st || dicaPeer.gid !== st.gid) return '';
+    return ' · ' + dicaPeer.n + (dicaPeer.n > 1 ? ' dicas' : ' dica');
+  }
+
+  // Per tick (updateJogo): chip, card, the ⋯ line. Writes only on change.
+  function updateDica(st, playing, myTurn, endUp) {
+    const pr = PROF();
+    const chip = $('g-dica-chip');
+    if (!pr || !playing) {
+      toggle('g-dica-chip', false);
+      document.body.classList.toggle('g-dica-on', false);
+      dicaAjustar(false);
+      dicaFalar(null);
+      $('g-bottom').classList.toggle('com-dica', false);
+      toggle('m-dicas', false);
+      if (dicaChipKey) { dicaChipKey = ''; $('g-turn-text').style.paddingRight = ''; }
+      return;
+    }
+    dicaPartida(st);
+    dicaGuard('sync');
+    const e = pr.estado;
+    const c = pr.contador(st.gid);
+    const resto = c.semLimite ? '∞' : String(c.restantes);
+    let label = '', cls = '', aria = '';
+    const mine = myTurn && !st.pending;
+    if (e === 'abrindo' || e === 'pensando') {
+      const abrindo = e === 'abrindo' && performance.now() - dicaSince > DICA_ABRINDO_MS;
+      label = '<span class="com-pontos">' + (abrindo ? 'abrindo' : 'pensando') + '</span>';
+      cls = 'ocupado';
+      aria = abrindo ? 'abrindo o professor' : 'o professor está pensando';
+    } else if (e === 'indisponivel') {
+      label = 'Indisponível'; cls = 'apagado'; aria = 'Professor indisponível neste celular';
+    } else if (e === 'sem-dicas') {
+      label = 'Sem dicas'; cls = 'apagado'; aria = 'As ' + c.limite + ' dicas desta partida acabaram';
+    } else {
+      label = 'Dica · <b>' + resto + '</b>';
+      cls = mine ? '' : 'apagado';
+      aria = 'Pedir uma dica do Oscar: ' + (c.semLimite ? 'sem limite' : resto + ' de ' + c.limite + ' restantes') + (mine ? '' : ' (só na sua vez)');
+    }
+    toggle('g-dica-chip', true);
+    $('g-bottom').classList.toggle('com-dica', true);
+    const key = label + '|' + cls;
+    if (key !== dicaChipKey) {
+      dicaChipKey = key;
+      $('g-dica-chip-t').innerHTML = label;
+      chip.className = 'chip g-dica-chip' + (cls ? ' ' + cls : '');
+      chip.setAttribute('aria-label', aria);
+      // the state text never runs under the chip
+      $('g-turn-text').style.paddingRight = (chip.offsetWidth + 10) + 'px';
+    }
+
+    // The card: the hint of this position, unless a sheet / the picker / the
+    // offer / a dialog is up (the arrow stays) or the game is over.
+    const d = dicaNaTela();
+    const offer = st.drawOffer && st.drawOffer.from === 'peer';
+    const cardOn = !!d && !endUp && !sheetOpen && !promo && !offer && !dlgOpen() && !histOpen && !ajOpen;
+    if (d) {
+      const lance = d.lance || {};
+      const tit = d.texto && d.texto.titulo;
+      const ck = d.gid + '|' + d.ply + '|' + d.uci + '|' + d.titulo;
+      if (ck !== dicaCardKey) {
+        dicaCardKey = ck;
+        setText('g-dica-tit', d.titulo || 'Dica do Oscar');
+        setText('g-dica-lance', tit || ('Jogue ' + (lance.sanPt || d.uci)));
+        // "(Cf3)" beside "Cavalo para f3"; not for a plain pawn push ("Peão para e4 (e4)")
+        setText('g-dica-san', tit && lance.sanPt && lance.sanPt !== lance.para ? '(' + lance.sanPt + ')' : '');
+        setText('g-dica-frase', (d.texto && d.texto.frase) || '');
+      }
+    }
+    const wasOn = document.body.classList.contains('g-dica-on');
+    document.body.classList.toggle('g-dica-on', cardOn);
+    dicaAjustar(cardOn);
+    dicaFalar(cardOn ? d : null);
+    if (cardOn !== wasOn) {
+      // focus follows the card for keyboard / screen-reader users: the chip
+      // under it is hidden while it is up
+      if (cardOn && dicaFocoChip) { dicaFocoChip = false; try { $('g-dica-x').focus({ preventScroll: true }); } catch (e) { /* old engines */ } }
+      else if (!cardOn && $('g-dica').contains(document.activeElement)) { try { $('g-dica-chip').focus({ preventScroll: true }); } catch (e) { /* old engines */ } }
+    }
+
+    // ⋯: the hints left (information only).
+    toggle('m-dicas', true);
+    if (sheetOpen) setText('m-dicas-sub', c.semLimite ? 'sem limite (?dev) · ' + c.usadas + ' usada' + (c.usadas === 1 ? '' : 's')
+      : c.restantes + ' de ' + c.limite + ' restante' + (c.restantes === 1 ? '' : 's'));
+  }
+
+  // The card must not cover the board (plan 3.2). On a short screen (Safari on
+  // an iPhone SE / mini: ~375x548 visible) or with a long phrase it may not fit
+  // between the near rank and its own bottom edge. First the compact layout
+  // (smaller text, tighter padding); if even that does not fit, the camera
+  // gets the missing pixels as extra bottom inset while the card is up (the
+  // board steps up once, then rests: still 0 frames). Measured only when the
+  // card, the screen size or the view preset changes, never per tick.
+  function dicaAjustar(cardOn) {
+    const key = cardOn ? dicaCardKey + '|' + boardH() + 'x' + window.innerWidth : '';
+    if (key === dicaFitKey) return;
+    // The board still stepping back from the ⋯ sheet (a CSS transform on the
+    // canvas, which projectSquare sees): measure on a later tick.
+    if (cardOn) {
+      const tr = getComputedStyle($('board')).transform;
+      if (tr && tr !== 'none' && tr !== 'matrix(1, 0, 0, 1, 0, 0)') return;
+    }
+    dicaFitKey = key;
+    const card = $('g-dica');
+    if (dicaShift) { dicaShift = 0; setInsetsNow(); }
+    card.classList.remove('compacta');
+    if (!cardOn) return;
+    const box = boardBox();
+    if (!box) { log('dica: tabuleiro sem medida, cartão sem ajuste'); return; }
+    const fundo = boardH() - (parseFloat(getComputedStyle(card).bottom) || 0);
+    const livre = fundo - box.bottom; // box.bottom already has 8 px of air below the near rank
+    if (card.offsetHeight <= livre) { log('dica: cartão ' + card.offsetHeight + ' px cabe (livre ' + Math.round(livre) + ' px, ' + viewPreset + ')'); return; }
+    card.classList.add('compacta');
+    const falta = Math.ceil(card.offsetHeight - livre);
+    if (falta > 0) {
+      dicaShift = falta;
+      setInsetsNow();
+      log('dica: cartão ' + card.offsetHeight + ' px, livre ' + Math.round(livre) + ' px → tabuleiro sobe ' + falta + ' px');
+    }
+  }
+
+  // The camera moved (a preset, the double tap back): measure again once it
+  // has stopped moving (onViewChange fires on every frame of a transition;
+  // like hugSoon, 400 ms after the last one), even if the card is hidden right
+  // now (the preset is picked in the ⋯ sheet, and the card comes back while
+  // the camera may still be flying). Never on a pinch / custom framing: that
+  // is the player's own choice. Our own setInsets does not change this key.
+  let dicaRefitTimer = 0;
+  let dicaViewKey = '';
+  function dicaVista(s) {
+    if (!s || s.custom) return;
+    const k = s.preset + '|' + s.elev + '|' + s.zoom + '|' + s.az;
+    if (k === dicaViewKey) return;
+    dicaViewKey = k;
+    dicaRefit();
+  }
+  function dicaRefit() {
+    clearTimeout(dicaRefitTimer);
+    if (screen !== 'jogo' || !dicaReq) return;
+    dicaRefitTimer = setTimeout(() => { dicaFitKey = ''; if (screen === 'jogo') update(); }, 400);
+  }
+
+  // Screen readers: one status region that is always in the tree (the card is
+  // visibility:hidden until it opens, and a live region born hidden is not
+  // announced). Cleared when the card goes, so reopening it speaks again.
+  function dicaFalar(d) {
+    const el = $('g-dica-sr');
+    if (!el) return;
+    const key = d ? d.gid + '|' + d.ply + '|' + d.uci : '';
+    if (key === dicaSrKey) return;
+    dicaSrKey = key;
+    clearTimeout(dicaSrTimer);
+    el.textContent = '';
+    if (!d) return;
+    const lance = d.lance || {};
+    const tit = d.texto && d.texto.titulo;
+    const msg = (d.titulo || 'Dica do Oscar') + ': ' + (tit || ('Jogue ' + (lance.sanPt || d.uci))) + '. ' + ((d.texto && d.texto.frase) || '');
+    dicaSrTimer = setTimeout(() => { el.textContent = msg; }, 250);
+  }
+
+  // The ice toast (the other's action): "<b>Ana</b> usou uma dica · 1 de 3".
+  // In the game it sits just under the top block (which may hug the board):
+  // otherwise it would cover the very mark it announces.
+  function toastGelo(name, rest) {
+    const el = $('g-toast');
+    if (screen === 'jogo') {
+      const r = $('g-top').getBoundingClientRect();
+      if (r.bottom > 0) el.style.top = Math.round(r.bottom + 8) + 'px';
+    }
+    el.textContent = '';
+    const b = document.createElement('b');
+    b.textContent = name;
+    el.appendChild(b);
+    el.appendChild(document.createTextNode(rest));
+    el.classList.add('gelo');
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('on'), 2200);
+  }
+
+  function initDica() {
+    const pr = PROF();
+    // an index.html older than this ui.js (cache): no chip, and init() goes on
+    if (!$('g-dica-chip') || !$('g-dica')) { log('dica: index.html sem o chip (cache antigo)'); return; }
+    $('g-dica-chip').addEventListener('click', dicaTap);
+    $('g-dica-x').addEventListener('click', dicaFechar);
+    if (!pr) { log('professor: src/professor.js ausente'); return; }
+    let soon = 0;
+    pr.on('estado', (ev) => {
+      if (ev.estado === 'mostrando' || ev.anterior === 'mostrando') pushHighlights();
+      // never a nested update() (this may fire from inside one)
+      if (screen === 'jogo' && !soon) soon = setTimeout(() => { soon = 0; update(); }, 0);
+    });
+    pr.on('gasta', dicaGasta);
+    screenHooks.push((prev, name) => {
+      // Leaving the game: nothing of the professor survives (memory; the room
+      // and the lobby must stay light for the NFC invite).
+      if (prev === 'jogo' && name !== 'jogo') {
+        dicaReq = null;
+        dicaGid = null;
+        document.body.classList.remove('g-dica-on');
+        // the next screen's camera never inherits the card's extra inset
+        dicaShift = 0; dicaFitKey = ''; dicaSrKey = '';
+        clearTimeout(dicaRefitTimer); clearTimeout(dicaSrTimer);
+        $('g-dica').classList.remove('compacta');
+        if ($('g-dica-sr')) $('g-dica-sr').textContent = '';
+        try { pr.fimDaPartida(); } catch (e) { console.error(e); }
+      }
+    });
+    Object.assign(debugExtra, {
+      // P1: what the hint shows now (tests and screenshots).
+      dica() {
+        const p = PROF();
+        const st = mst();
+        const chip = $('g-dica-chip');
+        const card = $('g-dica');
+        const v = V();
+        return {
+          estado: p ? p.estado : null, contador: p && st ? p.contador(st.gid) : null,
+          chip: chip.classList.contains('hidden') ? null : { text: chip.textContent, cls: chip.className, aria: chip.getAttribute('aria-label') },
+          card: document.body.classList.contains('g-dica-on') ? { title: $('g-dica-tit').textContent, lance: $('g-dica-lance').textContent,
+            san: $('g-dica-san').textContent, frase: $('g-dica-frase').textContent, opacity: getComputedStyle(card).opacity } : null,
+          dica: p && p.dicaAtual ? { uci: p.dicaAtual.uci, n: p.dicaAtual.n, analista: p.dicaAtual.analista, ms: p.dicaAtual.ms, ply: p.dicaAtual.ply } : null,
+          naTela: !!dicaNaTela(), peer: dicaPeer, peerColor: $('g-peer-color').textContent,
+          compacta: card.classList.contains('compacta'), shift: dicaShift, sr: $('g-dica-sr') ? $('g-dica-sr').textContent : null,
+          foco: document.activeElement ? document.activeElement.id || document.activeElement.tagName : null,
+          sheet: $('m-dicas').classList.contains('hidden') ? null : $('m-dicas').textContent,
+          arrow: v && v._debug && v._debug.dica ? v._debug.dica() : null,
+          diag: p ? p.diag() : null
+        };
+      },
+      dicaTap() { dicaTap(); return PROF() ? PROF().estado : null; },
+      dicaFechar() { dicaFechar(); return PROF() ? PROF().estado : null; }
+    });
   }
 
   // -- F5c: FIM (spec 5) --------------------------------------------------------------
@@ -4038,6 +4431,16 @@
       ' · aquecida ' + warmText());
     const hh = ns.net.health;
     if (hh) lines.push('servidor: ' + hh.state + (hh.detail ? ' (' + hh.detail + ')' : '') + ' · sockets sem abrir ' + hh.openFails + ' · sondagens ' + hh.probes);
+    if (ns.professor && typeof ns.professor.diag === 'function') {
+      try {
+        const pd = ns.professor.diag();
+        lines.push('professor: ' + pd.estado + ' · motor ' + pd.motor + ' · analista ' + pd.analista + ' · simd ' + pd.simd +
+          ' · carga ' + (pd.cargaMs == null ? '-' : pd.cargaMs + ' ms') + ' · buscas ' + pd.buscas + ' · descartadas ' + pd.descartadas +
+          ' · falhas ' + pd.falhas + ' · vigia ' + pd.vigiaStop + '/' + pd.vigiaMata +
+          (pd.ultima ? ' · última ' + pd.ultima.ms + ' ms ' + pd.ultima.nos + ' nós prof ' + pd.ultima.prof + ' (' + pd.ultima.parou + ')' : '') +
+          (dicaPeer ? ' · o outro usou ' + dicaPeer.n : ''));
+      } catch (e) { /* optional */ }
+    }
     if (capInfo) lines.push('capturas: brancas ' + JSON.stringify(capInfo.w) + ' · pretas ' + JSON.stringify(capInfo.b) + ' · material ' + capInfo.adv);
     const tilt = ns.ready && ns.view3d ? ns.view3d.tilt.state() : null;
     lines.push('3D: ' + (ns.ready ? 'carregado' + (ns.loadMs != null ? ' em ' + ns.loadMs + ' ms' : '') : (loadFailed ? 'FALHOU' : 'carregando')) +
@@ -4368,7 +4771,14 @@
     $('g-view').addEventListener('click', viewClick);
     // The gesture hint goes away at the first touch anywhere (it never takes
     // the touch itself: pointer-events none).
-    window.addEventListener('pointerdown', () => { if (hintOn) hideGestureHint(); }, true);
+    window.addEventListener('pointerdown', (e) => {
+      if (!hintOn) return;
+      // P1: a touch on the hint chip (inside #g-bottom): hiding the gesture
+      // hint now re-hugs the block at once and moves the chip from under the
+      // finger before the click (seen with reduced motion). A bit later.
+      if (e.target && e.target.closest && e.target.closest('#g-dica-chip')) { setTimeout(hideGestureHint, 450); return; }
+      hideGestureHint();
+    }, true);
     // Compatibility click of a board tap that lands on an overlay it opened (bug C2).
     window.addEventListener('click', onGhostClick, true);
     $('m-tilt').addEventListener('click', tiltClick); // tilt.enable() synchronously inside
@@ -4530,6 +4940,7 @@
     initSala();
     initLobby();
     initJogo();
+    initDica();
     initFim();
     initSheetFocus();
 

@@ -125,3 +125,22 @@ cada nas peças, ~253 KB no tabuleiro) e poderia virar uma JPEG em tons de cinza
 O asset é CC0 (atribuição opcional). Ver `assets/classico/CREDITS.txt`, que lista
 também os dois arquivos derivados. Quando houver um `CREDITS.md` na raiz, registrar lá:
 "Modificado: peças separadas, escala normalizada, texturas redimensionadas".
+
+## Professor (Oscar): `prep-aberturas.mjs` e `bancada-professor.mjs` (P1)
+
+`tools/prep-aberturas.mjs` gera `assets/professor/aberturas-v1.json`, o livro de aberturas que o
+analista (`src/professor/analista-core.js`) carrega uma vez no Worker. Fonte: os `a.tsv` … `e.tsv`
+do `lichess-org/chess-openings` (CC0). Toda posição de toda linha entra, com a chave `epd()` do
+próprio analista (mesma função dos dois lados): a posição final de cada linha leva o nome, as do
+caminho levam `-1` ("no livro, sem nome"). Os nomes vêm traduzidos por `tools/aberturas-pt.json`:
+as 149 famílias à mão (com o gênero, para "na Defesa…" / "no Gambito…") e as variantes por uma
+regra de ordem de palavras + dicionário; o que a regra não entende fica em inglês.
+
+```
+node tools/prep-aberturas.mjs --tsv <pasta do chess-openings> [--relatorio]
+```
+
+Nunca editar o JSON à mão. Mudou o formato: novo nome (`-v2`), para o cache não misturar.
+
+`tools/bancada-professor.mjs` é a bancada dos detectores (plano 5.1, rodadas 1 a 3) e, desde a
+P1, da dica inteira (rodada 4: escolha do lance entre os 3 do MultiPV, frase, tempo).

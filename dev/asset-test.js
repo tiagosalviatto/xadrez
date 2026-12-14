@@ -43,11 +43,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { sets, boards } from '../src/sets/registry.js?v=f5';
-import { loadGlb } from '../src/sets/classico.js?v=f5';
-import { profileOf, measureProfile } from '../src/view/motion.js?v=f5';
-import { kindNames } from '../src/view/fx.js?v=f5';
-import { parseBudget, levelOf, BUDGET_PATH } from '../tools/orcamento.mjs?v=f5';
+import { sets, boards } from '../src/sets/registry.js?v=p1';
+import { loadGlb } from '../src/sets/classico.js?v=p1';
+import { profileOf, measureProfile } from '../src/view/motion.js?v=p1';
+import { kindNames } from '../src/view/fx.js?v=p1';
+import { parseBudget, levelOf, BUDGET_PATH } from '../tools/orcamento.mjs?v=p1';
 
 const T = window.__assetTest;
 const hud = document.getElementById('hud');

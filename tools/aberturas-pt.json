@@ -1,0 +1,1226 @@
+{
+  "_leia": "Traduções dos nomes de abertura do livro CC0 lichess-org/chess-openings, usadas por tools/prep-aberturas.mjs. familias: as 149 famílias (texto antes do ':'), traduzidas à mão, com o gênero (f/m) para 'na/no'. O resto traduz as variantes por regra: segmentos (tradução exata de um trecho entre vírgulas), nucleos (a palavra principal, que vai para a frente: 'Najdorf Variation' -> 'Variante Najdorf'), adjetivos [masc, fem], complementos ('Exchange' -> 'das Trocas'), participios [masc, fem]. Palavra com maiúscula fora do dicionário é nome próprio e fica igual. Trecho que a regra não entende fica no original em inglês (plano 3.5).",
+  "familias": {
+    "Sicilian Defense": [
+      "Defesa Siciliana",
+      "f"
+    ],
+    "Ruy Lopez": [
+      "Ruy López",
+      "f"
+    ],
+    "French Defense": [
+      "Defesa Francesa",
+      "f"
+    ],
+    "Queen's Gambit Declined": [
+      "Gambito da Dama Recusado",
+      "m"
+    ],
+    "Italian Game": [
+      "Abertura Italiana",
+      "f"
+    ],
+    "English Opening": [
+      "Abertura Inglesa",
+      "f"
+    ],
+    "King's Gambit Accepted": [
+      "Gambito do Rei Aceito",
+      "m"
+    ],
+    "King's Indian Defense": [
+      "Defesa Índia do Rei",
+      "f"
+    ],
+    "Caro-Kann Defense": [
+      "Defesa Caro-Kann",
+      "f"
+    ],
+    "Nimzo-Indian Defense": [
+      "Defesa Nimzo-Índia",
+      "f"
+    ],
+    "Queen's Pawn Game": [
+      "Jogo do Peão da Dama",
+      "m"
+    ],
+    "Semi-Slav Defense": [
+      "Defesa Semi-Eslava",
+      "f"
+    ],
+    "Dutch Defense": [
+      "Defesa Holandesa",
+      "f"
+    ],
+    "Benoni Defense": [
+      "Defesa Benoni",
+      "f"
+    ],
+    "Queen's Gambit Accepted": [
+      "Gambito da Dama Aceito",
+      "m"
+    ],
+    "Grünfeld Defense": [
+      "Defesa Grünfeld",
+      "f"
+    ],
+    "Queen's Indian Defense": [
+      "Defesa Índia da Dama",
+      "f"
+    ],
+    "Alekhine Defense": [
+      "Defesa Alekhine",
+      "f"
+    ],
+    "Scotch Game": [
+      "Abertura Escocesa",
+      "f"
+    ],
+    "King's Gambit Declined": [
+      "Gambito do Rei Recusado",
+      "m"
+    ],
+    "Indian Defense": [
+      "Defesa Índia",
+      "f"
+    ],
+    "Slav Defense": [
+      "Defesa Eslava",
+      "f"
+    ],
+    "Petrov's Defense": [
+      "Defesa Petrov",
+      "f"
+    ],
+    "Four Knights Game": [
+      "Jogo dos Quatro Cavalos",
+      "m"
+    ],
+    "Zukertort Opening": [
+      "Abertura Zukertort",
+      "f"
+    ],
+    "Scandinavian Defense": [
+      "Defesa Escandinava",
+      "f"
+    ],
+    "Philidor Defense": [
+      "Defesa Philidor",
+      "f"
+    ],
+    "Réti Opening": [
+      "Abertura Réti",
+      "f"
+    ],
+    "Nimzowitsch Defense": [
+      "Defesa Nimzowitsch",
+      "f"
+    ],
+    "Vienna Game": [
+      "Abertura Vienense",
+      "f"
+    ],
+    "Bishop's Opening": [
+      "Abertura do Bispo",
+      "f"
+    ],
+    "Modern Defense": [
+      "Defesa Moderna",
+      "f"
+    ],
+    "King's Pawn Game": [
+      "Jogo do Peão do Rei",
+      "m"
+    ],
+    "Van Geet Opening": [
+      "Abertura Van Geet",
+      "f"
+    ],
+    "Pterodactyl Defense": [
+      "Defesa Pterodáctilo",
+      "f"
+    ],
+    "Catalan Opening": [
+      "Abertura Catalã",
+      "f"
+    ],
+    "Pirc Defense": [
+      "Defesa Pirc",
+      "f"
+    ],
+    "Bird Opening": [
+      "Abertura Bird",
+      "f"
+    ],
+    "Tarrasch Defense": [
+      "Defesa Tarrasch",
+      "f"
+    ],
+    "Polish Opening": [
+      "Abertura Polonesa",
+      "f"
+    ],
+    "Neo-Grünfeld Defense": [
+      "Defesa Neo-Grünfeld",
+      "f"
+    ],
+    "Blackmar-Diemer Gambit Accepted": [
+      "Gambito Blackmar-Diemer Aceito",
+      "m"
+    ],
+    "Bogo-Indian Defense": [
+      "Defesa Bogo-Índia",
+      "f"
+    ],
+    "King's Indian Attack": [
+      "Ataque Índio do Rei",
+      "m"
+    ],
+    "Hungarian Opening": [
+      "Abertura Húngara",
+      "f"
+    ],
+    "Grob Opening": [
+      "Abertura Grob",
+      "f"
+    ],
+    "Nimzo-Larsen Attack": [
+      "Ataque Nimzo-Larsen",
+      "m"
+    ],
+    "Center Game": [
+      "Jogo do Centro",
+      "m"
+    ],
+    "Blackmar-Diemer Gambit": [
+      "Gambito Blackmar-Diemer",
+      "m"
+    ],
+    "Latvian Gambit": [
+      "Gambito Letão",
+      "m"
+    ],
+    "Ponziani Opening": [
+      "Abertura Ponziani",
+      "f"
+    ],
+    "Vienna Gambit, with Max Lange Defense": [
+      "Gambito Vienense com a Defesa Max Lange",
+      "m"
+    ],
+    "Queen's Indian Defense, with e3": [
+      "Defesa Índia da Dama com e3",
+      "f"
+    ],
+    "Old Indian Defense": [
+      "Defesa Índia Antiga",
+      "f"
+    ],
+    "Rat Defense": [
+      "Defesa do Rato",
+      "f"
+    ],
+    "Trompowsky Attack": [
+      "Ataque Trompowsky",
+      "m"
+    ],
+    "Benko Gambit Accepted": [
+      "Gambito Benko Aceito",
+      "m"
+    ],
+    "Latvian Gambit Accepted": [
+      "Gambito Letão Aceito",
+      "m"
+    ],
+    "Kádas Opening": [
+      "Abertura Kádas",
+      "f"
+    ],
+    "Englund Gambit": [
+      "Gambito Englund",
+      "m"
+    ],
+    "Blackmar-Diemer Gambit Declined": [
+      "Gambito Blackmar-Diemer Recusado",
+      "m"
+    ],
+    "Richter-Veresov Attack": [
+      "Ataque Richter-Veresov",
+      "m"
+    ],
+    "Owen Defense": [
+      "Defesa Owen",
+      "f"
+    ],
+    "Benko Gambit": [
+      "Gambito Benko",
+      "m"
+    ],
+    "Ware Opening": [
+      "Abertura Ware",
+      "f"
+    ],
+    "Englund Gambit Declined": [
+      "Gambito Englund Recusado",
+      "m"
+    ],
+    "English Defense": [
+      "Defesa Inglesa",
+      "f"
+    ],
+    "Torre Attack": [
+      "Ataque Torre",
+      "m"
+    ],
+    "Three Knights Opening": [
+      "Abertura dos Três Cavalos",
+      "f"
+    ],
+    "Rubinstein Opening": [
+      "Abertura Rubinstein",
+      "f"
+    ],
+    "Lion Defense": [
+      "Defesa Leão",
+      "f"
+    ],
+    "Danish Gambit Accepted": [
+      "Gambito Dinamarquês Aceito",
+      "m"
+    ],
+    "Benko Gambit Declined": [
+      "Gambito Benko Recusado",
+      "m"
+    ],
+    "Barnes Opening": [
+      "Abertura Barnes",
+      "f"
+    ],
+    "Van't Kruijs Opening": [
+      "Abertura Van't Kruijs",
+      "f"
+    ],
+    "King's Indian Attack, with Bf5": [
+      "Ataque Índio do Rei com Bf5",
+      "m"
+    ],
+    "Borg Defense": [
+      "Defesa Borg",
+      "f"
+    ],
+    "St. George Defense": [
+      "Defesa São Jorge",
+      "f"
+    ],
+    "Sodium Attack": [
+      "Ataque Sódio",
+      "m"
+    ],
+    "Mikenas Defense": [
+      "Defesa Mikenas",
+      "f"
+    ],
+    "Mieses Opening": [
+      "Abertura Mieses",
+      "f"
+    ],
+    "London System": [
+      "Sistema Londres",
+      "m"
+    ],
+    "Elephant Gambit": [
+      "Gambito do Elefante",
+      "m"
+    ],
+    "Rapport-Jobava System": [
+      "Sistema Rapport-Jobava",
+      "m"
+    ],
+    "Portuguese Opening": [
+      "Abertura Portuguesa",
+      "f"
+    ],
+    "London System, with Be2": [
+      "Sistema Londres com Be2",
+      "m"
+    ],
+    "King's Pawn Opening": [
+      "Abertura do Peão do Rei",
+      "f"
+    ],
+    "King's Knight Opening": [
+      "Abertura do Cavalo do Rei",
+      "f"
+    ],
+    "Colle System": [
+      "Sistema Colle",
+      "m"
+    ],
+    "Blumenfeld Countergambit": [
+      "Contragambito Blumenfeld",
+      "m"
+    ],
+    "Amar Opening": [
+      "Abertura Amar",
+      "f"
+    ],
+    "Zukertort Defense": [
+      "Defesa Zukertort",
+      "f"
+    ],
+    "Ware Defense": [
+      "Defesa Ware",
+      "f"
+    ],
+    "Slav Indian": [
+      "Defesa Índia Eslava",
+      "f"
+    ],
+    "Pseudo Queen's Indian Defense": [
+      "Pseudodefesa Índia da Dama",
+      "f"
+    ],
+    "Polish Opening, with d5": [
+      "Abertura Polonesa com d5",
+      "f"
+    ],
+    "Polish Defense": [
+      "Defesa Polonesa",
+      "f"
+    ],
+    "Mexican Defense": [
+      "Defesa Mexicana",
+      "f"
+    ],
+    "Marienbad System": [
+      "Sistema Marienbad",
+      "m"
+    ],
+    "King's Indian Attack, with e6": [
+      "Ataque Índio do Rei com e6",
+      "m"
+    ],
+    "Kangaroo Defense": [
+      "Defesa Canguru",
+      "f"
+    ],
+    "Horwitz Defense": [
+      "Defesa Horwitz",
+      "f"
+    ],
+    "Hippopotamus Defense": [
+      "Defesa Hipopótamo",
+      "f"
+    ],
+    "Goldsmith Defense": [
+      "Defesa Goldsmith",
+      "f"
+    ],
+    "Formation": [
+      "Formação",
+      "f"
+    ],
+    "English Orangutan": [
+      "Orangotango Inglês",
+      "m"
+    ],
+    "Clemenz Opening": [
+      "Abertura Clemenz",
+      "f"
+    ],
+    "Carr Defense": [
+      "Defesa Carr",
+      "f"
+    ],
+    "Anderssen's Opening": [
+      "Abertura Anderssen",
+      "f"
+    ],
+    "Amazon Attack": [
+      "Ataque Amazonas",
+      "m"
+    ],
+    "Zaire Defense": [
+      "Defesa Zaire",
+      "f"
+    ],
+    "Yusupov-Rubinstein System": [
+      "Sistema Yusupov-Rubinstein",
+      "m"
+    ],
+    "Wade Defense": [
+      "Defesa Wade",
+      "f"
+    ],
+    "Vulture Defense": [
+      "Defesa Abutre",
+      "f"
+    ],
+    "Valencia Opening": [
+      "Abertura Valência",
+      "f"
+    ],
+    "Semi-Slav Defense Accepted": [
+      "Defesa Semi-Eslava Aceita",
+      "f"
+    ],
+    "Saragossa Opening": [
+      "Abertura Saragoça",
+      "f"
+    ],
+    "Robatsch Defense": [
+      "Defesa Robatsch",
+      "f"
+    ],
+    "Rapport-Jobava System, with e6": [
+      "Sistema Rapport-Jobava com e6",
+      "m"
+    ],
+    "Queen's Pawn, Mengarini Attack": [
+      "Peão da Dama, Ataque Mengarini",
+      "m"
+    ],
+    "Queen's Indian Defense, with e3, Bb4+ Line": [
+      "Defesa Índia da Dama com e3, Linha Bb4+",
+      "f"
+    ],
+    "Queen's Indian Accelerated": [
+      "Defesa Índia da Dama Acelerada",
+      "f"
+    ],
+    "Queen's Gambit": [
+      "Gambito da Dama",
+      "m"
+    ],
+    "Paleface Attack": [
+      "Ataque Cara-Pálida",
+      "m"
+    ],
+    "Montevideo Defense": [
+      "Defesa Montevidéu",
+      "f"
+    ],
+    "London System, with Bd3": [
+      "Sistema Londres com Bd3",
+      "m"
+    ],
+    "Lemming Defense": [
+      "Defesa Lemingue",
+      "f"
+    ],
+    "Lasker Simul Special": [
+      "Especial de Simultânea Lasker",
+      "m"
+    ],
+    "King's Gambit": [
+      "Gambito do Rei",
+      "m"
+    ],
+    "Irish Gambit": [
+      "Gambito Irlandês",
+      "m"
+    ],
+    "Gunderam Defense": [
+      "Defesa Gunderam",
+      "f"
+    ],
+    "Global Opening": [
+      "Abertura Global",
+      "f"
+    ],
+    "Fried Fox Defense": [
+      "Defesa Raposa Frita",
+      "f"
+    ],
+    "East Indian Defense": [
+      "Defesa Índia Oriental",
+      "f"
+    ],
+    "Döry Defense": [
+      "Defesa Döry",
+      "f"
+    ],
+    "Duras Gambit": [
+      "Gambito Duras",
+      "m"
+    ],
+    "Dresden Opening": [
+      "Abertura Dresden",
+      "f"
+    ],
+    "Danish Gambit Declined": [
+      "Gambito Dinamarquês Recusado",
+      "m"
+    ],
+    "Danish Gambit": [
+      "Gambito Dinamarquês",
+      "m"
+    ],
+    "Czech Defense": [
+      "Defesa Tcheca",
+      "f"
+    ],
+    "Creepy Crawly Formation": [
+      "Formação Rastejante",
+      "f"
+    ],
+    "Center Game Accepted": [
+      "Jogo do Centro Aceito",
+      "m"
+    ],
+    "Canard Opening": [
+      "Abertura Canard",
+      "f"
+    ],
+    "Bongcloud Attack": [
+      "Ataque Bongcloud",
+      "m"
+    ],
+    "Blumenfeld Countergambit Accepted": [
+      "Contragambito Blumenfeld Aceito",
+      "m"
+    ],
+    "Basque Opening": [
+      "Abertura Basca",
+      "f"
+    ],
+    "Barnes Defense": [
+      "Defesa Barnes",
+      "f"
+    ],
+    "Australian Defense": [
+      "Defesa Australiana",
+      "f"
+    ],
+    "Amsterdam Attack": [
+      "Ataque Amsterdã",
+      "m"
+    ]
+  },
+  "segmentos": {
+    "Main Line": "Linha Principal",
+    "Main Lines": "Linhas Principais",
+    "Closed": "Fechada",
+    "Open": "Aberta",
+    "Giuoco Pianissimo": "Giuoco Pianissimo",
+    "Giuoco Piano": "Giuoco Piano",
+    "St. Petersburg Variation": "Variante São Petersburgo",
+    "St. George Defense": "Defesa São Jorge",
+    "Maróczy Bind": "Bloqueio Maróczy",
+    "Exchange Variation": "Variante das Trocas",
+    "Accelerated Dragon": "Dragão Acelerado",
+    "Hyperaccelerated Dragon": "Dragão Hiperacelerado",
+    "Fried Liver Attack": "Ataque Fígado Frito",
+    "Poisoned Pawn Variation": "Variante do Peão Envenenado",
+    "Marshall Attack": "Ataque Marshall",
+    "Lasker Trap": "Armadilha Lasker",
+    "Legal Trap": "Armadilha de Légal",
+    "Noah's Ark Trap": "Armadilha da Arca de Noé",
+    "Ultra-Delayed Exchange Variation": "Variante das Trocas Muito Adiada",
+    "Delayed Exchange Variation": "Variante das Trocas Adiada",
+    "Delayed Exchange": "Trocas Adiadas",
+    "Stonewall Attack": "Ataque Stonewall",
+    "Stonewall Variation": "Variante Stonewall",
+    "Hedgehog Variation": "Variante Ouriço",
+    "Hedgehog System": "Sistema Ouriço",
+    "Wing Gambit": "Gambito da Ala",
+    "Pawn Sacrifice": "Sacrifício de Peão",
+    "Knight Sacrifice": "Sacrifício de Cavalo",
+    "Bishop Sacrifice": "Sacrifício de Bispo",
+    "Queen Sacrifice": "Sacrifício de Dama",
+    "Exchange Sacrifice": "Sacrifício de Qualidade",
+    "Double Fianchetto": "Fianqueto Duplo",
+    "Reversed Dragon": "Dragão Invertido",
+    "Dragon Variation": "Variante Dragão",
+    "Yugoslav Attack": "Ataque Iugoslavo",
+    "English Attack": "Ataque Inglês",
+    "Rubinstein Countergambit": "Contragambito Rubinstein"
+  },
+  "nucleos": {
+    "Variation": [
+      "Variante",
+      "f"
+    ],
+    "Variations": [
+      "Variantes",
+      "f"
+    ],
+    "Defense": [
+      "Defesa",
+      "f"
+    ],
+    "Attack": [
+      "Ataque",
+      "m"
+    ],
+    "Gambit": [
+      "Gambito",
+      "m"
+    ],
+    "Countergambit": [
+      "Contragambito",
+      "m"
+    ],
+    "Counterattack": [
+      "Contra-ataque",
+      "m"
+    ],
+    "Line": [
+      "Linha",
+      "f"
+    ],
+    "System": [
+      "Sistema",
+      "m"
+    ],
+    "Formation": [
+      "Formação",
+      "f"
+    ],
+    "Opening": [
+      "Abertura",
+      "f"
+    ],
+    "Game": [
+      "Jogo",
+      "m"
+    ],
+    "Trap": [
+      "Armadilha",
+      "f"
+    ],
+    "Bind": [
+      "Bloqueio",
+      "m"
+    ],
+    "Sacrifice": [
+      "Sacrifício",
+      "m"
+    ],
+    "Setup": [
+      "Esquema",
+      "m"
+    ],
+    "Endgame": [
+      "Final",
+      "m"
+    ],
+    "Check": [
+      "Xeque",
+      "m"
+    ],
+    "Retreat": [
+      "Retirada",
+      "f"
+    ],
+    "Advance": [
+      "Avanço",
+      "m"
+    ],
+    "Exchange": [
+      "Troca",
+      "f"
+    ],
+    "Fianchetto": [
+      "Fianqueto",
+      "m"
+    ],
+    "Invitation": [
+      "Convite",
+      "m"
+    ],
+    "Transfer": [
+      "Manobra",
+      "f"
+    ],
+    "Castling": [
+      "Roque",
+      "m"
+    ],
+    "Pin": [
+      "Cravada",
+      "f"
+    ]
+  },
+  "adjetivos": {
+    "Classical": [
+      "Clássico",
+      "Clássica"
+    ],
+    "Modern": [
+      "Moderno",
+      "Moderna"
+    ],
+    "Closed": [
+      "Fechado",
+      "Fechada"
+    ],
+    "Open": [
+      "Aberto",
+      "Aberta"
+    ],
+    "Normal": [
+      "Normal",
+      "Normal"
+    ],
+    "Orthodox": [
+      "Ortodoxo",
+      "Ortodoxa"
+    ],
+    "Symmetrical": [
+      "Simétrico",
+      "Simétrica"
+    ],
+    "Main": [
+      "Principal",
+      "Principal"
+    ],
+    "Accelerated": [
+      "Acelerado",
+      "Acelerada"
+    ],
+    "Hyperaccelerated": [
+      "Hiperacelerado",
+      "Hiperacelerada"
+    ],
+    "Old": [
+      "Antigo",
+      "Antiga"
+    ],
+    "Quiet": [
+      "Tranquilo",
+      "Tranquila"
+    ],
+    "Positional": [
+      "Posicional",
+      "Posicional"
+    ],
+    "Traditional": [
+      "Tradicional",
+      "Tradicional"
+    ],
+    "Central": [
+      "Central",
+      "Central"
+    ],
+    "Double": [
+      "Duplo",
+      "Dupla"
+    ],
+    "Reversed": [
+      "Invertido",
+      "Invertida"
+    ],
+    "Russian": [
+      "Russo",
+      "Russa"
+    ],
+    "Austrian": [
+      "Austríaco",
+      "Austríaca"
+    ],
+    "English": [
+      "Inglês",
+      "Inglesa"
+    ],
+    "Spanish": [
+      "Espanhol",
+      "Espanhola"
+    ],
+    "Italian": [
+      "Italiano",
+      "Italiana"
+    ],
+    "Hungarian": [
+      "Húngaro",
+      "Húngara"
+    ],
+    "Polish": [
+      "Polonês",
+      "Polonesa"
+    ],
+    "French": [
+      "Francês",
+      "Francesa"
+    ],
+    "Dutch": [
+      "Holandês",
+      "Holandesa"
+    ],
+    "Scotch": [
+      "Escocês",
+      "Escocesa"
+    ],
+    "Sicilian": [
+      "Siciliano",
+      "Siciliana"
+    ],
+    "Indian": [
+      "Índio",
+      "Índia"
+    ],
+    "Slav": [
+      "Eslavo",
+      "Eslava"
+    ],
+    "Czech": [
+      "Tcheco",
+      "Tcheca"
+    ],
+    "Norwegian": [
+      "Norueguês",
+      "Norueguesa"
+    ],
+    "Swiss": [
+      "Suíço",
+      "Suíça"
+    ],
+    "Chinese": [
+      "Chinês",
+      "Chinesa"
+    ],
+    "American": [
+      "Americano",
+      "Americana"
+    ],
+    "Siberian": [
+      "Siberiano",
+      "Siberiana"
+    ],
+    "Yugoslav": [
+      "Iugoslavo",
+      "Iugoslava"
+    ],
+    "Scandinavian": [
+      "Escandinavo",
+      "Escandinava"
+    ],
+    "Portuguese": [
+      "Português",
+      "Portuguesa"
+    ],
+    "Catalan": [
+      "Catalão",
+      "Catalã"
+    ],
+    "Eastern": [
+      "Oriental",
+      "Oriental"
+    ],
+    "Western": [
+      "Ocidental",
+      "Ocidental"
+    ],
+    "Early": [
+      "Precoce",
+      "Precoce"
+    ],
+    "Sharp": [
+      "Agudo",
+      "Aguda"
+    ],
+    "Flexible": [
+      "Flexível",
+      "Flexível"
+    ],
+    "Full": [
+      "Completo",
+      "Completa"
+    ],
+    "Long": [
+      "Longo",
+      "Longa"
+    ],
+    "Short": [
+      "Curto",
+      "Curta"
+    ],
+    "New": [
+      "Novo",
+      "Nova"
+    ],
+    "Standard": [
+      "Padrão",
+      "Padrão"
+    ],
+    "Compromised": [
+      "Comprometido",
+      "Comprometida"
+    ],
+    "Poisoned": [
+      "Envenenado",
+      "Envenenada"
+    ],
+    "Delayed": [
+      "Adiado",
+      "Adiada"
+    ],
+    "Ultra-Delayed": [
+      "Muito Adiado",
+      "Muito Adiada"
+    ],
+    "Deferred": [
+      "Adiado",
+      "Adiada"
+    ],
+    "Semi-Classical": [
+      "Semiclássico",
+      "Semiclássica"
+    ],
+    "Defensive": [
+      "Defensivo",
+      "Defensiva"
+    ],
+    "Neo-Classical": [
+      "Neoclássico",
+      "Neoclássica"
+    ],
+    "Neo-Modern": [
+      "Neomoderno",
+      "Neomoderna"
+    ],
+    "Neo-Orthodox": [
+      "Neo-Ortodoxo",
+      "Neo-Ortodoxa"
+    ],
+    "Wayward": [
+      "Rebelde",
+      "Rebelde"
+    ],
+    "Mexican": [
+      "Mexicano",
+      "Mexicana"
+    ],
+    "Danish": [
+      "Dinamarquês",
+      "Dinamarquesa"
+    ],
+    "Latvian": [
+      "Letão",
+      "Letã"
+    ],
+    "Irish": [
+      "Irlandês",
+      "Irlandesa"
+    ],
+    "Australian": [
+      "Australiano",
+      "Australiana"
+    ],
+    "Basque": [
+      "Basco",
+      "Basca"
+    ],
+    "Valencian": [
+      "Valenciano",
+      "Valenciana"
+    ],
+    "Grand": [
+      "Grande",
+      "Grande"
+    ],
+    "Little": [
+      "Pequeno",
+      "Pequena"
+    ],
+    "Big": [
+      "Grande",
+      "Grande"
+    ],
+    "Reverse": [
+      "Invertido",
+      "Invertida"
+    ],
+    "Hybrid": [
+      "Híbrido",
+      "Híbrida"
+    ],
+    "Forcing": [
+      "Forçado",
+      "Forçada"
+    ],
+    "Slow": [
+      "Lento",
+      "Lenta"
+    ],
+    "Improved": [
+      "Melhorado",
+      "Melhorada"
+    ],
+    "Original": [
+      "Original",
+      "Original"
+    ],
+    "Symmetric": [
+      "Simétrico",
+      "Simétrica"
+    ],
+    "Ultra-Symmetrical": [
+      "Ultrassimétrico",
+      "Ultrassimétrica"
+    ],
+    "German": [
+      "Alemão",
+      "Alemã"
+    ],
+    "Swedish": [
+      "Sueco",
+      "Sueca"
+    ],
+    "Ukrainian": [
+      "Ucraniano",
+      "Ucraniana"
+    ],
+    "Argentine": [
+      "Argentino",
+      "Argentina"
+    ],
+    "Lithuanian": [
+      "Lituano",
+      "Lituana"
+    ],
+    "Great": [
+      "Grande",
+      "Grande"
+    ],
+    "Second": [
+      "Segundo",
+      "Segunda"
+    ],
+    "Baltic": [
+      "Báltico",
+      "Báltica"
+    ],
+    "Drunken": [
+      "Bêbado",
+      "Bêbada"
+    ],
+    "Shy": [
+      "Tímido",
+      "Tímida"
+    ],
+    "Prickly": [
+      "Espinhoso",
+      "Espinhosa"
+    ],
+    "Fully": [
+      "Totalmente",
+      "Totalmente"
+    ]
+  },
+  "complementos": {
+    "Exchange": "das Trocas",
+    "Advance": "do Avanço",
+    "Two Knights": "dos Dois Cavalos",
+    "Three Knights": "dos Três Cavalos",
+    "Four Knights": "dos Quatro Cavalos",
+    "Four Pawns": "dos Quatro Peões",
+    "Three Pawns": "dos Três Peões",
+    "Two Pawns": "dos Dois Peões",
+    "Retreat": "da Retirada",
+    "King's": "do Rei",
+    "Queen's": "da Dama",
+    "Bishop's": "do Bispo",
+    "Knight's": "do Cavalo",
+    "Center": "do Centro",
+    "Centre": "do Centro",
+    "Pawn": "do Peão",
+    "Pawns": "dos Peões",
+    "Knight": "do Cavalo",
+    "Bishop": "do Bispo",
+    "Queen": "da Dama",
+    "King": "do Rei",
+    "Rook": "da Torre",
+    "Kingside": "da Ala do Rei",
+    "Queenside": "da Ala da Dama",
+    "Wing": "da Ala",
+    "Castling": "do Roque",
+    "Pin": "da Cravada",
+    "Dragon": "Dragão",
+    "Hedgehog": "Ouriço",
+    "Lion": "Leão",
+    "Lion's": "do Leão",
+    "Elephant": "do Elefante",
+    "Hippopotamus": "Hipopótamo",
+    "Kangaroo": "Canguru",
+    "Orangutan": "Orangotango",
+    "Spike": "Espeto",
+    "Fork": "do Garfo",
+    "Move Order": "da Ordem de Lances",
+    "Gambit": "do Gambito",
+    "Countergambit": "do Contragambito",
+    "Fianchetto": "do Fianqueto",
+    "Stonewall": "Stonewall",
+    "Mainline": "Principal",
+    "Panno": "Panno",
+    "Zukertort": "Zukertort",
+    "Berlin": "Berlim",
+    "Vienna": "Viena",
+    "London": "Londres",
+    "Moscow": "Moscou",
+    "Leningrad": "Leningrado",
+    "Venice": "Veneza",
+    "Prague": "Praga",
+    "Warsaw": "Varsóvia",
+    "Stockholm": "Estocolmo",
+    "Belgrade": "Belgrado",
+    "Lisbon": "Lisboa",
+    "Zurich": "Zurique",
+    "Budapest": "Budapeste",
+    "Swap": "da Troca",
+    "Push": "do Avanço",
+    "Development": "do Desenvolvimento",
+    "Rat": "do Rato"
+  },
+  "participios": {
+    "Accepted": [
+      "Aceito",
+      "Aceita"
+    ],
+    "Declined": [
+      "Recusado",
+      "Recusada"
+    ],
+    "Deferred": [
+      "Adiado",
+      "Adiada"
+    ],
+    "Refused": [
+      "Recusado",
+      "Recusada"
+    ],
+    "Reversed": [
+      "Invertido",
+      "Invertida"
+    ],
+    "Delayed": [
+      "Adiado",
+      "Adiada"
+    ],
+    "Accelerated": [
+      "Acelerado",
+      "Acelerada"
+    ]
+  },
+  "minusculas": [
+    "de",
+    "da",
+    "do",
+    "von",
+    "van",
+    "der",
+    "del",
+    "la",
+    "le",
+    "l'Hermet",
+    "di",
+    "y",
+    "el",
+    "du",
+    "des",
+    "den",
+    "dos",
+    "das"
+  ]
+}

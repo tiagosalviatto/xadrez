@@ -24,6 +24,11 @@
 //       detector's 150 + 300.
 //       Round 3 (needs "motor"): the 2nd and 3rd MultiPV lines, mostly worse
 //       moves: how often the geometry is there and how often the line confirms.
+//       Round 4 (P1, needs "motor"): the whole hint, as the game gets it
+//       (analisar() without indice: move choice + phrase). How often the
+//       chosen move is not the engine's 1st, the cp it costs, whether the hint
+//       still plays the puzzle solution, the main phrase per kind, the phrase
+//       checks (no '{', <= 200 chars) and the time per hint.
 //
 // Lichess puzzle format (careful): FEN is the position BEFORE the opponent's
 // move; the 1st move of "Moves" is the opponent's, the solution starts at the 2nd.
@@ -379,6 +384,8 @@ function bancada() {
     }
   }
 
+  if (comSf.length) rodada4(comSf);
+
   if (revisar) {
     const res = rodadaRev === 'sf' ? r2 : r1;
     const n = +arg('n', 20);
@@ -394,6 +401,36 @@ function bancada() {
     console.log('\nREVISÃO: ' + revisar + ', rodada ' + rodadaRev + ': ' + fps.length + ' falsos positivos; amostra de ' + Math.min(n, fps.length) + '\n');
     for (const id of fps.slice(0, n)) console.log(descrever(porId.get(id), res.get(id), revisar, rodadaRev));
   }
+}
+
+// Round 4: the whole hint (move choice + phrase) on the positions with SF lines.
+function rodada4(posicoes) {
+  let n = 0, trocou = 0, perda = 0, solucaoPerdida = 0, solucaoGanha = 0, ruins = 0;
+  const porFrase = {}, tempos = [];
+  for (const p of posicoes) {
+    const e = entrada(p, 'sf');
+    if (!e) continue;
+    const t0 = performance.now();
+    const r = core.analisar(e);
+    tempos.push(performance.now() - t0);
+    n++;
+    if (r.escolha.trocou) { trocou++; perda += r.escolha.perdaCp; }
+    const sol = p.solucao[0];
+    if (p.sf.pvs[0].lance === sol && r.lance.uci !== sol) solucaoPerdida++;
+    if (p.sf.pvs[0].lance !== sol && r.lance.uci === sol) solucaoGanha++;
+    const chave = r.texto.id.split('#')[0];
+    porFrase[chave] = (porFrase[chave] || 0) + 1;
+    if (r.texto.frase.includes('{') || r.texto.frase.length > core.CONFIG.maxFrase) ruins++;
+  }
+  tempos.sort((a, b) => a - b);
+  const q = (f) => tempos[Math.floor(f * (tempos.length - 1))].toFixed(1);
+  console.log('\nRODADA 4: a dica inteira (escolha do lance entre os 3 do MultiPV + frase), ' + n + ' posições');
+  console.log('trocou o 1º lance do SF: ' + trocou + ' (' + pct(trocou, n) + '), perda média nessas trocas ' +
+    (trocou ? (perda / trocou).toFixed(1) : '—') + ' cp, perda média por dica ' + (perda / n).toFixed(2) + ' cp');
+  console.log('o SF achava a solução do puzzle e a dica trocou por outro lance: ' + solucaoPerdida + ' | o contrário: ' + solucaoGanha);
+  console.log('frases com "{" ou acima de ' + core.CONFIG.maxFrase + ' caracteres: ' + ruins);
+  console.log('tempo por dica (ms): mediana ' + q(0.5) + ', p99 ' + q(0.99) + ', máximo ' + tempos[tempos.length - 1].toFixed(1));
+  console.log('frase principal: ' + Object.entries(porFrase).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', '));
 }
 
 if (cmd === 'montar') montar();

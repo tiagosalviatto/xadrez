@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xadrez 3D: professor com o motor de verdade</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; background: #111; color: #ccc; font: 13px/1.4 monospace; }
+    main { padding: 10px 14px; }
+    #summary { font-size: 18px; font-weight: bold; padding: 8px 0; }
+    .good { color: #4fdc7a; }
+    .bad { color: #ff6b6b; }
+    table { border-collapse: collapse; margin: 8px 0; }
+    td, th { padding: 3px 8px; border-bottom: 1px solid #222; text-align: left; vertical-align: top; }
+    td.frase { color: #999; max-width: 360px; }
+    button { font: inherit; padding: 8px 14px; }
+    p { color: #888; }
+  </style>
+</head>
+<body>
+  <main>
+    <!-- Dev tool: the REAL src/professor.js + Stockfish 19 lite Worker + the
+         analyst module Worker, on 6 real positions (move lists from the
+         initial position, as the game sends them). Shows time, move, phrase,
+         and how late a 250 ms setInterval (like src/tick.js) ran while the
+         professor worked. Uses its own instance with an in-memory counter
+         (never touches the game's 'xadrez-dicas') and no hint limit.
+         ?auto starts at once; result in window.__professorMotor. -->
+    <div id="summary">pronto</div>
+    <p id="amb"></p>
+    <button id="go">rodar as 6 posições</button>
+    <table id="tab"><thead><tr><th>#</th><th>posição</th><th>ms</th><th>lance</th><th>parou</th><th>nós</th><th>prof</th><th>analista</th><th>frase</th></tr></thead><tbody></tbody></table>
+    <p id="tick"></p>
+  </main>
+  <script src="../src/config.js?v=p1"></script>
+  <script src="../src/store.js?v=p1"></script>
+  <script src="../src/professor.js?v=p1"></script>
+  <script type="module">
+    import { Chess } from '../vendor/chess-1.4.0.js';
+    const ns = window.Xadrez;
+    ns.Chess = Chess; // the generic-phrase fallback computes SAN with it, as in the game (bridge.js)
+    const $ = (id) => document.getElementById(id);
+
+    const POS = [
+      { nome: 'Ruy López, 4.? (abertura)', moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6'] },
+      { nome: 'ameaça do pastor: mate em 1', moves: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6'] },
+      { nome: 'Cavalo em g5 (Fried Liver)', moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'f3g5', 'd7d5', 'e4d5', 'f6d5'] },
+      { nome: 'mate de Légal possível', moves: ['e2e4', 'e7e5', 'g1f3', 'd7d6', 'f1c4', 'c8g4', 'b1c3', 'g7g6'] },
+      { nome: 'pretas a jogar (lance 2)', moves: ['e2e4', 'e7e5', 'g1f3'] },
+      { nome: 'Gambito da Dama Recusado', moves: ['d2d4', 'd7d5', 'c2c4', 'e7e6', 'b1c3', 'g8f6', 'c1g5', 'f8e7', 'e2e3', 'e8g8', 'g1f3', 'b8d7'] }
+    ];
+
+    // In-memory store: this page never writes the game's counter.
+    const mem = new Map();
+    const store = { getJSON: (k, d) => (mem.has(k) ? JSON.parse(mem.get(k)) : d), setJSON: (k, v) => { mem.set(k, JSON.stringify(v)); return true; } };
+    const base = new URL('../src/professor.js?v=p1', location.href).href;
+    const P = ns.professor._criar({ base, v: 'p1', store, dev: true });
+
+    // The 250 ms tick of the game, measured: lateness = real interval - 250.
+    const tick = { last: performance.now(), fase: 'repouso', st: {} };
+    setInterval(() => {
+      const n = performance.now(), late = Math.max(0, n - tick.last - 250);
+      tick.last = n;
+      const s = tick.st[tick.fase] || (tick.st[tick.fase] = { n: 0, max: 0, soma: 0 });
+      s.n++; s.soma += late; if (late > s.max) s.max = late;
+    }, 250);
+    let longas = 0, longaMax = 0;
+    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { longas++; longaMax = Math.max(longaMax, e.duration); } }).observe({ type: 'longtask' }); } catch (e) { /* Safari */ }
+
+    const d0 = ns.professor.diag();
+    $('amb').textContent = 'VERSION ' + (ns.config && ns.config.VERSION) + ' · DICAS_POR_PARTIDA ' + (ns.config && ns.config.DICAS_POR_PARTIDA) +
+      ' · ns.professor (padrão): motor ' + d0.urls.motor + ' · analista ' + d0.urls.analista + ' · crossOriginIsolated ' + self.crossOriginIsolated;
+
+    const out = { done: false, linhas: [], estados: [], erros: [] };
+    window.__professorMotor = out;
+    P.on('estado', (e) => out.estados.push(e.estado));
+    window.addEventListener('error', (e) => out.erros.push(String(e.message)));
+
+    async function rodar() {
+      $('go').disabled = true;
+      $('summary').textContent = 'rodando...';
+      const tb = $('tab').querySelector('tbody');
+      tb.innerHTML = '';
+      tick.st = {};
+      tick.fase = 'base';
+      await new Promise((r) => setTimeout(r, 3000));
+      const gid = 'dev-' + Date.now();
+      for (let i = 0; i < POS.length; i++) {
+        const p = POS[i];
+        tick.fase = i === 0 ? 'fria' : 'morna';
+        const t0 = performance.now();
+        const r = await P.pedir({ gid, moves: p.moves });
+        const ms = Math.round(performance.now() - t0);
+        const l = { i: i + 1, nome: p.nome, ms, ok: r.ok, motivo: r.motivo || null };
+        if (r.ok) Object.assign(l, { uci: r.dica.uci, sanPt: r.dica.lance.sanPt, parou: r.dica.motor.parou, nos: r.dica.motor.nos, prof: r.dica.motor.prof, nps: r.dica.motor.nps, analista: r.dica.analista, frase: r.dica.texto.frase, titulo: r.dica.titulo, pvs: r.dica.motor.pvs.map((x) => x.lance + ':' + (x.mate != null ? '#' + x.mate : x.cp)) });
+        out.linhas.push(l);
+        const tr = document.createElement('tr');
+        for (const v of [l.i, p.nome, ms, r.ok ? l.sanPt + ' (' + l.uci + ')' : 'FALHOU ' + l.motivo, l.parou, l.nos, l.prof, l.analista, l.frase]) {
+          const td = document.createElement('td'); td.textContent = v == null ? '-' : v; tr.appendChild(td);
+        }
+        tr.lastChild.className = 'frase';
+        tb.appendChild(tr);
+        P.cancelar('lance');
+        tick.fase = 'entre';
+        await new Promise((r2) => setTimeout(r2, 600));
+      }
+      tick.fase = 'repouso';
+      out.tick = JSON.parse(JSON.stringify(tick.st));
+      out.longas = longas; out.longaMax = Math.round(longaMax);
+      out.diag = P.diag();
+      out.done = true;
+      const todas = out.linhas.every((l) => l.ok);
+      const maxTick = Math.max(...['fria', 'morna'].map((f) => (tick.st[f] ? tick.st[f].max : 0)));
+      out.maxTickAtraso = Math.round(maxTick);
+      $('summary').textContent = (todas ? 'OK ' : 'FALHOU ') + out.linhas.filter((l) => l.ok).length + '/' + POS.length + ' · maior atraso do tick ' + out.maxTickAtraso + ' ms · carga ' + out.diag.cargaMs + ' ms';
+      $('summary').className = todas && maxTick <= 100 ? 'good' : 'bad';
+      $('tick').textContent = 'tick 250 ms, atraso por fase (máx / médio): ' + Object.entries(tick.st).map(([k, s]) => k + ' ' + Math.round(s.max) + ' / ' + (s.soma / s.n).toFixed(1) + ' ms (' + s.n + ')').join(' · ') +
+        ' · tarefas longas: ' + longas + (longas ? ' (máx ' + Math.round(longaMax) + ' ms)' : '');
+      $('go').disabled = false;
+    }
+    $('go').onclick = rodar;
+    if (new URLSearchParams(location.search).has('auto')) rodar();
+  </script>
+</body>
+</html>

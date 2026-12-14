@@ -5,7 +5,7 @@
 // animation goes through ONE function (rebuildPieces): setPosition, setSets,
 // the WebGL context restore and dispose/mount all use it.
 //
-//   import { view3d } from './view/view3d.js?v=f5';   // also default export
+//   import { view3d } from './view/view3d.js?v=p1';   // also default export
 //   await view3d.mount(canvas);
 //   view3d.setSets({ w: setObj, b: setObj });           // ns.sets.load(...) results
 //   view3d.setBoard(boardDef);                          // ns.boards.load(...) result
@@ -66,18 +66,26 @@
 // - setReducedMotion(true|false|null): the app's option over the system's
 //   prefers-reduced-motion (null = follow the system, live).
 // - setSpeed(0.5) also shortens the turn pulse and the selection lift.
+//
+// P1 (the professor Oscar, docs/plano-professor.md 3.1): setHighlights()
+// takes `dica: {de, para}` (or null): a flat amber arrow + rings, built in
+// board.js createHighlights (so the 'scene' prewarm compiles it). A NEW hint
+// enters once: the arrow grows from the origin in 520 ms and the destination
+// ring pulses once; reduced motion = fade in 200 ms, no pulse. Then no more
+// frames (render on demand: 0 frames at rest with the hint on screen). The
+// last-move tint goes down to 0.2 while a hint is up.
 
 import * as THREE from 'three';
-import { createBrinquedoSet } from '../sets/brinquedo.js?v=f5';
-import { createStage, CAMERA } from './scene.js?v=f5';
-import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=f5';
-import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=f5';
-import { createAnimator, ease } from './anim.js?v=f5';
-import { createTilt } from './tilt.js?v=f5';
-import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=f5';
-import { createGestures } from './gestures.js?v=f5';
-import { profileOf, setTip } from './motion.js?v=f5';
-import { createFx } from './fx.js?v=f5';
+import { createBrinquedoSet } from '../sets/brinquedo.js?v=p1';
+import { createStage, CAMERA } from './scene.js?v=p1';
+import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=p1';
+import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=p1';
+import { createAnimator, ease } from './anim.js?v=p1';
+import { createTilt } from './tilt.js?v=p1';
+import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=p1';
+import { createGestures } from './gestures.js?v=p1';
+import { profileOf, setTip } from './motion.js?v=p1';
+import { createFx } from './fx.js?v=p1';
 
 const LIFT = 0.12;             // selected piece rises this much
 const LIFT_MS = 120;
@@ -156,6 +164,8 @@ let stage = null;
 let animator = null;           // move / check / mate / ceremony jobs (cancelled by setPosition)
 let camAnim = null;            // camera transitions (never touched by setPosition)
 let pulse = null;              // turn pulse
+let dicaAnim = null;           // P1: the hint's entrance (arrow grows, ring pulses)
+let dicaKey = '';              // the hint on screen ('' = none): a new one plays the entrance
 let particles = null;          // fx.js (lives in the world; rebuilt with it)
 let gestures = null;
 let picker = null;
@@ -166,7 +176,7 @@ const live = new Set();        // records currently in the scene
 let nextId = 1;
 let orientation = 'w';
 let visible = true;
-let highlights = { selected: null, targets: [], lastMove: null, check: null };
+let highlights = { selected: null, targets: [], lastMove: null, check: null, dica: null };
 let pendingInsets = null;      // kept so a re-mount keeps the UI bars
 const tapFns = new Set();
 const viewFns = new Set();
@@ -276,7 +286,9 @@ function normHighlights(h) {
   }
   const lm = h.lastMove && sq(h.lastMove.from) && sq(h.lastMove.to)
     ? { from: h.lastMove.from, to: h.lastMove.to } : null;
-  return { selected: sq(h.selected), targets, lastMove: lm, check: sq(h.check) };
+  const dica = h.dica && sq(h.dica.de) && sq(h.dica.para) && h.dica.de !== h.dica.para
+    ? { de: h.dica.de, para: h.dica.para } : null;
+  return { selected: sq(h.selected), targets, lastMove: lm, check: sq(h.check), dica };
 }
 
 const listKey = (list) => list.map((p) => p.square + p.color + p.type).sort().join(' ');
@@ -678,7 +690,7 @@ function warmExtrasOn() {
     particles.step(performance.now());
     particles.setDisc(0, 0, 0.6);
   }
-  if (world) world.hl.set({ selected: 'e2', targets: [{ sq: 'e4', capture: false }, { sq: 'd5', capture: true }], lastMove: { from: 'e7', to: 'e5' }, check: 'e1' });
+  if (world) world.hl.set({ selected: 'e2', targets: [{ sq: 'e4', capture: false }, { sq: 'd5', capture: true }], lastMove: { from: 'e7', to: 'e5' }, check: 'e1', dica: { de: 'b1', para: 'c3' } });
 }
 
 function warmExtrasOff() {
@@ -1391,6 +1403,7 @@ function playAssembly(opts = {}) {
 function skipAnimation() {
   if (animator) animator.skip();
   if (pulse) pulse.skip();
+  if (dicaAnim) dicaAnim.skip();
   if (particles) particles.clear();
   updateShadows();
   requestRender();
@@ -1403,6 +1416,7 @@ function setSpeed(k) {
   if (animator) animator.setSpeed(speed);
   if (pulse) pulse.setSpeed(speed);
   if (particles) particles.setSpeed(speed);
+  if (dicaAnim) dicaAnim.setSpeed(speed);
   return speed;
 }
 
@@ -1690,9 +1704,10 @@ function onFrame(now) {
   const camMore = camAnim ? camAnim.step(now) : false;
   const pulseMore = pulse ? pulse.step(now) : false;
   const fxMore = particles ? particles.step(now) : false;
+  const dicaMore = dicaAnim ? dicaAnim.step(now) : false;
   updateShadows();
   if (viewDirty) emitView();
-  const anim = more || pulseMore || fxMore;
+  const anim = more || pulseMore || fxMore || dicaMore;
   if (anim && dpr.slowSim && debugClock === null) {
     const until = performance.now() + Math.max(0, Number(dpr.slowSim(getDpr())) || 0);
     while (performance.now() < until) { /* _debug: a slow phone */ }
@@ -1702,7 +1717,7 @@ function onFrame(now) {
   // the finger's event rate, not the GPU).
   dpr.prevNow = anim ? rafNow : -1;
   dpr.lastWork = performance.now() - t0;
-  return more || camMore || pulseMore || fxMore;
+  return more || camMore || pulseMore || fxMore || dicaMore;
 }
 
 // ---------------------------------------------------------------- turn pulse (B)
@@ -2170,7 +2185,9 @@ function mountStage(canvas) {
   animator.setSpeed(speed);
   camAnim = createAnimator(requestRender);
   pulse = createAnimator(requestRender);
-  pulse.setSpeed(speed);     // setSpeed() before (re)mount holds for the turn pulse too
+  pulse.setSpeed(speed);                        // setSpeed() before (re)mount holds for the turn pulse too
+  dicaAnim = createAnimator(requestRender);
+  dicaAnim.setSpeed(speed);                     // P1: "Animação: rápida" speeds the hint's entrance too
   stage = createStage(canvas, {
     onFrame,
     onCameraChange() { viewDirty = true; },
@@ -2300,8 +2317,38 @@ function setHighlights(h) {
   highlights = normHighlights(h);
   if (!world) return;
   world.hl.set(highlights);
+  playDicaEntrance();
   applyLifts(false);
   requestRender();
+}
+
+// P1: the entrance of a NEW hint (the same hint pushed again plays nothing).
+const DICA_GROW_MS = 520;      // --t-luz, eased like --assenta
+const DICA_PULSE_MS = 380;     // the destination ring, once, after the arrow lands
+const DICA_FADE_MS = 200;      // reduced motion: opacity only
+const assenta = (t) => 1 - Math.pow(1 - t, 4);   // ~cubic-bezier(.22, 1, .36, 1)
+function playDicaEntrance() {
+  const d = highlights.dica;
+  const key = d ? d.de + d.para : '';
+  if (key === dicaKey) return;
+  dicaKey = key;
+  if (dicaAnim) dicaAnim.cancel();
+  const hl = world && world.hl;
+  if (!hl || typeof hl.dicaAnim !== 'function') return;
+  if (!d) { hl.dicaAnim(1, 1, 1); return; }
+  if (!dicaAnim || !visible || document.hidden) { hl.dicaAnim(1, 1, 1); return; }
+  if (reducedMotion) {
+    hl.dicaAnim(1, 0, 1);
+    dicaAnim.tween(DICA_FADE_MS, (e) => hl.dicaAnim(1, e, 1), ease.linear);
+    return;
+  }
+  hl.dicaAnim(0, 1, 1);
+  dicaAnim.enqueue(() => ({
+    tracks: [
+      { at: 0, dur: DICA_GROW_MS, fn: (p) => hl.dicaAnim(assenta(p), 1, 1) },
+      { at: DICA_GROW_MS - 60, dur: DICA_PULSE_MS, fn: (p) => hl.dicaAnim(null, null, p >= 1 ? 1 : 1 + 0.28 * Math.sin(Math.PI * p)) },
+    ],
+  }));
 }
 
 function onTap(fn) {
@@ -2366,6 +2413,9 @@ function dispose() {
   animator = null;
   camAnim = null;
   pulse = null;
+  if (dicaAnim) dicaAnim.cancel();
+  dicaAnim = null;
+  dicaKey = '';
   mountPromise = null;
   mountToken = null;   // F4c: a stepped mount still running stops here
   canvasEl = null;
@@ -2418,6 +2468,8 @@ const _debug = {
   viewInfo,
   env: envReport,
   pulseBusy: () => !!(pulse && pulse.busy()),
+  // P1: the hint as drawn ({visible, len, grow, alpha, pulse, lastOpacity, from, to}) and whether its entrance runs.
+  dica: () => (world && world.hl.dicaInfo ? Object.assign(world.hl.dicaInfo(), { key: dicaKey, busy: !!(dicaAnim && dicaAnim.busy()) }) : null),
   PRESET_ORDER,
   pick(clientX, clientY) {
     return picker ? picker.pick(clientX, clientY, world && world.piecesGroup, highlights.targets.map((t) => t.sq), highlights.selected) : null;

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xadrez 3D: teste do motor do professor</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; background: #111; color: #ccc; font: 13px/1.4 monospace; }
+    main { padding: 10px 14px; }
+    #summary { font-size: 20px; font-weight: bold; padding: 8px 0; }
+    .good { color: #4fdc7a; }
+    .bad { color: #ff6b6b; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { padding: 6px 0; border-bottom: 1px solid #222; }
+    li div { color: #999; white-space: pre-wrap; word-break: break-word; }
+    p { color: #888; }
+  </style>
+</head>
+<body>
+  <main>
+    <!-- Dev tool, no network, no real engine: src/professor.js (fetched as
+         text and run in its own fake window) against a fake Stockfish Worker
+         and a fake analyst Worker on a simulated clock, plus real Stockfish
+         transcripts (professor-uci-gravado.js, from
+         tools/gravar-uci-professor.mjs). Plan 5.2 items 3, 4, 5. Needs http
+         (python -m http.server at the repo root, then open
+         /dev/professor-motor-test.html). Same tests in Node:
+         node dev/professor-motor-test.js
+         The REAL engine in the browser: dev/professor-motor.html. -->
+    <div id="summary">rodando...</div>
+    <p>motor do professor (src/professor.js): leitor UCI, fila, vigia, contador · resultado também em window.__professorMotorTest</p>
+    <ul id="list"></ul>
+  </main>
+  <script src="professor-uci-gravado.js?v=p1"></script>
+  <script src="professor-motor-test.js?v=p1"></script>
+  <script>
+    (async function () {
+      const list = document.getElementById('list');
+      try {
+        const r = await fetch('../src/professor.js?v=p1', { cache: 'no-store' });
+        if (!r.ok) throw new Error('src/professor.js ' + r.status);
+        const professorSrc = await r.text();
+        const res = await window.ProfessorMotorTest.run({ professorSrc, gravado: window.ProfessorUciGravado });
+        window.__professorMotorTest = res;
+        window.ProfessorMotorTest.render(res, list);
+      } catch (e) {
+        document.getElementById('summary').textContent = 'ERRO: ' + e.message;
+        document.getElementById('summary').className = 'bad';
+        window.__professorMotorTest = { passed: 0, failed: 1, details: [{ name: 'carregar', ok: false, info: e.message }] };
+      }
+    })();
+  </script>
+</body>
+</html>
