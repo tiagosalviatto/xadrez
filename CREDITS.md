@@ -18,6 +18,8 @@ Levantamento feito em 2026-12-13 (F4), com busca por licença e copyright em `ve
 | **qrcode-generator** (QR do convite) | 1.4.4 | Kazuhiko Arase | MIT | `vendor/qrcode.js` (cabeçalho; texto completo abaixo) | https://github.com/kazuhikoarase/qrcode-generator |
 | **ZzFX** (sons sintetizados) | 1.4.0, Micro Edition | Frank Force | MIT | `src/vendor/zzfx.js` (cabeçalho; texto completo abaixo) | https://github.com/KilledByAPixel/ZzFX |
 | **Chess Set** (peças do set Clássico e tabuleiro Mármore) | publicado em 2023-05-24, glTF 1k | Riley Queen, Poly Haven | CC0 1.0 (domínio público) | `assets/classico/` e `assets/tabuleiros/marmore-v1.glb` (detalhes: `assets/classico/CREDITS.txt`) | https://polyhaven.com/a/chess_set |
+| **Bricolage Grotesque** (títulos e números grandes; F5c) | 800 condensada, recorte latin + latin-ext | Copyright 2022 The Bricolage Grotesque Project Authors | SIL OFL 1.1 (sem Reserved Font Name) | `assets/fonts/bricolagegrotesque/BricolageGrotesque-800-Condensed.woff2` (texto: `assets/fonts/bricolagegrotesque/OFL.txt`) | https://github.com/ateliertriay/bricolage |
+| **Figtree** (texto da interface; F5c) | 400 e 600, recorte latin + latin-ext | Copyright 2022 The Figtree Project Authors | SIL OFL 1.1 (sem Reserved Font Name) | `assets/fonts/figtree/Figtree-400.woff2` e `Figtree-600.woff2` (texto: `assets/fonts/figtree/OFL.txt`) | https://github.com/erikdkennedy/figtree |
 
 ### Detalhes
 
@@ -55,8 +57,15 @@ Levantamento feito em 2026-12-13 (F4), com busca por licença e copyright em `ve
 - O **app Android** (`android/`) é Java puro, sem bibliotecas: o APK não leva código de
   terceiros. O ícone (cavalo dourado) é desenhado com curvas em `android/tools/make-icons.ps1`,
   sem fonte nem arte de terceiros.
-- As peças que aparecem como texto na interface (♞, ♜...) são caracteres Unicode desenhados
-  pelas fontes do próprio celular. O jogo não embute fontes.
+- F5c: o jogo **embute duas fontes** (Bricolage Grotesque e Figtree, SIL OFL 1.1, tabela acima),
+  em recorte latin + latin-ext, auto-hospedadas em `assets/fonts/` (nada de CDN). A OFL exige que
+  o aviso de copyright e o texto da licença acompanhem as fontes: cada pasta tem o seu `OFL.txt`,
+  e o texto também está em `creditos.html`. Não vendemos as fontes sozinhas nem usamos os nomes
+  delas para outra fonte (as duas não têm Reserved Font Name).
+- As silhuetas das peças nas telas (sprite SVG no `index.html`) são nossas, traçadas da
+  geometria do próprio jogo (`docs/design/assets/pecas.svg` e `pecas-brinquedo.svg`); as do
+  Clássico vêm do modelo Poly Haven (CC0). Algumas telas antigas ainda mostram peças como
+  caracteres Unicode (♞, ♜...), desenhados pelas fontes do próprio celular.
 
 ## Ferramentas usadas só no PC (não vão junto com o jogo)
 

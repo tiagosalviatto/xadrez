@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createRig, FIT, LIMITS, PRESETS } from './camera.js?v=f4c';
+import { createRig, FIT, LIMITS, PRESETS } from './camera.js?v=f5';
 
 // Kept for the bench / console (the numbers now live in camera.js).
 export const CAMERA = Object.freeze({
@@ -31,7 +31,7 @@ export const LIGHT = Object.freeze({
   fill: 0.45, fillColor: 0xdbe6ff, fillPos: [6, 5, 8],  // cool, front-right
 });
 
-export const BACKGROUND = 0x23262d;
+export const BACKGROUND = 0x0c0c0f; // F5c: the Palco's --palco (canvas and CSS are the same dark)
 export const MAX_DPR = 2;
 
 export function createStage(canvas, hooks = {}) {

@@ -27,12 +27,12 @@
 // its module to PROCEDURAL below.
 
 import * as THREE from 'three';
-import './manifest.js?v=f4c';   // publishes window.Xadrez.setManifest (also a classic script)
-import { createBrinquedoSet } from './brinquedo.js?v=f4c';
-import { createLataoSet } from './latao.js?v=f4c';
-import { loadGlb, createGlbSet, assetUrl } from './classico.js?v=f4c';
-import { createBoard, createMarbleBoard, MARMORE_URL, MARMORE_BYTES } from '../view/board.js?v=f4c';
-import { defineKind } from '../view/fx.js?v=f4c';
+import './manifest.js?v=f5';   // publishes window.Xadrez.setManifest (also a classic script)
+import { createBrinquedoSet } from './brinquedo.js?v=f5';
+import { createLataoSet } from './latao.js?v=f5';
+import { loadGlb, createGlbSet, assetUrl } from './classico.js?v=f5';
+import { createBoard, createMarbleBoard, MARMORE_URL, MARMORE_BYTES } from '../view/board.js?v=f5';
+import { defineKind } from '../view/fx.js?v=f5';
 
 // Procedural set factories, by the manifest's `factory` key. Each gets THREE
 // and must return the SetObj synchronously (ready as soon as load() returns).

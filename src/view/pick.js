@@ -22,7 +22,7 @@
 // camera (zoom, azimuth, gyro), the same ones the last frame was drawn with.
 
 import * as THREE from 'three';
-import { squareToXZ, xzToSquare, isSquare } from './board.js?v=f4c';
+import { squareToXZ, xzToSquare, isSquare } from './board.js?v=f5';
 
 export const TARGET_MIN_PX = 28;   // a legal target within this many px of the finger wins...
 export const TARGET_K = 0.6;       // ...or within 0.6 x its on-screen size, whichever is larger

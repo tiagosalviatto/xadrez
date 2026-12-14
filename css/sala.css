@@ -1,0 +1,456 @@
+/* Xadrez 3D: SALA, chegada e LOBBY (pacote SALA+LOBBY, F5c, docs/design/spec-palco.md 3).
+   Carregado depois de styles.css (tokens e componentes do BASE). Só animação de
+   transform/opacity; as infinitas só na SALA, cada uma em UM elemento HTML. */
+
+/* -- QR (também o #l-qr da partida, que ainda usa .qr) ---------------------------- */
+
+.qr { display: flex; justify-content: center; min-height: 120px; color: var(--faint); align-items: center; }
+.qr canvas {
+  width: min(64vw, 240px);
+  height: auto;
+  border-radius: 8px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* -- Medidas do palco 2D (SALA e chegada) ----------------------------------------- */
+
+:root {
+  /* tabuleiro 2D: a grade do Palco (904 × 549), mais larga que a tela e centrada;
+     #palco2d corta a sobra (sem rolagem horizontal) */
+  --p2d-w: min(112vw, 540px);
+  --p2d-h: calc(var(--p2d-w) * 0.6073);
+  --p2d-gap: 8px;
+  /* o topo da coluna = o topo de #app + a linha do "sair" (44) + 4 */
+  --p2d-top: calc(max(16px, env(safe-area-inset-top)) + 48px);
+}
+@media (max-height: 780px) { :root { --p2d-w: min(98vw, 540px); } }
+@media (max-height: 700px) { :root { --p2d-w: min(84vw, 540px); --p2d-gap: 4px; } }
+
+/* -- #palco2d --------------------------------------------------------------------- */
+
+#palco2d {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: none;
+  overflow: hidden;
+  background: var(--palco);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.p2d-sala #palco2d, body.p2d-chegada #palco2d { display: block; }
+/* na chegada um toque no palco pula (src/ui.js chegadaSkip) */
+body.p2d-chegada #palco2d { pointer-events: auto; }
+body.p2d-sai #palco2d { pointer-events: none; animation: p2d-fora var(--t-luz) var(--assenta) forwards; }
+
+.p2d-poca { position: absolute; inset: 0; background: radial-gradient(70% 34% at 50% 40%, rgba(255, 178, 62, .13), transparent 70%); }
+.p2d-poca::after { content: ''; position: absolute; inset: 0; opacity: 0; background: radial-gradient(70% 30% at 50% 26%, rgba(142, 197, 255, .16), transparent 70%); }
+
+.p2d-col {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--p2d-top);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--p2d-gap);
+}
+
+/* assentos: o de cima é do outro (vago -> chegou), o de baixo é seu (mesma posição dos nomes na partida) */
+.p2d-assento { position: relative; flex: none; width: min(calc(100% - 48px), 432px); height: 46px; }
+.p2d-camada { position: absolute; inset: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+.p2d-camada .av svg { overflow: visible; }
+.p2d-camada .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.p2d-camada .tx b { font: 600 17px/1.2 var(--f-texto); color: var(--giz); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p2d-camada .tx span { font-size: 13px; line-height: 1.35; color: var(--sussurro); }
+.p2d-o .c2 { opacity: 0; }
+/* a grade ocupa 12,6 %-85 % da caixa: o assento de baixo encosta na primeira fileira */
+.p2d-m { margin-top: calc(var(--p2d-h) * -0.11); }
+#sala-ver { position: absolute; left: 0; right: 0; top: 50px; z-index: 30; text-align: left; }
+
+/* os nomes grandes (VS): ajustados ao nome, uma linha */
+.p2d-vs { position: absolute; opacity: 0; white-space: nowrap; pointer-events: none; }
+.p2d-o .p2d-vs { right: 0; bottom: -4px; text-align: right; }
+.p2d-m .p2d-vs { left: 0; top: -4px; }
+.p2d-vs .pico-104 { display: block; font-size: min(104px, calc((100vw - 52px) / (var(--n, 5) * .47))); }
+
+/* tabuleiro 2D */
+.p2d-tab {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  margin-left: calc(50% - var(--p2d-w) / 2);
+  width: var(--p2d-w);
+  height: var(--p2d-h);
+}
+.p2d-grade { position: absolute; inset: 0; width: 100%; height: 100%; }
+.p2d-fantasma { position: absolute; inset: 0; }
+.p2d-tab .pc { position: absolute; pointer-events: none; }
+.p2d-tab .pc svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.p2d-tab .pc.fundo svg { fill: #d8d1c3; }
+.p2d-tab .pc.o { opacity: 0; }
+.p2d-tab .pc.o svg { stroke-width: 2.6px; }
+.p2d-gh { fill: rgba(142, 197, 255, .07); stroke: var(--outro); stroke-width: 2.2px; }
+.p2d-onda {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 600px;
+  height: 600px;
+  margin: -300px 0 0 -300px;
+  border-radius: 50%;
+  z-index: 20;
+  opacity: 0;
+  background: radial-gradient(circle, transparent 38%, rgba(142, 197, 255, .85) 47%, rgba(255, 178, 62, .55) 50%, transparent 58%);
+}
+.p2d-clarao { position: absolute; inset: 0; z-index: 25; opacity: 0; box-shadow: inset 0 0 64px 10px var(--outro); }
+
+/* embaixo: "Ana chegou!" (no lugar da instrução) e o placar da dupla */
+.p2d-baixo { position: relative; flex: none; width: min(calc(100% - 56px), 428px); height: 150px; margin-top: 12px; }
+.p2d-chegou { position: absolute; left: 0; right: 0; top: 0; opacity: 0; text-align: left; }
+.p2d-chegou .pico-72 { display: block; white-space: nowrap; font-size: min(72px, calc((100vw - 56px) / (var(--n, 8) * .47))); }
+.p2d-chegou .t15 { margin-top: 10px; }
+.p2d-placar { position: absolute; left: 0; right: 0; top: 52px; display: flex; align-items: baseline; gap: 12px; opacity: 0; }
+.p2d-placar .t15 { align-self: center; margin-left: 6px; text-align: left; }
+
+/* -- SALA: entrada (sua metade cai uma vez; a do outro respira) ---------------------- */
+
+body.p2d-sala .p2d-grade { animation: p2d-grade-in var(--t-pico) var(--assenta) both; }
+body.p2d-sala .p2d-assento { animation: p2d-in var(--t-ui) var(--assenta) 120ms both; }
+body.p2d-sala .pc.m { animation: p2d-cai-m var(--t-luz) var(--chega) calc(var(--d) + 300ms) both, p2d-in var(--t-ui) var(--assenta) calc(var(--d) + 300ms) both; }
+body.p2d-sala .p2d-fantasma { animation: p2d-respira 2.8s ease-in-out 2200ms infinite both; }
+
+/* -- Chegada do anfitrião (t0 = o pareamento) ------------------------------------- */
+
+body.p2d-anf .p2d-onda { animation: p2d-onda var(--t-pico) var(--assenta) forwards; }
+body.p2d-anf .p2d-clarao { animation: p2d-clarao 800ms var(--assenta) forwards; }
+body.p2d-anf .p2d-poca::after { animation: p2d-in var(--t-pico) var(--assenta) forwards; }
+/* sai antes de entrar: "Quem vem?" some em 180 ms, o nome entra com 200 ms de atraso */
+body.p2d-anf .p2d-o .c1 { animation: p2d-fora 180ms var(--assenta) forwards; }
+body.p2d-anf .p2d-o .c2 { animation: p2d-c2-anf 1960ms var(--assenta) 200ms both; }
+body.p2d-anf .p2d-m .p2d-camada { animation: p2d-fora var(--t-ui) var(--assenta) 1900ms forwards; }
+body.p2d-anf .p2d-fantasma { animation: p2d-fant-fora 400ms var(--assenta) forwards; }
+body.p2d-anf .pc.o { animation: p2d-cai-o var(--t-luz) var(--chega) var(--d) both, p2d-in var(--t-ui) var(--assenta) var(--d) both; }
+body.p2d-anf .p2d-chegou { animation: p2d-chegou 1580ms var(--assenta) 300ms both; }
+body.p2d-anf .p2d-tab { animation: p2d-apaga var(--t-luz) var(--assenta) 1900ms forwards; }
+body.p2d-anf .p2d-o .p2d-vs { animation: p2d-vs-o var(--t-luz) var(--chega) 1900ms both, p2d-in var(--t-ui) var(--assenta) 1900ms both; }
+body.p2d-anf .p2d-m .p2d-vs { animation: p2d-vs-m var(--t-luz) var(--chega) 1900ms both, p2d-in var(--t-ui) var(--assenta) 1900ms both; }
+/* o atraso do placar vem do JS (o pedido do placar pode voltar depois de 2160 ms) */
+body.p2d-chegada .p2d-placar.tem { animation: p2d-sobe var(--t-ui) var(--assenta) both; }
+
+/* -- Chegada do convidado: as duas metades caem (a do anfitrião primeiro), VS em 1200 -- */
+
+body.p2d-conv .p2d-grade { animation: p2d-in var(--t-ui) var(--assenta) both; }
+body.p2d-conv .p2d-poca::after { animation: p2d-in var(--t-pico) var(--assenta) both; }
+body.p2d-conv .p2d-fantasma { display: none; }
+body.p2d-conv .p2d-o .c1 { display: none; }
+body.p2d-conv .p2d-o .c2 { animation: p2d-c2-conv 1460ms var(--assenta) both; }
+body.p2d-conv .p2d-m .p2d-camada { animation: p2d-c2-conv 1460ms var(--assenta) both; }
+body.p2d-conv .pc.o { animation: p2d-cai-o 420ms var(--chega) var(--dc) both, p2d-in var(--t-ui) var(--assenta) var(--dc) both; }
+body.p2d-conv .pc.m { animation: p2d-cai-m 420ms var(--chega) var(--dc) both, p2d-in var(--t-ui) var(--assenta) var(--dc) both; }
+body.p2d-conv .p2d-tab { animation: p2d-apaga var(--t-luz) var(--assenta) 1200ms forwards; }
+body.p2d-conv .p2d-o .p2d-vs { animation: p2d-vs-o var(--t-luz) var(--chega) 1200ms both, p2d-in var(--t-ui) var(--assenta) 1200ms both; }
+body.p2d-conv .p2d-m .p2d-vs { animation: p2d-vs-m var(--t-luz) var(--chega) 1200ms both, p2d-in var(--t-ui) var(--assenta) 1200ms both; }
+
+/* pular (um toque): tudo no estado final (os nomes parados) */
+body.p2d-ff #palco2d * { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+
+@keyframes p2d-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes p2d-fora { from { opacity: 1; } to { opacity: 0; } }
+@keyframes p2d-sobe { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes p2d-grade-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes p2d-cai-m { from { transform: translateY(-46px) scale(.9); } to { transform: none; } }
+@keyframes p2d-cai-o { from { transform: translateY(-60px); } to { transform: none; } }
+@keyframes p2d-respira { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
+@keyframes p2d-fant-fora { from { opacity: .55; } to { opacity: 0; } }
+@keyframes p2d-onda { from { transform: scale(.08); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+@keyframes p2d-clarao { 0% { opacity: 0; } 14% { opacity: .22; } 100% { opacity: 0; } }
+@keyframes p2d-apaga { from { opacity: 1; } to { opacity: .35; } }
+@keyframes p2d-vs-o { from { transform: translateX(60px); } to { transform: none; } }
+@keyframes p2d-vs-m { from { transform: translateX(-60px); } to { transform: none; } }
+/* o nome do outro no assento: entra (260 ms), fica, sai no VS (t 1900 -> 2160) */
+@keyframes p2d-c2-anf {
+  0% { opacity: 0; transform: translateY(-10px); }
+  13.3% { opacity: 1; transform: none; }
+  86.7% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+/* convidado: os assentos aparecem em t0 e saem no VS (1200 -> 1460) */
+@keyframes p2d-c2-conv {
+  0% { opacity: 0; }
+  17.8% { opacity: 1; }
+  82.2% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* "Ana chegou!": entra em 300 ms (260), sai em 1700 (180) */
+@keyframes p2d-chegou {
+  0% { opacity: 0; transform: translateY(8px); }
+  16.5% { opacity: 1; transform: none; }
+  88.6% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
+/* -- Movimento reduzido: só opacidade em 200 ms; VS em 900 ms; nada infinito ------- */
+
+html.rm body.p2d-sala .p2d-grade,
+html.rm body.p2d-sala .pc.m,
+html.rm body.p2d-sala .p2d-assento { animation: p2d-in 200ms ease-out both; }
+html.rm body.p2d-sala .p2d-fantasma { animation: none; opacity: .45; }
+html.rm .p2d-onda, html.rm .p2d-clarao { display: none; }
+html.rm body.p2d-anf .p2d-o .c1 { animation: p2d-fora 200ms ease-out forwards; }
+html.rm body.p2d-anf .p2d-o .c2 { animation: p2d-c2-rm 900ms linear 200ms both; }  /* sai antes de entrar */
+html.rm body.p2d-conv .p2d-o .c2,
+html.rm body.p2d-conv .p2d-m .p2d-camada { animation: p2d-c2-rm 900ms linear both; }
+html.rm body.p2d-anf .p2d-m .p2d-camada { animation: p2d-fora 200ms ease-out 700ms forwards; }
+html.rm body.p2d-chegada .pc.o,
+html.rm body.p2d-conv .pc.m,
+html.rm body.p2d-conv .p2d-grade { animation: p2d-in 200ms ease-out both; }
+html.rm body.p2d-anf .p2d-chegou { animation: p2d-c2-rm 900ms linear both; }
+html.rm body.p2d-chegada .p2d-tab { animation: p2d-apaga 200ms ease-out 900ms forwards; }
+html.rm body.p2d-chegada .p2d-vs { animation: p2d-in 200ms ease-out 900ms both; }
+html.rm body.p2d-chegada .p2d-placar.tem { animation: p2d-in 200ms ease-out both; }
+html.rm body.p2d-sai #palco2d { animation: p2d-fora 200ms ease-out forwards; }
+@keyframes p2d-c2-rm { 0% { opacity: 0; } 22% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+
+/* -- SALA: o "cromo" (sair, instrução, chips, erros, folha do QR) ------------------ */
+
+#s-sala { position: relative; z-index: 11; justify-content: flex-start; gap: 0; }
+.sala-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; flex: none; }
+.sala-sair { margin-left: -12px; }
+.sala-dev { text-align: right; word-break: break-all; min-width: 0; }
+/* o espaço dos dois assentos e do tabuleiro de #palco2d */
+.sala-vao { flex: none; height: calc(46px * 2 + var(--p2d-gap) * 2 + var(--p2d-h) * 0.89); margin-top: 4px; }
+
+.sala-instr, .sala-prob { display: flex; flex-direction: column; align-items: center; margin-top: 18px; text-wrap: balance; }
+.sala-prob { gap: 8px; }
+.sala-prob .btn1 { margin-top: 8px; }
+.sala-bloco { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sala-bloco .t13 { margin-top: 4px; }
+#nfc-off .btn1 { margin-top: 10px; }
+.sala-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+
+/* os dois celulares se encostando: dois divs (transform) e a luz entre eles (opacidade) */
+.toque { position: relative; flex: none; width: 180px; height: 78px; margin: 0 auto 8px; }
+.cel { position: absolute; top: 4px; width: 38px; height: 68px; }
+.cel svg { display: block; width: 100%; height: 100%; }
+.cel-a { left: 48px; transform: translateX(-16px) rotate(-7deg); animation: cel-a 3.4s var(--assenta) infinite; }
+.cel-b { left: 94px; transform: translateX(16px) rotate(7deg); animation: cel-b 3.4s var(--assenta) infinite; }
+.toque-luz {
+  position: absolute;
+  left: 56px;
+  top: 5px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(circle, #fff6e6 0, rgba(255, 178, 62, .85) 30%, rgba(142, 197, 255, .35) 62%, rgba(142, 197, 255, 0) 100%);
+  animation: cel-luz 3.4s var(--assenta) infinite;
+}
+@keyframes cel-a { 0%, 100% { transform: translateX(-16px) rotate(-7deg); } 42%, 64% { transform: translateX(1px) rotate(-2deg); } }
+@keyframes cel-b { 0%, 100% { transform: translateX(16px) rotate(7deg); } 42%, 64% { transform: translateX(-1px) rotate(2deg); } }
+@keyframes cel-luz { 0%, 40% { opacity: 0; transform: scale(.4); } 50% { opacity: 1; transform: scale(1); } 72%, 100% { opacity: 0; transform: scale(1.5); } }
+html.rm .cel, html.rm .toque-luz { animation: none; }
+html.rm .cel-a { transform: translateX(1px) rotate(-2deg); }
+html.rm .cel-b { transform: translateX(-1px) rotate(2deg); }
+
+/* a caixa do QR (giz, raio 22) na folha, ou menor na própria página */
+.qr-caixa { display: grid; place-items: center; width: 236px; height: 236px; margin: 18px auto 0; padding: 18px; border-radius: 22px; background: var(--giz); }
+.qr-caixa .qr { min-height: 0; }
+.qr-caixa .qr canvas { display: block; width: 200px; height: 200px; border-radius: 0; }
+.qr-caixa.pagina { width: 188px; height: 188px; margin: 0 auto 10px; padding: 12px; }
+.qr-caixa.pagina .qr canvas { width: 164px; height: 164px; }
+.sala-folha-tx { padding: 0 12px; text-align: left; }
+#sala-folha .sala-chips { margin-top: 18px; }
+
+/* telas baixas: menos ar, a ilustração menor */
+@media (max-height: 780px) {
+  .sala-instr, .sala-prob { margin-top: 12px; }
+  .toque { transform: scale(.82); margin-top: -6px; margin-bottom: -2px; }
+  .sala-chips { margin-top: 10px; }
+  .qr-caixa.pagina { width: 164px; height: 164px; padding: 10px; }
+  .qr-caixa.pagina .qr canvas { width: 144px; height: 144px; }
+}
+@media (max-height: 700px) {
+  .sala-instr .t22 { font-size: 20px; }
+  .toque { transform: scale(.7); margin-top: -12px; margin-bottom: -10px; }
+  .sala-bloco { gap: 4px; }
+  .qr-caixa.pagina { width: 140px; height: 140px; padding: 8px; margin-bottom: 6px; }
+  .qr-caixa.pagina .qr canvas { width: 124px; height: 124px; }
+  .sala-chips { margin-top: 6px; }
+}
+
+/* -- LOBBY -------------------------------------------------------------------------- */
+
+/* The board shows in the lobby too; between its bars the taps reach the canvas. */
+body.in-lobby { overflow: hidden; touch-action: none; }
+body.in-lobby #board { visibility: visible; }
+body.in-lobby #app { pointer-events: none; }
+#s-conectado .lbar, #s-conectado .lflash, #c-overlay { pointer-events: auto; }
+#s-conectado { justify-content: flex-start; }
+/* Lobby: the board stays hidden while there is no 3D yet (and under the 2D arrival). */
+body.lobby-wait #board { opacity: 0; }
+
+.l-vinheta { position: fixed; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(130% 95% at 50% 46%, transparent 58%, rgba(0, 0, 0, .6) 100%); }
+
+.lbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 var(--m-hud);
+  text-align: left;
+}
+.ltop { top: 0; gap: 2px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }
+.ltop-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; }
+.l-sair { margin-left: -12px; }
+.l-dev { flex: 1; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l-dev .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ok); vertical-align: middle; }
+.l-dev .dot.warn { background: var(--voce); }
+.l-dev .dot.bad { background: var(--xeque); }
+.l-outro { display: flex; align-items: center; gap: 12px; min-height: 46px; }
+.l-outro-tx { flex: 1; min-width: 0; }
+#c-peer { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 2px 10px rgba(0, 0, 0, .8); }
+.l-estado { display: flex; align-items: center; gap: 6px; min-height: 20px; margin: 2px 0 0; font: 600 15px/1.3 var(--f-texto); color: var(--sussurro); }
+.l-estado span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l-ok { display: none; flex: none; width: 16px; height: 16px; color: var(--outro); }
+.l-estado.ok { color: var(--outro); }
+.l-estado.ok .l-ok { display: inline-block; }
+.l-estado.caiu { color: var(--outro); }
+.l-estado.com-pontos::after { content: none; }
+.l-estado.com-pontos span::after { content: '…'; display: inline-block; animation: ponto 1.2s ease-in-out infinite; }
+/* o outro caiu da rede: avatar tracejado, nome apagado (sem vermelho, sem caixa por cima) */
+#c-outro.caiu .av { background: transparent; box-shadow: none; border: 1.5px dashed rgba(142, 197, 255, .75); }
+#c-outro.caiu #c-peer { color: var(--apagado); }
+
+/* o painel de baixo, sem caixas com borda */
+.lpanel {
+  bottom: 0;
+  gap: 10px;
+  padding-top: 18px;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(12, 12, 15, .94) 72%, rgba(12, 12, 15, 0));
+}
+/* entra depois da cerimônia: 12 px e opacidade (um toque no meio da entrada não troca de botão) */
+body:not(.lobby-cer) .lpanel { animation: lpanel-in var(--t-ui) var(--assenta) both; }
+body:not(.lobby-cer) .ltop { animation: p2d-in var(--t-ui) var(--assenta) both; }
+@keyframes lpanel-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* durante a chegada e a cerimônia 3D: escondido e sem toque */
+body.lobby-cer #c-top, body.lobby-cer #c-panel, body.lobby-cer #c-vib { visibility: hidden; pointer-events: none !important; }
+
+/* "Escolham as peças": 4 s acima do painel, na primeira vez da sala */
+/* F5c: it sits on the near rank for 4.6 s (there is no free band between the
+   board and the panel): a --folha card, so it reads over the wood and pieces. */
+.l-dica { position: absolute; left: var(--m-hud); right: var(--m-hud); bottom: calc(100% + 8px); margin: 0; padding: 12px 16px; border-radius: 22px; background: var(--folha); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); opacity: 0; pointer-events: none; }
+.l-dica .t22 { margin: 0; }
+.l-dica .t15 { margin-top: 4px; color: var(--giz); }
+#c-panel.dica .l-dica { animation: l-dica 4600ms var(--assenta) both; }
+@keyframes l-dica { 0% { opacity: 0; transform: translateY(8px); } 6% { opacity: 1; transform: none; } 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+
+/* carrosséis: ‹ nome › com a linha de cima ("Suas peças" ou o que falta) */
+.carousel { display: flex; align-items: center; gap: 8px; }
+.car-btn { flex: none; }
+.car-btn svg.vira { transform: scaleX(-1); }
+.car-mid { position: relative; flex: 1; min-width: 0; height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: default; }
+.car-lab { max-width: 100%; font: 400 13px/1.35 var(--f-texto); color: var(--sussurro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carousel.com-sub .car-lab-t { display: none; }
+.car-sub.warn { color: var(--voce); }
+.car-sub.bad { color: var(--giz); }
+.car-mid b { max-width: 100%; font: 600 22px/1.2 var(--f-texto); color: var(--giz); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.car-barra { position: absolute; left: 22%; right: 22%; bottom: -4px; height: 2px; border-radius: 2px; background: var(--linha); opacity: 0; overflow: hidden; transition: opacity var(--t-ui); }
+.car-barra > i { display: block; width: 100%; height: 100%; background: var(--voce); transform-origin: 0 50%; transform: scaleX(0); transition: transform var(--t-ui) var(--assenta); }
+.carousel.carregando .car-barra { opacity: 1; }
+.carousel.locked .car-btn { opacity: .4; }
+.car-mid.swap b { animation: car-swap 260ms var(--assenta); }
+@keyframes car-swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.l-mix .seg-btn { font-size: 15px; }
+#b-ready.pronto-ok::before {
+  content: '';
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23ffb23e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.lrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lrow .btn-texto { margin-left: -12px; }
+.l-tilt { gap: 10px; padding: 0 8px 0 14px; }
+.l-tilt-tx { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.l-tilt-tx b { font-weight: 600; }
+.l-tilt-tx small { font: 400 13px/1.2 var(--f-texto); color: var(--sussurro); }
+.l-tilt.warn small { color: var(--voce); }
+.l-tilt:disabled { opacity: .45; cursor: default; }
+.l-ultima { margin: 0; text-align: center; }
+/* F4b: the "última partida" line only where the board keeps its band (src/ui.js fitLastLine). */
+#c-last.nofit { display: none; }
+
+/* 3D ainda não existe: "preparando o tabuleiro…" no meio */
+.lobby-intro { position: fixed; left: 0; right: 0; top: 42%; z-index: 4; padding: 0 28px; text-align: center; pointer-events: none; }
+
+/* a linha de aviso do lobby (Efeito 3D, "Cancele o Pronto…"): pílula no meio */
+.lflash {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 34%;
+  z-index: 6;
+  width: max-content;
+  max-width: calc(100% - 48px);
+  margin: 0 auto;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--folha);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  color: var(--giz);
+  font: 400 15px/1.35 var(--f-texto);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none !important;
+}
+.lflash:empty { display: none; }
+.flash.on { animation: flash 2.5s var(--assenta) forwards; }
+@keyframes flash { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+#c-overlay .folha { padding-left: var(--m-titulo); padding-right: var(--m-titulo); text-align: left; }
+#c-overlay .t22 { margin: 8px 0 8px; }
+#c-overlay .t15 { margin-bottom: 22px; }
+
+/* Telas baixas (iPhone Safari com as barras ~664 px, 360 × 640 Android): os
+   bloques do lobby têm de deixar >= 40 % da altura livre, ou o view3d ignora os
+   insets (camera.js BAND_MIN) e o tabuleiro vai para baixo do painel. */
+@media (max-height: 780px) {
+  /* sair · o outro · ajustes numa linha só */
+  .ltop { flex-direction: row; align-items: center; gap: 8px; padding-bottom: 4px; }
+  .ltop-linha { display: contents; }
+  .l-sair { order: 0; }
+  .l-dev { display: none !important; }
+  .l-outro { order: 1; flex: 1; min-width: 0; }
+  #c-settings { order: 2; }
+  .lpanel { gap: 6px; padding-top: 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .car-mid b { font-size: 20px; }
+  .l-mix .seg-btn { font-size: 14px; }
+  #b-ready { min-height: 52px; }
+  /* ?dev: o teste de vibração da F0 não cabe aqui (a faixa do tabuleiro, BAND_MIN) */
+  #b-vib { display: none !important; }
+}
+@media (max-width: 380px) {
+  .l-tilt > svg { display: none; }
+  .l-tilt { padding-left: 16px; }
+  .l-sair { padding-right: 6px; }
+}
+
+html.rm body:not(.lobby-cer) .lpanel { animation: p2d-in 200ms ease-out both; }
+html.rm #c-panel.dica .l-dica { animation: l-dica-rm 4600ms linear both; }
+@keyframes l-dica-rm { 0% { opacity: 0; } 4% { opacity: 1; } 96% { opacity: 1; } 100% { opacity: 0; } }
+html.rm .l-estado.com-pontos span::after { animation: none; }
+html.rm .car-mid.swap b { animation: none; }
+
+/* F5c: with the server down "pronto" is not true: my seat's pill goes dim. */
+body.sala-erro .p2d-m .pilula-estado { opacity: .35; }

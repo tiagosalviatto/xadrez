@@ -7,9 +7,15 @@
   <!-- ?v= forces browsers to fetch matching versions of every file after a
        release (GitHub Pages lets them cache each file for 10 minutes, which
        otherwise mixes old and new files). Bump it on every release. -->
-  <link rel="stylesheet" href="styles.css?v=f4c">
+  <link rel="stylesheet" href="styles.css?v=f5">
+  <link rel="stylesheet" href="css/sala.css?v=f5">
+  <link rel="stylesheet" href="css/partida.css?v=f5">
   <link rel="icon" href="data:,">
-  <meta name="theme-color" content="#0f1115">
+  <meta name="theme-color" content="#0c0c0f">
+  <!-- F5c: fontes OFL auto-hospedadas (assets/fonts/, créditos em creditos.html). -->
+  <link rel="preload" href="assets/fonts/figtree/Figtree-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/figtree/Figtree-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/bricolagegrotesque/BricolageGrotesque-800-Condensed.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -26,6 +32,34 @@
   </script>
 </head>
 <body>
+  <!-- F5c: sprite SVG (src/ui.js pieceSvg). Silhuetas próprias, traçadas da geometria do jogo
+       (docs/design/assets/pecas.svg e pecas-brinquedo.svg; Clássico: Poly Haven CC0), e os ícones. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="gGiz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".65" stop-color="#e9e2d4"/><stop offset="1" stop-color="#b9b1a2"/></linearGradient></defs>
+    <symbol id="p-classico-rei" viewBox="0 0 100 100"><path d="M48.1 4.4Q49.1 4 50.2 4 51.3 4.1 52.1 4.4 52.8 4.7 53.1 5L53.4 5.3 53.5 5.8Q52 7.2 52 7.5 51.9 7.7 51.9 7.9L52 8.1Q52.7 8.2 53.5 8L54.2 7.7Q54.7 7.8 54.9 8.2 55.2 8.5 55.3 8.9 55.5 9.4 55.5 10.1 55.5 10.7 55.4 11.4 55.2 12 54.9 12.5L54.5 12.9Q53.8 13 53.1 12.6 52.3 12.2 52.1 12.2L52 12.2Q51.9 12.4 52.1 13 52.2 13.6 53.1 14.6 53.9 15.7 54 16.2 54.2 16.6 54 17.1L53.9 17.7Q54 17.9 55.9 18.8 57.7 19.7 59.1 20.1L60.5 20.5Q60.7 20.8 60.8 21.3 60.9 21.8 60.6 22.8 60.3 23.7 59 26 57.8 28.3 57.1 29.9 56.5 31.4 56.4 32.2 56.3 32.9 56.3 33L56.3 33.1Q57.6 33.8 57.9 34.2 58.1 34.7 58.1 35.1L58.2 35.5Q59 36 59.2 36.2 59.3 36.5 59.4 36.9L59.4 37.2Q60.6 37.9 60.9 38.6L61.2 39.4 60.6 40.9Q59.3 41.5 58 41.6L56.6 41.7Q56.4 42.1 56.3 43.6 56.2 45 56.3 49.3 56.4 53.6 56.7 56.9 56.9 60.2 57.4 62.9 57.9 65.7 58.9 68.8 60 72 61.1 74.4L62.2 76.8 63.5 77.2 64.1 78.4 63.6 79.8Q66.5 81.9 67.3 83.2 68.1 84.6 67.9 85.7 67.7 86.8 67.5 87.2L67.2 87.5Q68.1 88.6 68.1 89.2L68.2 89.7Q69.2 90.7 69.4 91.3L69.6 91.9 69 93.4Q68 93.8 50.6 93.9 33.2 93.9 32.6 93.9 31.9 93.9 31.4 93.6L30.9 93.4Q30.3 92 30.5 91.4 30.6 90.8 31.2 90.3L31.7 89.8Q31.9 88.6 32.3 88.1L32.7 87.6Q32.3 86.6 32.2 85.6 32 84.7 32.7 83.3 33.5 82 34.9 81L36.4 79.9Q36 78.5 36.1 78.4 36.1 78.2 36.3 77.8 36.5 77.3 37.1 77 37.7 76.7 39 73.9 40.3 71.1 41.1 68.3 42 65.4 42.5 63.1 42.9 60.8 43.3 57.3 43.6 53.7 43.7 49.8 43.8 45.8 43.7 44.1 43.7 42.4 43.5 42L43.3 41.7Q40.8 41.5 40.1 41.2L39.5 41 38.8 39.5Q39.3 38 39.9 37.6 40.4 37.3 40.7 36.6L41 35.9 41.8 35.5Q41.9 34.7 42.1 34.2 42.4 33.8 43 33.5 43.6 33.2 43.6 33.1 43.7 32.9 43.6 32.2 43.5 31.4 42.9 30 42.3 28.5 41 26.1 39.6 23.6 39.4 22.7 39.1 21.7 39.2 21.2 39.2 20.8 39.3 20.7L39.4 20.5Q42.1 19.7 44.1 18.7L46 17.8Q45.8 16.6 46 16.3 46.1 15.9 47 14.6 47.9 13.4 48 12.8L48.1 12.3 48 12.1Q47.8 12.2 47 12.6 46.3 13.1 45.9 13L45.5 13Q44.9 12.2 44.8 11.8 44.6 11.4 44.6 10.4 44.5 9.5 44.6 9 44.8 8.6 45.1 8.2L45.5 7.8Q46.3 7.8 46.9 8 47.5 8.3 47.7 8.3L47.9 8.2Q48.1 7.7 48.1 7.5 48 7.2 47.4 6.5 46.7 5.9 46.7 5.6L46.6 5.4Q47.2 4.7 48.1 4.4Z"/></symbol>
+    <symbol id="p-classico-dama" viewBox="0 0 100 100"><path d="M49.3 8.2Q49.9 8 50.6 8.1 51.3 8.3 51.7 8.8 52.2 9.3 52.3 10 52.5 10.7 52.3 11.3 52.2 11.8 51.8 12.4L51.4 13Q52.6 13.3 53.9 14 55.1 14.7 55.9 15.5 56.7 16.4 57.3 17.6 57.8 18.8 57.9 19.4L58 19.9Q61.5 19.9 62 20 62.5 20.1 62.9 20.5L63.3 20.8Q63.3 21.8 61.5 24.3 59.7 26.9 58.8 29.1 58 31.3 57.9 32.9L57.9 34.5Q58.5 35 59.7 35.4 60.8 35.7 61.2 36.2L61.6 36.6Q61.5 37.6 61.2 38 60.8 38.4 59.6 38.7L58.3 39Q57 41.3 56.9 42.6 56.8 43.9 57.2 48.5 57.6 53.1 58.7 56.9 59.8 60.6 61 63.1 62.2 65.5 62.1 66.1L62 66.7Q63.3 66.9 63.6 67 63.9 67.2 64.2 67.7 64.6 68.2 64.6 68.8 64.6 69.3 64.4 69.9 64.2 70.4 63.5 71 62.9 71.7 62.7 72.1 62.6 72.5 62.8 73.5 63 74.5 63.7 75.9 64.4 77.3 64.8 78 65.3 78.6 66.1 79.5 66.8 80.4 67.9 81L68.9 81.6Q69.1 82.4 69.2 82.6 69.2 82.8 68.9 83.6 68.6 84.4 67.9 85.2L67.2 85.9Q68.4 87.3 68.5 88 68.7 88.7 68.6 89.2 68.6 89.6 68 90.8 67.4 92 67.2 92.7 67 93.5 66.9 93.7L66.7 93.8Q33.3 93.8 33.1 93.7 32.9 93.6 32.7 92.6 32.4 91.7 32 90.7 31.5 89.6 31.5 88.5L31.5 87.3 32.7 85.9Q31.2 84.2 31 83.5 30.8 82.8 30.8 82.3 30.9 81.8 31 81.7 31.1 81.6 32 81 33 80.5 33.3 80.2 33.6 79.9 34.5 78.7 35.5 77.4 36.2 76 36.9 74.5 37.1 73.5 37.3 72.5 37.2 72.1 37.1 71.8 36.4 71.1 35.7 70.5 35.4 69.9 35.2 69.2 35.3 68.7 35.3 68.2 35.6 67.7 35.9 67.2 36.3 67 36.6 66.9 37.3 66.8L38 66.8Q37.8 65.5 39 63 40.3 60.4 41.3 56.8 42.3 53.1 42.7 48.8 43.1 44.5 43 42.9 42.9 41.2 42.3 40L41.7 38.9Q39.3 38.5 38.8 38.1L38.3 37.6 38.3 36.5Q39.1 35.6 40.2 35.4 41.4 35.1 41.7 34.8L42 34.5Q42 31.3 41.1 29.2 40.2 27 38.5 24.4 36.8 21.9 36.8 21.4L36.8 20.9Q37.5 20.2 38 20 38.5 19.9 40.2 19.9L41.9 19.9Q42.1 18.8 42.7 17.5 43.3 16.3 44.2 15.3 45.2 14.4 46.3 13.8 47.4 13.3 48 13.2L48.6 13.1Q48.5 12.4 48.1 12.1 47.7 11.7 47.6 11 47.4 10.4 47.6 9.8 47.7 9.3 48.2 8.8 48.6 8.3 49.3 8.2Z"/></symbol>
+    <symbol id="p-classico-torre" viewBox="0 0 100 100"><path d="M36.7 36.8Q37.7 36.6 38.1 36.7 38.6 36.8 39.2 36.7 39.8 36.6 41.5 36.6 43.2 36.7 43.7 36.8L44.1 37Q44.4 37.4 44.4 39 44.4 40.5 44.5 40.9L44.7 41.3 45.9 41.1Q46.2 40.6 46.2 38.9 46.3 37.2 46.3 37.1L46.3 36.9Q46.6 36.8 48 36.7 49.5 36.6 50.9 36.6 52.3 36.7 52.9 36.8L53.4 36.9Q53.6 37.7 53.6 39.2 53.6 40.7 53.8 41L53.9 41.3 55.3 41.2Q55.5 40.8 55.6 38.9L55.7 36.9Q56.9 36.6 58.4 36.6 60 36.6 60.4 36.7 60.9 36.8 61.6 36.7 62.2 36.6 62.7 36.7L63.3 36.9Q63.5 37.6 63.5 39.8 63.5 42 63.5 42.4 63.6 42.8 63.5 45 63.4 47.3 63.2 47.7 62.9 48.1 62.1 48.8 61.4 49.4 60.6 50.2 59.8 51.1 59.7 51.5 59.5 52 59.3 54.1 59 56.3 59 59 59 61.7 59.1 63.8 59.3 65.8 59.7 68.3 60.1 70.7 60.8 72.4 61.5 74.1 62.8 75.7 64.2 77.3 65 78.5 65.8 79.7 66.2 80.6 66.5 81.5 66.6 82.3 66.6 83 66.3 84 65.9 85 66.2 85.9 66.6 86.9 66.7 87.7 66.7 88.5 67 89.3 67.4 90.1 67.3 91.5 67.3 92.8 67.1 93.4L66.9 93.9Q34.6 93.9 33.9 93.9 33.2 93.9 33.1 93.8L32.9 93.7Q32.6 91.6 32.6 90.7 32.7 89.8 33.1 89.2 33.5 88.5 33.5 87.7 33.5 86.9 33.8 86 34.1 85.1 33.8 84 33.4 82.9 33.7 81.5 34 80.1 36.3 77 38.6 73.9 39.4 72 40.2 70.1 40.6 68 41 65.8 41.1 63.6 41.2 61.3 41 56.7 40.7 52.1 40.5 51.6 40.2 51.1 39.6 50.3 39 49.4 37.9 48.6 36.9 47.9 36.8 47.7 36.7 47.6 36.6 46.8 36.5 46 36.6 45.6 36.7 45.2 36.5 44.4 36.4 43.6 36.4 40.6 36.4 37.7 36.5 37.3L36.7 36.8Z"/></symbol>
+    <symbol id="p-classico-bispo" viewBox="0 0 100 100"><path d="M48.8 12.9Q49.8 12.7 51 12.9 52.1 13.2 53 13.9 53.8 14.7 54 15.6 54.2 16.4 54 17.2 53.7 18.1 52.9 18.8 52.1 19.6 52 20.2 51.8 20.8 52.1 22.1 52.4 23.4 53.5 25.1L54.6 26.9Q54.3 27.4 51.6 30.6L49 33.7Q49.9 33.8 50.3 33.7 50.7 33.6 51.1 33.3 51.6 33 53.3 30.7 54.9 28.3 55.2 28.2L55.4 28.1Q55.9 28.4 56.5 29.2 57.2 30 58 31.2 58.7 32.3 59 33.3 59.3 34.4 59.4 35.3 59.5 36.2 59.3 37.1 59.2 38 58.9 38.7 58.6 39.5 57.9 40.2L57.2 40.9Q58 41.4 58.1 41.8L58.2 42.3 57.5 43.8Q58 44.9 59.1 45.6 60.3 46.3 60.5 47L60.8 47.8Q60.1 49.1 58.9 49.5 57.8 50 57.1 50.7 56.4 51.5 55.9 53.9 55.3 56.3 55.2 58 55 59.7 55.1 61.7 55.2 63.8 55.7 66 56.2 68.2 57 69.9 57.8 71.7 58.7 72.9 59.6 74 61.1 75.3L62.5 76.6Q61.9 77.4 61.7 78.1 61.5 78.7 61.6 79.3 61.7 79.9 61.8 80.1 61.9 80.4 63.1 82.1 64.4 83.8 64.6 84.4 64.8 85.1 64.8 85.8 64.8 86.5 64.6 87.3L64.3 88 65.2 89.3Q64.8 91.8 65 92.6 65.1 93.5 65.1 93.6L65 93.8Q64.6 93.9 50 93.9 35.4 93.9 35.3 93.9 35.1 93.9 34.9 93.7L34.8 93.6Q35.1 91.8 34.9 90.5L34.7 89.2 35.6 88Q35 86.6 35 85.8 35 85.1 35.3 84.4 35.5 83.8 36.8 82.1 38 80.4 38.2 79.6 38.4 78.9 38.2 78.2 38 77.4 37.7 77L37.3 76.6Q40.3 73.9 41.2 72.8 42 71.7 42.9 69.9 43.7 68.1 44.2 65.9 44.6 63.8 44.7 61.7 44.8 59.6 44.6 57.6 44.5 55.7 44 53.6 43.5 51.5 42.7 50.7 42 50 40.9 49.5 39.8 49.1 39.4 48.4L39 47.8Q39.7 46.2 40.8 45.6 41.9 44.9 42.1 44.3L42.4 43.8 41.7 42.3Q41.9 41.4 42.3 41.2L42.6 40.9Q41.3 39.5 41 38.8 40.7 38.2 40.6 37.3 40.4 36.3 40.4 35.4 40.5 34.5 40.8 33.5 41.1 32.5 41.3 32.2 41.5 31.8 42.2 30.7 42.9 29.6 44.7 27.2 46.5 24.9 47.1 23.9 47.6 22.9 47.8 21.9 48.1 20.9 48.1 20.5 48 20.1 47.1 19.1 46.2 18.2 45.9 17.3 45.7 16.4 45.9 15.5 46.2 14.6 47 13.9 47.8 13.2 48.8 12.9Z"/></symbol>
+    <symbol id="p-classico-cavalo" viewBox="0 0 100 100"><path d="M39.6 23.2L39.8 22.9Q40.6 22.9 41 23 41.3 23.1 42.9 24.4L44.4 25.6Q46.3 25.4 46.6 25.5L46.9 25.7 48.2 25.3Q48.4 23.6 48.6 23.5 48.7 23.3 49.1 23.1L49.5 22.9Q50.5 23.2 51.3 24 52.1 24.7 52.5 25.4 53 26 54.1 26.5 55.1 27.1 56.4 28 57.8 28.9 59.3 30.5 60.7 32 62.6 35.1 64.5 38.1 65.3 40.1 66.1 42.1 66.8 44.5 67.5 46.9 67.6 49.5 67.7 52.1 67.7 55.6 67.7 59.2 67.4 60.5 67.1 61.8 66.7 64.6 66.4 67.5 66 69.5 65.6 71.6 65.2 72.4 64.8 73.2 63.7 74.6 62.6 76 62.4 76.5 62.2 77 62.2 77.5 62.1 78 62.5 78.8 62.9 79.5 65.1 81.5 67.3 83.5 67.7 84.4 68.1 85.4 68 86.1 67.9 86.9 67.4 87.7L66.8 88.5Q67.2 88.8 67.6 88.9L68.1 89Q68.3 89.6 68.3 91.5 68.2 93.4 68 93.6L67.9 93.8Q33.3 93.9 32.7 93.9 32 93.9 31.8 93.7L31.6 93.6Q31.6 89.4 31.7 89.2L31.7 89.1Q32.8 88.8 32.9 88.6L33 88.5Q31.8 86.9 31.7 86.1 31.6 85.4 31.7 84.9 31.9 84.5 32.2 83.9 32.4 83.3 33.3 82.5 34.2 81.6 35.6 80.6 36.9 79.5 37.3 78.8 37.6 78.1 37.6 77.5 37.6 77 36.3 74.9 35.1 72.9 35 72.1 34.9 71.3 35.1 70.4 35.3 69.4 36.1 67.6 36.9 65.8 39.4 61.6 41.8 57.4 42.6 55.8 43.3 54.1 43.2 53.5L43.2 52.9Q41.5 52.3 40.9 52.5 40.3 52.6 39.3 53.2 38.2 53.7 36.8 54.7 35.4 55.6 34.4 55.9 33.4 56.2 32.9 56 32.4 55.9 31.5 55.2 30.6 54.6 30.2 53.9 29.8 53.2 29.7 52.7 29.6 52.1 29.7 50.8 29.7 49.4 29.8 49.1 29.9 48.7 31.4 46.4 32.8 44 33.5 42.7 34.2 41.3 34.8 39.8 35.5 38.4 35.9 37 36.4 35.6 37.6 34.1 38.8 32.5 39.8 31.9 40.7 31.3 41 31L41.3 30.7Q39.3 23.8 39.3 23.7 39.3 23.5 39.6 23.2Z"/></symbol>
+    <symbol id="p-classico-peao" viewBox="0 0 100 100"><path d="M48.5 43.2Q49.1 43.2 49.6 43.1 50.1 43.1 51.1 43.2 52.1 43.3 53 43.7 54 44.1 54.8 44.8 55.7 45.5 56.2 46.1 56.6 46.8 57.1 47.9 57.6 49 57.7 50.3 57.8 51.7 57.7 52.4 57.6 53.2 57.4 54 57.1 54.7 56.4 55.6 55.8 56.5 54.9 57.4 53.9 58.3 53.9 58.5L53.8 58.7 54 59.4Q57 60.5 57.6 60.9 58.1 61.3 58.3 61.7L58.4 62Q57.6 63.3 56.8 63.6 56.1 64 55.1 64.2L54.1 64.5Q54.3 67.9 54.5 70 54.7 72.1 55.1 73.7 55.5 75.3 55.8 76.1 56.2 77 56.4 77.3 56.6 77.6 57.2 77.9 57.8 78.2 58.2 78.5 58.6 78.8 58.7 79.2 58.9 79.5 58.8 80 58.7 80.5 58.8 80.6 58.9 80.8 59.7 81.2 60.4 81.7 61.2 82.5 62 83.2 62.5 84.1 63.1 85.1 63.3 86.2 63.5 87.4 63.2 88.4 63 89.4 63.3 90.2 63.6 91 63.6 91.7 63.6 92.3 63.5 92.9 63.4 93.6 63.2 93.8L63.1 93.9Q37 93.9 36.8 93.8L36.5 93.7Q36.3 92.3 36.3 91.6 36.4 90.9 36.7 90.1 37 89.4 36.7 88.4 36.5 87.4 36.7 86.3 36.8 85.2 37.4 84.2 38 83.2 38.7 82.5 39.4 81.8 40.2 81.3 41 80.8 41.1 80.6 41.2 80.5 41.1 80 41 79.6 41.1 79.2 41.3 78.8 42.3 78.1 43.4 77.5 43.6 77.2 43.8 77 44.2 75.9 44.6 74.8 44.9 73.5 45.1 72.2 45.4 70.1 45.7 68.1 45.7 66.3L45.7 64.5Q43.8 64 43 63.6 42.2 63.2 41.9 62.6L41.5 62.1Q41.8 61.4 42.2 61.1 42.6 60.7 44.3 60.1L46 59.4Q46.2 58.9 46.1 58.6 46 58.3 45.1 57.6 44.3 56.8 43.7 56 43.1 55.2 42.7 54.2 42.3 53.3 42.2 52.2 42 51.2 42.1 50.1 42.3 49 42.7 48 43.1 47.1 43.8 46.1 44.6 45.1 45.3 44.6 46 44 46.9 43.7 47.9 43.3 48.5 43.2Z"/></symbol>
+    <symbol id="p-brinquedo-rei" viewBox="0 0 100 100"><path d="M48.8 6.6Q49.7 6.3 50.8 6.6 52 6.8 52.7 7.6 53.4 8.3 53.7 9.3 54 10.3 54 11.4L54 12.5Q57.6 12.5 58.5 12.8 59.5 13.1 60.2 13.8 60.8 14.5 61.1 15.3 61.3 16.1 61.1 17.1 60.8 18.2 60.2 18.8 59.5 19.5 58.5 19.8 57.6 20 55.8 20L54 20 54 23.6Q60.2 25.1 62 25.8 63.9 26.5 64.5 26.9 65.1 27.3 65.7 27.3L66.3 27.3 67.6 29.6 66.3 31.9 64.8 31.9Q64.7 32.1 61.9 40.1 59 48.1 59.1 48.2L59.1 48.3 60.7 48.3Q62.2 50.9 62.3 51.2L62.3 51.5 60.6 54.3 58.4 54.3Q58.4 54.6 59.3 62.1 60.3 69.5 60.6 71.2 60.9 72.9 61.5 74.5 62 76.1 63 78.3 64.1 80.5 64.9 81.8 65.7 83.2 66.3 83.7 66.8 84.2 68.8 85.5 70.7 86.8 71.5 87.8 72.4 88.8 72.6 89.4 72.8 90 72.8 90.9 72.8 91.8 72.6 92.4 72.4 93 71.9 93.4 71.4 93.8 70.9 93.8 70.4 93.9 50 93.9 29.6 93.9 28.9 93.8 28.3 93.7 27.8 93.3 27.4 92.9 27.3 92.4 27.1 91.9 27.1 90.9 27.1 89.9 27.3 89.5 27.4 89.1 27.8 88.5 28.1 88 28.8 87.3 29.6 86.5 31.2 85.4 32.9 84.4 33.6 83.7 34.2 83.1 35.3 81.3 36.4 79.5 37.2 77.7 38 75.9 38.5 74.3 39 72.8 39.3 70.9 39.7 69 40.6 61.9 41.5 54.7 41.5 54.5L41.5 54.3 39.3 54.3 37.5 51.4 39.2 48.3 40.9 48.2 35.1 32 33.7 31.9 32.3 29.6 33.6 27.3Q34.8 27.3 35.3 27 35.7 26.7 37.7 25.9 39.6 25.1 42.8 24.4L45.9 23.6 45.9 20Q42.3 20 41.4 19.8 40.5 19.6 39.8 18.9 39.1 18.2 38.8 17.2 38.5 16.2 38.8 15.3 39 14.5 39.7 13.7 40.4 13 41.4 12.8 42.3 12.5 44.1 12.5L45.9 12.5Q46 10.2 46.2 9.2 46.5 8.3 47.2 7.6 47.9 6.8 48.8 6.6Z"/></symbol>
+    <symbol id="p-brinquedo-dama" viewBox="0 0 100 100"><path d="M48.7 16.2Q49.6 16 49.9 16 50.2 16 51.2 16.2 52.1 16.4 53.1 17 54 17.7 54.6 18.6 55.2 19.5 55.4 20.6 55.6 21.6 55.4 22.7 55.2 23.7 54.6 24.7 53.9 25.7 53.3 26.1L52.7 26.5Q54.8 26.9 55.9 27.4 57 27.9 57.8 28.6 58.5 29.3 58.7 29.8L58.9 30.3Q59.3 29.3 60 28.6 60.6 27.9 61.6 27.7 62.6 27.4 63.5 27.7 64.5 27.9 65.2 28.6 65.9 29.3 66 29.6 66.1 30 66.3 30.7 66.4 31.3 66.2 32.3 65.9 33.2 65.4 33.8 64.8 34.4 64.7 35 64.7 35.6 64.5 36.3 64.3 36.9 61.4 43.8 58.6 50.8 58.6 50.9L58.6 51.1 60 51.1 61.6 54 60 56.8 57.8 56.8Q57.7 57.2 58.7 63.8 59.6 70.3 59.9 72 60.3 73.6 60.7 75 61.2 76.5 62 78 62.7 79.5 63.8 81.3 64.9 83.1 65.5 83.7 66.1 84.2 68.1 85.6 70.1 86.9 70.9 87.8 71.7 88.8 71.9 89.4 72.1 89.9 72.1 90.7 72.2 91.5 72 92.2 71.8 92.9 71.4 93.3 70.9 93.7 70.3 93.8 69.7 93.9 50 93.9 30.3 93.9 29.6 93.8 28.9 93.7 28.5 93.2 28 92.7 27.9 91.7 27.7 90.8 27.8 90.4 27.8 89.9 28 89.4 28.2 88.8 29.1 87.8 29.9 86.8 31.7 85.6 33.6 84.4 34.2 83.8 34.9 83.2 35.4 82.4 36 81.6 37.3 79.2 38.6 76.7 39.1 75.1 39.7 73.5 40 71.8 40.4 70.1 41.2 63.9 42.1 57.6 42.1 57.2L42.1 56.8 39.9 56.8 38.3 54 39.9 51.1 41.4 51Q35.6 37 35.4 36.4 35.3 35.8 35.2 35.1 35.1 34.4 34.5 33.7 33.9 33.1 33.7 32.2 33.5 31.3 33.6 30.7 33.8 30.1 33.9 29.7 34 29.3 34.7 28.6 35.4 28 36.4 27.7 37.4 27.4 38.4 27.7 39.4 28 40 28.7 40.6 29.3 40.8 29.8L41 30.3Q41.4 29.3 42.1 28.6 42.8 27.9 43.9 27.4 45 27 46.1 26.7L47.2 26.5Q45.9 25.6 45.3 24.7 44.7 23.8 44.5 22.8 44.3 21.7 44.4 20.8 44.6 19.9 44.7 19.7 44.7 19.4 45.4 18.5 46 17.6 46.9 17 47.9 16.4 48.7 16.2Z"/></symbol>
+    <symbol id="p-brinquedo-torre" viewBox="0 0 100 100"><path d="M30.5 40.3Q32.6 38.7 38.9 38.6 45.2 38.6 46.3 39.5L47.3 40.3 47.3 46.2 46.2 47.3 53.8 47.3 52.6 46.3 52.6 40.3Q54.7 38.6 60.9 38.6 67.2 38.6 68.2 39.4L69.3 40.2 69.4 46.2 68.1 47.3 69.4 47.8Q69.9 49 69.9 50.2 70 51.4 69.8 52.2 69.7 53 70 53.5L70.2 53.9 69.1 55.8 65.6 55.9Q63.7 64.5 63.6 66.3 63.5 68.2 63.8 72.1 64.1 76.1 64.5 78.9 64.9 81.6 65.1 82.3 65.3 83 65.7 83.5 66.1 84.1 68.1 85.5 70.1 86.9 70.9 87.8 71.7 88.8 71.9 89.4 72.1 89.9 72.1 90.7 72.2 91.5 72 92.2 71.8 92.9 71.4 93.3 71 93.7 70.4 93.8 69.7 93.9 50 93.9 30.3 93.9 29.6 93.8 29 93.7 28.6 93.3 28.2 93 28 92.2 27.7 91.5 27.7 91.2 27.7 90.8 27.8 90.4 27.8 89.9 28 89.4 28.2 88.8 29.1 87.8 29.9 86.8 31.7 85.5 33.6 84.3 34.1 83.6 34.6 82.9 34.8 82.1 35.1 81.3 35.3 79.9 35.5 78.6 35.9 74.5 36.3 70.4 36.3 68.8 36.4 67.3 36.3 66 36.2 64.6 35.3 60.3L34.3 55.9 30.8 55.8 29.7 54Q30.2 53 30.1 52.1 29.9 51.3 29.9 50.2 29.9 49.2 30.2 48.5L30.5 47.8 31.8 47.3 30.5 46.2 30.5 40.3Z"/></symbol>
+    <symbol id="p-brinquedo-bispo" viewBox="0 0 100 100"><path d="M48.9 23.5Q49.7 23.3 50.8 23.5 51.9 23.7 52.6 24.3 53.3 24.9 53.7 25.8 54.2 26.7 54.2 27.6 54.2 28.6 53.9 29.2L53.6 29.8 56 31.1 56.7 30.3Q56.8 30.4 57.5 31.5 58.2 32.7 58.4 33.1L58.5 33.4 58.4 33.5Q60.7 37.3 61.3 39.2 61.8 41 62.1 43.2 62.3 45.4 62.1 47.5 61.9 49.5 61.7 50.2 61.5 50.9 61.1 52.1 60.7 53.3 59.7 55 58.7 56.7 57.4 58.1L56.2 59.4 59.6 59.4 61.3 62.3 59.6 65.2 57.1 65.2Q58.4 71.6 58.8 73 59.1 74.5 59.6 75.9 60.1 77.2 60.6 78.6 61.2 79.9 62.1 81.4 62.9 82.9 63.5 83.5 64.1 84.2 66.1 85.5 68.1 86.9 68.6 87.4 69.1 88 69.5 88.5 69.8 89.1 70 89.5 70.1 89.9 70.1 90.8 70.1 91.7 69.9 92.3 69.7 93 69.2 93.4 68.8 93.8 68.2 93.8 67.7 93.9 50 93.9 32.2 93.9 31.5 93.7 30.8 93.5 30.4 93.2 30.1 92.9 29.9 92.3 29.8 91.8 29.8 90.8 29.9 89.7 30 89.3 30.1 88.9 30.5 88.3 30.9 87.8 31.9 86.9 32.9 86 34.4 85.1 35.8 84.2 36.4 83.6 36.9 83 37.9 81.3 38.8 79.6 39.8 77.1 40.8 74.6 41.7 69.9L42.7 65.2 40.2 65.1 38.6 62.2 40.3 59.4 43.7 59.4Q41.1 56.6 40.1 54.8L39.2 53 38.9 52.9 37.2 50 38 49Q37.6 45.1 37.8 43 38.1 40.9 38.6 39.1 39.2 37.2 40.2 35.5 41.2 33.8 42.5 32.5 43.8 31.2 45 30.5L46.3 29.8Q45.8 28.6 45.7 27.6 45.7 26.7 46.1 25.9 46.5 25.1 47.2 24.4 48 23.7 48.9 23.5Z"/></symbol>
+    <symbol id="p-brinquedo-cavalo" viewBox="0 0 100 100"><path d="M55.7 31.1L56.8 30.6 57.5 30.9 57.8 30.8 57.9 31.1Q59.3 31.7 60 33.2 60.7 34.7 60.7 35.7L60.7 36.7Q62.7 37.7 63.4 39.3 64.2 40.8 64.2 42.7 64.2 44.5 64.1 44.7L64 44.9Q65.2 47.5 65.2 49.3 65.2 51.1 65.1 51.5L64.9 51.9Q66 54.2 66 56 66 57.7 65.8 58.1L65.6 58.5Q66.7 60.9 66.7 62.6 66.7 64.3 66.4 65L66.1 65.8Q66.8 67.4 66.8 68.9 66.8 70.5 66.2 71.8 65.5 73.1 64.7 73.6L63.8 74Q63.8 74.7 62.8 76.3L61.8 77.9 64.6 78Q64.8 78.3 65.4 79.3L65.9 80.3 64.7 82.5 63.7 82.6Q64 83.3 64.5 83.9 65 84.5 66.7 85.5 68.3 86.5 69.1 87.4 70 88.3 70.2 88.6 70.4 88.9 70.6 89.5 70.8 90 70.8 90.8 70.8 91.6 70.6 92.2 70.5 92.9 70 93.3 69.6 93.7 69 93.8 68.4 93.9 50 93.9 31.6 93.9 31 93.8 30.4 93.7 29.9 93.3 29.5 93 29.3 92.3 29.1 91.6 29.1 90.8 29.1 89.9 29.3 89.4 29.6 88.8 29.9 88.3 30.2 87.8 30.8 87.3 31.3 86.7 33.3 85.4 35.3 84.2 35.7 83.4L36.2 82.7 35.3 82.5 34 80.3 35.3 78 38.7 77.9Q37 75 36.5 72.5 36.1 69.9 36.5 67.3 37 64.7 38.2 62.8L39.3 60.8Q36.3 61.3 34.8 61 33.2 60.8 31.8 60 30.5 59.2 29.5 58 28.6 56.8 28.3 55.6L28 54.3 27.3 53.9 26.9 52.8 27.3 52Q28.5 51.5 29.3 50.2 30.2 49 30.7 48.6 31.3 48.2 32.5 46.6 33.7 45 38.4 41.6L43.2 38.2Q43 37.3 43.3 36.5 43.5 35.6 44.3 35 45 34.4 46 34.2 47 34 48.1 34.2 49.2 34.5 49.4 34.4L49.6 34.4 51.6 30.8 52.5 33.8 53.3 34Q54.6 31.6 55.7 31.1Z"/></symbol>
+    <symbol id="p-brinquedo-peao" viewBox="0 0 100 100"><path d="M48.2 44.2Q49.9 43.9 51.6 44.2 53.3 44.4 54.9 45 56.4 45.7 57.7 46.6 59 47.6 59.4 48.1 59.8 48.5 60.5 49.5 61.2 50.5 61.9 52 62.5 53.5 62.7 55.2 62.9 56.8 62.7 58.5 62.5 60.3 61.9 61.8 61.3 63.4 60.8 64L60.4 64.6 62 67.7 60.4 70.6 58 70.6 57.9 70.8Q58.9 75.3 59.2 76.2 59.6 77.1 60.8 79.5 62 81.8 62.5 82.5 63 83.2 63.6 83.7 64.2 84.3 66.1 85.6 68.1 86.9 68.6 87.4 69.1 88 69.5 88.5 69.8 89.1 70 89.5 70.1 89.9 70.1 90.8 70.1 91.7 70 92.3 69.8 92.9 69.4 93.3 68.9 93.7 68.3 93.8 67.7 93.9 50 93.9 32.2 93.9 31.6 93.8 31 93.7 30.5 93.3 30.1 92.9 29.9 92.3 29.8 91.8 29.8 91.3 29.7 90.8 29.7 90.5 29.8 90.1 29.9 89.5 30.1 88.9 31 87.9 31.8 86.9 33.8 85.6 35.7 84.3 36.6 83.3 37.5 82.3 38.8 80 40.1 77.7 40.6 76.5 41 75.2 41.4 73.8 41.7 72.4 41.9 71.5L42 70.7 39.6 70.6 37.8 67.7 39.6 64.6Q38.5 63 37.9 61.5 37.4 60.1 37.2 58.4 37 56.8 37.2 55.2 37.4 53.6 37.6 53.1 37.8 52.6 38.2 51.5 38.7 50.4 39.7 49.1 40.8 47.8 42 46.8 43.2 45.9 44.9 45.1 46.6 44.4 48.2 44.2Z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/></g><rect x="14" y="14" width="3" height="3"/><rect x="17.5" y="17.5" width="3" height="3"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></g></symbol>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bandeira" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 4.5c3-1.6 5.5 1.6 8.5 0S18 4 19 4v9c-1 0-2.5-.6-4.5.5s-5.5-1.6-8.5 0"/></g></symbol>
+    <symbol id="i-cubo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></g></symbol>
+    <symbol id="i-olho" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+    <symbol id="i-som" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-engrenagem" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="6.2" stroke-width="2"/><circle cx="12" cy="12" r="2.4" stroke-width="2"/><path stroke-width="3" d="M18.2 12H21.4M16.4 16.4L18.6 18.6M12 18.2V21.4M7.6 16.4L5.4 18.6M5.8 12H2.6M7.6 7.6L5.4 5.4M12 5.8V2.6M16.4 7.6L18.6 5.4"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  </svg>
   <!-- 3D board (src/view/view3d.js): full screen, behind the DOM screens.
        Only shown on the JOGO screen (body.in-game). -->
   <canvas id="board" aria-label="tabuleiro"></canvas>
@@ -34,344 +68,479 @@
 
     <!-- MENU -->
     <section class="screen" id="s-menu">
-      <div class="brand">
-        <div class="logo" aria-hidden="true">&#9822;</div>
-        <h1>XADREZ <span>3D</span></h1>
-        <p class="sub">em dupla, um celular para cada</p>
+      <div class="m-poca" aria-hidden="true"></div>
+      <div class="m-topo">
+        <div class="m-reis" aria-hidden="true">
+          <svg class="sil-claro" viewBox="0 0 100 100"><use href="#p-classico-rei"/></svg>
+          <svg class="sil-outro" viewBox="0 0 100 100"><use href="#p-classico-rei"/></svg>
+        </div>
+        <h1 class="pico-88 m-titulo">Xadrez<span> 3D</span></h1>
+        <p class="t17 m-sub">em dupla, um celular para cada</p>
       </div>
-      <div class="actions">
+      <div class="m-acoes">
         <!-- F2: a saved game (not over, < 24 h) of this device: resume it.
              Filled by src/ui.js from ns.match.savedGame(). -->
-        <button id="b-continue" class="btn primary big2 hidden"><b id="b-continue-name">CONTINUAR</b><small id="b-continue-sub"></small></button>
-        <button id="b-play" class="btn primary">JOGAR COM ALGUÉM</button>
-        <button id="b-hist" class="btn">HISTÓRICO</button>
-        <!-- F4: one AJUSTES panel (#ajustes) for the menu, the lobby and the game's ⋯ -->
-        <button id="b-settings" class="btn">AJUSTES</button>
-        <a class="btn" href="spikes/3d/">TESTE 3D</a>
-        <a class="btn" href="spikes/brinquedo/">SET BRINQUEDO</a>
+        <button id="b-continue" class="btn1 duas hidden"><b id="b-continue-name">Continuar</b><small id="b-continue-sub"></small></button>
+        <button id="b-play" class="btn1">Jogar com alguém</button>
+        <div class="m-linha">
+          <button id="b-hist" class="btn2">Histórico</button>
+          <!-- F4: one AJUSTES panel (#ajustes) for the menu, the lobby and the game's ⋯ -->
+          <button id="b-settings" class="chip ico-so" aria-label="Ajustes"><svg aria-hidden="true"><use href="#i-engrenagem"/></svg></button>
+        </div>
+        <!-- ?dev only (html.dev): the 3D spikes. -->
+        <div class="m-dev dev-only">
+          <a class="chip" href="spikes/3d/">Teste 3D</a>
+          <a class="chip" href="spikes/brinquedo/">Set Brinquedo</a>
+        </div>
       </div>
-      <!-- F4: credits and licenses (creditos.html); the version as before
-           (5 taps on it = diagnostics). -->
-      <footer class="foot"><span id="ver" class="ver"></span><a id="b-credits" class="credits" href="creditos.html">CRÉDITOS</a></footer>
+      <!-- F4: credits and licenses (creditos.html); the version (5 taps on it = diagnostics). -->
+      <footer class="foot"><span id="ver" class="ver"></span><span class="ponto" aria-hidden="true">·</span><a id="b-credits" class="credits" href="creditos.html">Créditos</a></footer>
     </section>
 
     <!-- NOME -->
     <section class="screen" id="s-nome">
-      <form id="f-name" class="stack" autocomplete="off">
-        <label for="i-name" class="label">SEU NOME</label>
+      <button type="button" class="btn-texto voltar" data-back><svg aria-hidden="true"><use href="#i-voltar"/></svg>voltar</button>
+      <form id="f-name" autocomplete="off">
+        <label for="i-name" class="t22">Como você se chama?</label>
         <input id="i-name" type="text" maxlength="16" autocomplete="off" autocapitalize="words"
-               spellcheck="false" enterkeyhint="go" placeholder="como o outro vai te ver">
-        <button type="submit" class="btn primary">COMEÇAR</button>
-        <button type="button" class="btn ghost" data-back>VOLTAR</button>
+               spellcheck="false" enterkeyhint="go" placeholder="seu nome">
+        <p class="t13">É assim que o outro vê você.</p>
+        <button type="submit" class="btn1">Continuar</button>
       </form>
     </section>
 
-    <!-- SALA (host waiting for the guest) -->
+    <!-- SALA (anfitrião esperando o convidado). F5c (spec-palco 3.2): o tabuleiro 2D e
+         os dois assentos ficam em #palco2d (logo depois de #s-conectado), que sobrevive à
+         troca SALA -> lobby; aqui só o "cromo": sair, instrução, chips, erros, folha do QR.
+         Sem 3D nesta tela (src/ui.js mountGated, view3d setWarmHold). -->
     <section class="screen" id="s-sala">
-      <p class="label">SALA</p>
-      <div id="sala-code" class="code"></div>
-      <div id="sala-err" class="err hidden"></div>
-      <!-- F4: the server is asleep / no internet (ns.net.health): reconnect now -->
-      <button id="sala-retry" class="btn hidden">TENTAR DE NOVO</button>
-      <div id="sala-qr" class="qr"></div>
-      <p id="sala-qrhint" class="hint">o outro celular aponta a câmera para o QR</p>
-      <p id="sala-url" class="url"></p>
-      <p id="sala-status" class="status"></p>
-      <div class="nfc">
-        <div id="nfc-on" class="nfc-touch hidden">
-          <strong class="pulse">ENCOSTE O OUTRO CELULAR</strong>
-          <small>costas com costas, por 2 segundos</small>
-        </div>
-        <div id="nfc-off" class="stack hidden">
-          <p class="warn">NFC desligado: ligue para convidar encostando</p>
-          <button id="b-nfc" class="btn primary">LIGAR NFC</button>
-        </div>
-        <p id="nfc-none" class="hint hidden">este celular não convida por NFC: use o QR</p>
-        <a id="b-apk" class="btn hidden" href="android/apk/xadrez.apk">BAIXAR APP (CONVITE POR NFC)</a>
-        <p id="nfc-ios" class="hint hidden">no iPhone não há convite por NFC: use o QR</p>
+      <div class="sala-topo">
+        <button class="btn-texto sussurro sala-sair" data-back type="button"><svg aria-hidden="true"><use href="#i-voltar"/></svg>sair</button>
+        <p class="t13 dev-only sala-dev">sala <span id="sala-code"></span><br><span id="sala-url"></span></p>
       </div>
-      <button class="btn ghost" data-back>VOLTAR</button>
+      <!-- o estado do assento para leitor de tela (#palco2d é aria-hidden) -->
+      <p id="sala-sr" class="sr-only" role="status" aria-live="polite"></p>
+      <!-- o espaço dos assentos e do tabuleiro de #palco2d -->
+      <div class="sala-vao" aria-hidden="true"></div>
+      <!-- servidor com problema (spec 2.13): no lugar da instrução -->
+      <div id="sala-err" class="sala-prob hidden" role="status">
+        <p id="sala-err-t" class="t22"></p>
+        <p id="sala-err-m" class="t15"></p>
+        <button id="sala-retry" class="btn1 hidden">Tentar de novo</button>
+      </div>
+      <div id="sala-instr" class="sala-instr">
+        <!-- NFC ligado: os dois celulares se encostando (enxerto da Caixa de brinquedos) -->
+        <div id="nfc-on" class="sala-bloco hidden">
+          <div class="toque" aria-hidden="true">
+            <div class="toque-luz"></div>
+            <div class="cel cel-a"><svg viewBox="0 0 40 70"><rect x="1" y="1" width="38" height="68" rx="9" fill="#141418" stroke="#ffb23e" stroke-width="2"/><g fill="#f3eee4" opacity=".55"><rect x="8" y="23" width="6" height="6"/><rect x="20" y="23" width="6" height="6"/><rect x="14" y="29" width="6" height="6"/><rect x="26" y="29" width="6" height="6"/><rect x="8" y="35" width="6" height="6"/><rect x="20" y="35" width="6" height="6"/><rect x="14" y="41" width="6" height="6"/><rect x="26" y="41" width="6" height="6"/></g></svg></div>
+            <div class="cel cel-b"><svg viewBox="0 0 40 70"><rect x="1" y="1" width="38" height="68" rx="9" fill="#101318" stroke="#8ec5ff" stroke-width="2" stroke-dasharray="5 4"/><circle cx="12" cy="13" r="4.5" fill="none" stroke="#8ec5ff" stroke-width="1.6"/></svg></div>
+          </div>
+          <p class="t22">Encostem as costas dos celulares</p>
+          <p class="t15">Segurem juntos um instante. O convite passa sozinho.</p>
+          <p class="t13">No iPhone aparece um aviso no topo da tela: é só tocar nele.</p>
+        </div>
+        <div id="nfc-off" class="sala-bloco hidden">
+          <p class="t22">O NFC está desligado</p>
+          <p class="t15">Ligue para convidar encostando os celulares.</p>
+          <button id="b-nfc" class="btn1">Ligar NFC</button>
+        </div>
+        <!-- sem NFC (navegador, iPhone, app que recusou): o QR na própria página -->
+        <div id="sala-qrpag" class="sala-bloco hidden">
+          <div id="sala-qr-aqui" class="qr-caixa pagina"></div>
+          <p class="t22">Aponte a câmera do outro celular</p>
+          <p id="nfc-none" class="t13 hidden"></p>
+          <p id="nfc-ios" class="t13 hidden">No iPhone não dá para convidar encostando.</p>
+          <a id="b-apk" class="btn-texto hidden" href="android/apk/xadrez.apk">Baixar o app (convite por encostar)</a>
+        </div>
+        <div class="sala-chips">
+          <button id="sala-b-qr" class="chip hidden" type="button"><svg aria-hidden="true"><use href="#i-qr"/></svg>Mostrar QR</button>
+          <button id="sala-b-link" class="chip hidden" type="button"><svg aria-hidden="true"><use href="#i-link"/></svg>Copiar link</button>
+        </div>
+      </div>
+      <!-- Folha do QR. #sala-qr é desenhado ao entrar na SALA, com a folha fechada
+           (a bancada duo-full procura #sala-qr canvas); sem NFC ele vai para a página. -->
+      <div id="sala-folha" class="folha-wrap hidden">
+        <div class="scrim" id="sala-scrim"></div>
+        <div class="folha" role="dialog" aria-modal="true" aria-labelledby="sala-folha-t">
+          <div class="alca"></div>
+          <div class="fhead"><p id="sala-folha-t" class="t22">Sem NFC por perto?</p><button id="sala-folha-x" class="x" type="button" aria-label="Fechar"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+          <p class="t15 sala-folha-tx">Abra a câmera do outro celular e aponte para cá. O link é o mesmo do toque.</p>
+          <div id="sala-qr-folha" class="qr-caixa"><div id="sala-qr" class="qr"></div></div>
+          <div class="sala-chips">
+            <button id="sala-f-link" class="chip" type="button"><svg aria-hidden="true"><use href="#i-link"/></svg>Copiar link</button>
+            <button id="sala-f-fechar" class="chip" type="button">Fechar</button>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- CONVITE (guest opened ?room=XXXXXX). F3: the CSS opening (pieces
-         lining up) plays here while three.js and the sets download: the 3D
-         doesn't exist yet. Pure CSS, no JS frame loop. -->
+    <!-- CONVITE (guest opened ?room=XXXXXX). F5c: a gelo light from the top,
+         the king in outline, "Convite"; while three.js downloads, a 2 px amber
+         line at the foot (#conv-load, inside #conv-intro). -->
     <section class="screen" id="s-convite">
-      <div id="conv-intro" class="intro-wrap">
-        <div class="intro" aria-hidden="true">
-        <div class="intro-row back"><i style="--i:0">&#9820;</i><i style="--i:1">&#9822;</i><i style="--i:2">&#9821;</i><i style="--i:3">&#9819;</i><i style="--i:4">&#9818;</i><i style="--i:5">&#9821;</i><i style="--i:6">&#9822;</i><i style="--i:7">&#9820;</i></div>
-        <div class="intro-row pawns"><i style="--i:0">&#9823;&#xFE0E;</i><i style="--i:1">&#9823;&#xFE0E;</i><i style="--i:2">&#9823;&#xFE0E;</i><i style="--i:3">&#9823;&#xFE0E;</i><i style="--i:4">&#9823;&#xFE0E;</i><i style="--i:5">&#9823;&#xFE0E;</i><i style="--i:6">&#9823;&#xFE0E;</i><i style="--i:7">&#9823;&#xFE0E;</i></div>
-        <div class="intro-board"></div>
+      <div class="cv-poca" aria-hidden="true"></div>
+      <div class="cv-topo">
+        <div id="conv-intro" aria-hidden="true">
+          <svg class="sil-outro" viewBox="0 0 100 100"><use href="#p-classico-rei"/></svg>
+          <div id="conv-load" class="cv-carga indo"><i></i></div>
+        </div>
+        <h1 class="pico-72 cv-titulo">Convite</h1>
+        <p id="conv-frase" class="t22 cv-frase">pra uma partida de xadrez, cada um no seu celular</p>
+        <p class="t13 dev-only">sala <span id="conv-code"></span></p>
       </div>
+      <div id="conv-ask" class="cv-acoes">
+        <button id="b-enter" class="btn1">Entrar</button>
+        <button id="b-rename" class="btn-texto sussurro hidden" type="button">Trocar nome</button>
+        <button class="btn-texto" data-back>Agora não</button>
       </div>
-      <p class="label">CONVITE</p>
-      <div class="code small">SALA <span id="conv-code"></span></div>
-      <div id="conv-ask" class="stack">
-        <p class="hint">alguém te chamou para jogar xadrez em dupla</p>
-        <button id="b-enter" class="btn primary">ENTRAR</button>
-        <button class="btn ghost" data-back>AGORA NÃO</button>
-      </div>
-      <div id="conv-wait" class="stack hidden">
-        <p id="conv-status" class="status"></p>
-        <button id="conv-retry" class="btn hidden">TENTAR DE NOVO</button>
-        <p id="conv-load" class="hint small"></p>
-        <button class="btn ghost" data-back>VOLTAR AO MENU</button>
+      <div id="conv-wait" class="cv-espera hidden">
+        <p id="conv-status" class="t15" role="status"></p>
+        <p id="conv-sub" class="t13"></p>
+        <button id="conv-retry" class="btn1 hidden">Tentar de novo</button>
+        <button id="conv-reload" class="btn2 hidden">Recarregar</button>
+        <button class="btn-texto" data-back>Voltar ao menu</button>
       </div>
     </section>
 
-    <!-- CONECTADO = LOBBY (F3, both phones): the 3D board behind, in the
-         starting position with the chosen sets (taps between the bars reach
-         the canvas: one skips the assembly ceremony). Carousels SET and
-         TABULEIRO (the board is a local preference), the mix switch, the
-         partner's status and PRONTO. PRONTO on both starts a game. -->
+    <!-- CONECTADO = LOBBY (both phones). F5c (spec-palco 3.5): the 3D board behind
+         (start position, the chosen sets; taps between the bars reach the canvas),
+         a vignette over it; on top the other one's seat (avatar, name, state);
+         at the foot "Suas peças", "Tabuleiro", the mix switch, Pronto, Histórico
+         and the Efeito 3D chip. During the arrival (#palco2d) and the 3D ceremony
+         the bars are hidden and take no taps (body.lobby-cer). -->
     <section class="screen" id="s-conectado">
+      <div class="l-vinheta" aria-hidden="true"></div>
       <header id="c-top" class="lbar ltop">
-        <div class="lpair">
-          <div class="who"><small id="c-me-role">VOCÊ</small><b id="c-me"></b></div>
-          <span class="vs">×</span>
-          <div class="who right"><small id="c-peer-role">PARCEIRO</small><b id="c-peer"></b></div>
+        <div class="ltop-linha">
+          <button class="btn-texto sussurro l-sair" data-back type="button"><svg aria-hidden="true"><use href="#i-voltar"/></svg>sair</button>
+          <p class="t13 dev-only l-dev"><span id="c-dot" class="dot"></span>sala <span id="c-code"></span> <span id="c-rtt"></span></p>
+          <button id="c-settings" class="chip ico-so" type="button" aria-label="Ajustes"><svg aria-hidden="true"><use href="#i-engrenagem"/></svg></button>
         </div>
-        <p class="lmeta"><span id="c-dot" class="dot"></span><span>SALA <span id="c-code"></span></span><span id="c-rtt"></span>
-          <!-- F4b: EFEITO 3D chip (Jornada 4), on the meta line so it costs
-               no height (camera.js BAND_MIN). Same routine as the ⋯'s
-               EFEITO 3D (tiltClick: requestPermission inside the click). -->
-          <button id="c-tilt" class="chip" type="button" aria-pressed="false" disabled><b id="c-tilt-t">EFEITO 3D</b><small id="c-tilt-s" class="hidden"></small></button></p>
-        <p id="c-peer-ready" class="status"></p>
+        <div id="c-outro" class="l-outro">
+          <span class="av outro" aria-hidden="true"><svg viewBox="0 0 100 100" class="sil-outro"><use href="#p-classico-rei"/></svg></span>
+          <div class="l-outro-tx">
+            <b id="c-peer" class="t22"></b>
+            <p id="c-peer-linha" class="l-estado"><svg class="l-ok" aria-hidden="true"><use href="#i-check"/></svg><span id="c-peer-ready"></span></p>
+          </div>
+        </div>
       </header>
 
-      <!-- While the 3D board isn't up yet (guest still downloading): the
-           same CSS opening as on CONVITE, over the board area. -->
-      <div id="c-intro" class="intro-wrap lobby-intro hidden">
-        <div class="intro" aria-hidden="true">
-          <div class="intro-row back"><i style="--i:0">&#9820;</i><i style="--i:1">&#9822;</i><i style="--i:2">&#9821;</i><i style="--i:3">&#9819;</i><i style="--i:4">&#9818;</i><i style="--i:5">&#9821;</i><i style="--i:6">&#9822;</i><i style="--i:7">&#9820;</i></div>
-          <div class="intro-row pawns"><i style="--i:0">&#9823;&#xFE0E;</i><i style="--i:1">&#9823;&#xFE0E;</i><i style="--i:2">&#9823;&#xFE0E;</i><i style="--i:3">&#9823;&#xFE0E;</i><i style="--i:4">&#9823;&#xFE0E;</i><i style="--i:5">&#9823;&#xFE0E;</i><i style="--i:6">&#9823;&#xFE0E;</i><i style="--i:7">&#9823;&#xFE0E;</i></div>
-          <div class="intro-board"></div>
-        </div>
-        <p id="c-intro-msg" class="status ok blink"></p>
+      <!-- While the 3D board isn't up yet (or the ceremony waits for the chosen set). -->
+      <div id="c-intro" class="lobby-intro hidden">
+        <p id="c-intro-msg" class="t15 com-pontos"></p>
       </div>
 
       <p id="c-vib" class="flash lflash"></p>
 
       <footer id="c-panel" class="lbar lpanel">
-        <p id="c-last" class="hint small hidden"></p>
+        <!-- first lobby of the room: shown for 4 s above the panel -->
+        <div class="l-dica" aria-hidden="true"><p class="t22">Escolham as peças</p><p class="t15">Cada um no seu celular. Dá pra jogar Clássico contra Brinquedo.</p></div>
+        <p id="c-last" class="t13 l-ultima hidden"></p>
         <div class="carousel" id="c-set">
-          <button id="c-set-prev" class="btn car-btn" aria-label="set de peças anterior">&#9664;</button>
-          <div class="car-mid"><small>PEÇAS</small><b id="c-set-name"></b><span id="c-set-sub" class="car-sub"></span></div>
-          <button id="c-set-next" class="btn car-btn" aria-label="próximo set de peças">&#9654;</button>
+          <button id="c-set-prev" class="chip ico-so car-btn" type="button" aria-label="set de peças anterior"><svg aria-hidden="true"><use href="#i-voltar"/></svg></button>
+          <div class="car-mid"><small class="car-lab"><span class="car-lab-t">Suas peças</span><span id="c-set-sub" class="car-sub"></span></small><b id="c-set-name"></b><i class="car-barra"><i id="c-set-bar"></i></i></div>
+          <button id="c-set-next" class="chip ico-so car-btn" type="button" aria-label="próximo set de peças"><svg class="vira" aria-hidden="true"><use href="#i-voltar"/></svg></button>
         </div>
         <div class="carousel" id="c-board">
-          <button id="c-board-prev" class="btn car-btn" aria-label="tabuleiro anterior">&#9664;</button>
-          <div class="car-mid"><small>TABULEIRO</small><b id="c-board-name"></b><span id="c-board-sub" class="car-sub"></span></div>
-          <button id="c-board-next" class="btn car-btn" aria-label="próximo tabuleiro">&#9654;</button>
+          <button id="c-board-prev" class="chip ico-so car-btn" type="button" aria-label="tabuleiro anterior"><svg aria-hidden="true"><use href="#i-voltar"/></svg></button>
+          <div class="car-mid"><small class="car-lab"><span class="car-lab-t">Tabuleiro</span><span id="c-board-sub" class="car-sub"></span></small><b id="c-board-name"></b><i class="car-barra"><i id="c-board-bar"></i></i></div>
+          <button id="c-board-next" class="chip ico-so car-btn" type="button" aria-label="próximo tabuleiro"><svg class="vira" aria-hidden="true"><use href="#i-voltar"/></svg></button>
         </div>
         <!-- Local preference ('xadrez-mix'): the partner's pieces in its own
              set (default) or everything in mine. -->
-        <div class="seg" role="radiogroup" aria-label="peças do outro jogador">
-          <button id="c-mix-dele" class="seg-btn" role="radio" aria-checked="true">PEÇAS DO OUTRO<br>NO SET DELE</button>
-          <button id="c-mix-meu" class="seg-btn" role="radio" aria-checked="false">TUDO NO<br>MEU SET</button>
+        <div class="seg l-mix" role="radiogroup" aria-label="peças do outro jogador">
+          <button id="c-mix-dele" class="seg-btn" type="button" role="radio" aria-checked="true">Cada um no seu set</button>
+          <button id="c-mix-meu" class="seg-btn" type="button" role="radio" aria-checked="false">Tudo no meu set</button>
         </div>
-        <button id="b-ready" class="btn primary big" disabled>carregando 3D…</button>
+        <button id="b-ready" class="btn1" type="button" disabled>preparando o tabuleiro…</button>
         <div class="lrow">
-          <button id="c-hist" class="btn small">HISTÓRICO</button>
-          <!-- F4: AJUSTES (animation, reduced motion, sound, vibration); was SOM -->
-          <button id="c-settings" class="btn small icobtn" aria-label="ajustes"><svg class="ico gear" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.4"/><path class="teeth" d="M18.2 12.0L21.4 12.0M16.4 16.4L18.6 18.6M12.0 18.2L12.0 21.4M7.6 16.4L5.4 18.6M5.8 12.0L2.6 12.0M7.6 7.6L5.4 5.4M12.0 5.8L12.0 2.6M16.4 7.6L18.6 5.4"/></svg><span>AJUSTES</span></button>
-          <button class="btn small ghost" data-back>SAIR DA SALA</button>
+          <button id="c-hist" class="btn-texto" type="button">Histórico</button>
+          <!-- Efeito 3D (Jornada 4): same routine as the game's ⋯ (tiltClick: requestPermission inside the click). -->
+          <button id="c-tilt" class="chip l-tilt" type="button" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#i-cubo"/></svg><span class="l-tilt-tx"><b id="c-tilt-t">Efeito 3D</b><small id="c-tilt-s" class="hidden"></small></span><span class="chave" aria-hidden="true"></span></button>
         </div>
         <!-- ?dev only: the F0 vibration test. -->
-        <button id="b-vib" class="btn small hidden">VIBRAR</button>
+        <button id="b-vib" class="btn2 hidden" type="button">Vibrar</button>
       </footer>
 
-      <div id="c-overlay" class="overlay hidden">
-        <div class="box stack">
-          <h2 id="c-ov-title">CONEXÃO PERDIDA</h2>
-          <p id="c-ov-msg" class="hint"></p>
-          <button class="btn" data-back>SAIR DA SALA</button>
+      <!-- Only when there is a decision (spec 2.13): the other left, another phone took my place.
+           A lost connection is the dashed seat above, not a sheet. -->
+      <div id="c-overlay" class="folha-wrap hidden">
+        <div class="scrim"></div>
+        <div class="folha" role="dialog" aria-modal="true" aria-labelledby="c-ov-title">
+          <div class="alca"></div>
+          <p id="c-ov-title" class="t22"></p>
+          <p id="c-ov-msg" class="t15"></p>
+          <button class="btn1" type="button" data-back>Sair da sala</button>
         </div>
       </div>
     </section>
 
-    <!-- JOGO: bars over the 3D board (the canvas gets the taps in between) -->
-    <section class="screen" id="s-jogo">
-      <header id="g-top" class="gbar gtop">
-        <span id="g-dot" class="dot" title="conexão"></span>
-        <div class="gwho">
-          <b id="g-peer"></b>
-          <small id="g-peer-color"></small>
+    <!-- F5c (spec-palco 3.2-3.3): the 2D stage of the SALA and of the arrival, on
+         both phones. Outside the screens: it survives SALA -> lobby (the board and the
+         seats don't cut). Only CSS (transform/opacity, keyframes with
+         animation-delay): it keeps moving while the 3D mounts. The pieces are built
+         by src/ui.js (initSala). -->
+    <div id="palco2d" aria-hidden="true">
+      <div class="p2d-poca"></div>
+      <div class="p2d-col">
+        <div class="p2d-assento p2d-o">
+          <div class="p2d-camada c1"><span class="av vago">?</span><span class="tx"><b>Quem vem?</b><span>o outro celular</span></span><span id="p2d-falta" class="pilula-estado outro">falta 1</span></div>
+          <div class="p2d-camada c2"><span class="av outro"><svg viewBox="0 0 100 100" class="sil-outro"><use href="#p-classico-rei"/></svg></span><span class="tx"><b id="p2d-outro-nome"></b><span id="p2d-outro-sub">chegou</span></span></div>
+          <div class="p2d-vs"><span id="p2d-vs-outro" class="pico-104 outro"></span></div>
+          <p id="sala-ver" class="t13 hidden">Um celular com outra versão tentou entrar. Recarreguem a página nos dois.</p>
         </div>
-        <span id="g-peer-note" class="gnote"></span>
-        <!-- F4: pieces this player captured (+N material), just under the bar,
-             over the empty space above the board (taps go through). -->
-        <div id="g-cap-peer" class="gcap" aria-label="peças capturadas pelo outro jogador"></div>
-      </header>
+        <div class="p2d-tab" id="p2d-tab">
+          <svg class="p2d-grade" viewBox="0 0 904 549" preserveAspectRatio="none"></svg>
+          <div class="p2d-fantasma"></div>
+          <div class="p2d-onda"></div>
+        </div>
+        <div class="p2d-assento p2d-m">
+          <div class="p2d-camada"><span class="av meu"><svg viewBox="0 0 100 100" class="sil-claro"><use href="#p-classico-rei"/></svg></span><span class="tx"><b id="p2d-eu-nome"></b><span>você</span></span><span class="pilula-estado voce">pronto</span></div>
+          <div class="p2d-vs"><span id="p2d-vs-eu" class="pico-104 voce"></span></div>
+        </div>
+        <div class="p2d-baixo">
+          <div class="p2d-chegou"><p id="p2d-chegou-t" class="pico-72 outro"></p><p class="t15">Já podem separar os celulares.</p></div>
+          <div id="p2d-placar" class="p2d-placar"><span id="p2d-pl-eu" class="pico-56 voce"></span><span class="pico-56 sussurro">–</span><span id="p2d-pl-outro" class="pico-56 outro"></span><span class="t15">o placar de vocês<br>neste celular</span></div>
+        </div>
+      </div>
+      <div class="p2d-clarao"></div>
+    </div>
 
-      <footer id="g-bottom" class="gbar gbottom">
-        <div id="g-cap-me" class="gcap" aria-label="peças que você capturou"></div>
-        <div class="gwho">
-          <b id="g-me"></b>
-          <small id="g-me-color"></small>
+    <!-- JOGO (F5c, Palco): the 3D board is the stage. No bars: the names float
+         over it (the touch goes through to the canvas), the turn is a light on
+         the edge of whoever plays (amber = me, ice = the other, on every
+         phone), the last move is a sentence, ⋯ opens a short sheet. The end
+         (#g-end) is a full-screen layer over the canvas (css/partida.css). -->
+    <section class="screen" id="s-jogo">
+      <div class="g-luz" aria-hidden="true">
+        <div class="g-vig"></div>
+        <div class="g-edge t"></div>
+        <div class="g-edge b"></div>
+        <div class="g-edge r"></div>
+        <div id="g-beams" class="g-beams"><i class="g-beam l"></i><i class="g-beam d"></i></div>
+      </div>
+
+      <header id="g-top" class="ghud gtop">
+        <div class="l1">
+          <b id="g-peer" class="gnome"></b>
+          <small id="g-peer-color" class="gcor"></small>
+          <!-- pieces the other player captured (+N material) -->
+          <div id="g-cap-peer" class="gcap" aria-label="peças capturadas pelo outro jogador"></div>
         </div>
-        <div id="g-turn" class="turn"><span id="g-turn-text"></span></div>
-        <!-- VISÃO: cycles the camera presets (PADRÃO / DE CIMA / BAIXA) -->
-        <button id="g-view" class="btn gview hidden" aria-label="trocar a visão do tabuleiro"><small>VISÃO</small><b id="g-view-name">PADRÃO</b></button>
-        <button id="g-menu" class="btn gmenu" aria-label="menu">&#8943;</button>
+        <p id="g-peer-note" class="gestado" aria-live="polite"></p>
+      </header>
+      <button id="g-menu" class="gmais" type="button" aria-label="menu"><svg aria-hidden="true"><use href="#i-dots"/></svg></button>
+
+      <footer id="g-bottom" class="ghud gbottom">
+        <div class="l1">
+          <b id="g-me" class="gnome"></b>
+          <small id="g-me-color" class="gcor"></small>
+          <div id="g-cap-me" class="gcap" aria-label="peças que você capturou"></div>
+        </div>
+        <p id="g-turn-text" class="gestado" aria-live="polite"></p>
+        <!-- the last move as a sentence, rebuilt from the game state -->
+        <div id="g-last" class="glast"></div>
+        <!-- Gesture hint: first game on this device, once (src/ui.js), just
+             above this block (it moves with it). Never takes the touch: any
+             touch anywhere hides it. -->
+        <p id="g-hint" class="ghint hidden" role="status">Com dois dedos: pinça aproxima, girar gira, arrastar inclina, toque duplo volta</p>
       </footer>
 
-      <!-- Menu ⋯ -->
-      <div id="g-sheet" class="overlay sheet hidden">
-        <div class="box stack">
-          <button id="m-draw" class="btn">OFERECER EMPATE</button>
-          <button id="m-resign" class="btn">DESISTIR</button>
-          <button id="m-tilt" class="btn">EFEITO 3D</button>
-          <button id="m-recal" class="btn hidden">RECENTRALIZAR EFEITO 3D</button>
-          <button id="m-settings" class="btn icobtn"><svg class="ico gear" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.4"/><path class="teeth" d="M18.2 12.0L21.4 12.0M16.4 16.4L18.6 18.6M12.0 18.2L12.0 21.4M7.6 16.4L5.4 18.6M5.8 12.0L2.6 12.0M7.6 7.6L5.4 5.4M12.0 5.8L12.0 2.6M16.4 7.6L18.6 5.4"/></svg><span>AJUSTES</span></button>
-          <button id="m-hist" class="btn">HISTÓRICO</button>
-          <button id="m-diag" class="btn">DIAGNÓSTICO</button>
-          <button id="m-leave" class="btn">SAIR DA PARTIDA</button>
-          <button id="m-close" class="btn ghost">FECHAR</button>
-          <p id="m-note" class="hint"></p>
+      <!-- The check, calm (Mesa): a narrow band on the edge of the board on my
+           side, only on the phone that got the check (src/ui.js xequeCutIn) -->
+      <div id="g-xfaixa" class="g-xfaixa" aria-hidden="true"><b class="x1">Xeque!</b><span id="g-xquem" class="x2"></span></div>
+
+      <!-- "Ver o tabuleiro" (after the end): back to the result -->
+      <button id="g-verres" class="chip g-verres hidden" type="button">Ver o resultado</button>
+
+      <!-- Connection: never over the board. The other's state goes dashed in
+           the HUD; this pill sits under the top block; the actions near the foot. -->
+      <div id="g-lost" class="glost hidden">
+        <div id="l-box" class="l-pill" role="status" aria-live="polite">
+          <b id="l-title"></b>
+          <span id="l-msg"></span>
+        </div>
+        <div id="l-acts" class="l-acts">
+          <p id="l-qrhint" class="t13 hidden">Encostem os celulares de novo ou mostre o QR</p>
+          <button id="l-qrbtn" class="chip hidden" type="button"><svg aria-hidden="true"><use href="#i-qr"/></svg>Mostrar QR</button>
+          <button id="l-abandon" class="btn2 hidden" type="button">Encerrar sem resultado</button>
+          <button id="l-leave" class="btn-texto hidden" type="button">Sair da sala</button>
+          <p id="l-note" class="t13 hidden">a partida fica salva neste celular por 24 h</p>
+        </div>
+        <!-- host waiting for the guest to come back: the room's QR in a sheet -->
+        <div id="l-invite" class="folha-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="l-inv-title">
+          <div id="l-inv-scrim" class="scrim"></div>
+          <div class="folha">
+            <div class="alca" aria-hidden="true"></div>
+            <header class="fhead"><h2 id="l-inv-title" class="t22">Chame de volta</h2><button id="l-inv-close" class="x" type="button" aria-label="Fechar"><svg aria-hidden="true"><use href="#i-x"/></svg></button></header>
+            <p class="t15 l-inv-txt">Abra a câmera do outro celular e aponte para cá. O link é o mesmo do toque.</p>
+            <div id="l-qr" class="l-qr"></div>
+            <p id="l-code" class="t13 dev-only"></p>
+          </div>
         </div>
       </div>
 
-      <!-- Promotion picker -->
-      <div id="g-promo" class="overlay sheet hidden">
-        <div class="box stack">
-          <p class="label">PROMOVER PARA</p>
-          <button class="btn primary big" data-promo="q">&#9819; DAMA</button>
-          <div class="row4">
-            <button class="btn" data-promo="r">&#9820; TORRE</button>
-            <button class="btn" data-promo="b">&#9821; BISPO</button>
-            <button class="btn" data-promo="n">&#9822; CAVALO</button>
+      <!-- Menu ⋯: a short sheet -->
+      <div id="g-sheet" class="folha-wrap hidden" role="dialog" aria-modal="true" aria-label="menu da partida">
+        <div id="g-sheet-scrim" class="scrim"></div>
+        <div class="folha">
+          <div class="alca" aria-hidden="true"></div>
+          <header class="fhead"><p class="t13 m-grupo">Partida</p><button id="m-close" class="x" type="button" aria-label="Fechar"><svg aria-hidden="true"><use href="#i-x"/></svg></button></header>
+          <button id="m-draw" class="linha-m" type="button"><span class="ico34 m-meio" aria-hidden="true">½</span><span class="tx"><b>Propor empate</b><span id="m-note"></span></span></button>
+          <button id="m-resign" class="linha-m perigo" type="button"><span class="ico34 m-band" aria-hidden="true"><svg><use href="#i-bandeira"/></svg></span><span class="tx"><b>Desistir</b><span id="m-resign-sub"></span></span></button>
+          <p class="t13 m-grupo">Na tela</p>
+          <button id="m-tilt" class="linha-m" type="button" aria-pressed="false"><span class="ico34" aria-hidden="true"><svg><use href="#i-cubo"/></svg></span><span class="tx"><b>Efeito 3D</b><span id="m-tilt-sub"></span></span><span class="chave" aria-hidden="true"></span></button>
+          <button id="m-recal" class="linha-m hidden" type="button"><span class="ico34" aria-hidden="true"><svg><use href="#i-cubo"/></svg></span><span class="tx"><b>Recentralizar</b><span>o efeito 3D volta ao centro</span></span></button>
+          <!-- VISÃO: cycles the camera presets (Padrão / De cima / Baixa) -->
+          <button id="g-view" class="linha-m hidden" type="button" aria-label="trocar a visão do tabuleiro"><span class="ico34" aria-hidden="true"><svg><use href="#i-olho"/></svg></span><span class="tx"><b>Visão</b></span><span class="m-val"><span id="g-view-name">Padrão</span> ›</span></button>
+          <button id="m-som" class="linha-m" type="button" aria-pressed="true"><span class="ico34" aria-hidden="true"><svg><use href="#i-som"/></svg></span><span class="tx"><b>Som</b></span><span class="chave" aria-hidden="true"></span></button>
+          <div class="m-rodape">
+            <button id="m-settings" class="btn-texto" type="button">Ajustes</button>
+            <button id="m-hist" class="btn-texto" type="button">Histórico</button>
+            <button id="m-diag" class="btn-texto dev-only" type="button">Diagnóstico</button>
+            <button id="m-leave" class="btn-texto sussurro m-sair" type="button">Sair da partida</button>
           </div>
-          <button id="p-cancel" class="btn ghost">CANCELAR</button>
+        </div>
+      </div>
+
+      <!-- Promotion picker (a sheet; the queen first, in my set) -->
+      <div id="g-promo" class="folha-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="p-title">
+        <div id="p-scrim" class="scrim"></div>
+        <div class="folha">
+          <div class="alca" aria-hidden="true"></div>
+          <h2 id="p-title" class="t22">Promover a</h2>
+          <button class="p-dama" type="button" data-promo="q"><span class="p-sil" data-t="q"></span><b>Dama</b></button>
+          <div class="p-tres">
+            <button type="button" data-promo="r"><span class="p-sil" data-t="r"></span><span>Torre</span></button>
+            <button type="button" data-promo="b"><span class="p-sil" data-t="b"></span><span>Bispo</span></button>
+            <button type="button" data-promo="n"><span class="p-sil" data-t="n"></span><span>Cavalo</span></button>
+          </div>
+          <button id="p-cancel" class="btn-texto p-cancel" type="button">Cancelar</button>
         </div>
       </div>
 
       <!-- Draw offer from the opponent -->
-      <div id="g-offer" class="overlay sheet hidden">
-        <div class="box stack">
-          <h2 id="o-title">EMPATE?</h2>
-          <p id="o-msg" class="hint"></p>
-          <button id="o-yes" class="btn primary">ACEITAR</button>
-          <button id="o-no" class="btn">RECUSAR</button>
-        </div>
-      </div>
-
-      <!-- End of the game (board stays visible above) -->
-      <div id="g-end" class="overlay sheet end hidden">
-        <div class="box stack">
-          <h2 id="e-title"></h2>
-          <p id="e-msg" class="status"></p>
-          <!-- F2: head-to-head score of these two names (ns.history) -->
-          <p id="e-score" class="escore hidden"></p>
-          <button id="e-again" class="btn primary">JOGAR DE NOVO</button>
-          <p class="hint small">a próxima partida troca as cores</p>
-          <button id="e-leave" class="btn ghost">SAIR DA SALA</button>
-        </div>
-      </div>
-
-      <!-- Connection lost during the game: board visible behind -->
-      <div id="g-lost" class="overlay lost hidden">
-        <div class="box stack">
-          <h2 id="l-title">CONEXÃO PERDIDA</h2>
-          <p id="l-msg" class="hint"></p>
-          <!-- F2, host waiting for the guest to come back: the room's invite
-               again (the NFC invite is also kept alive meanwhile). -->
-          <div id="l-invite" class="stack hidden">
-            <div id="l-qr" class="qr small"></div>
-            <p id="l-qrhint" class="hint small"></p>
+      <div id="g-offer" class="folha-wrap hidden" role="alertdialog" aria-modal="true" aria-labelledby="o-title" aria-describedby="o-msg">
+        <div class="scrim"></div>
+        <div class="folha">
+          <div class="alca" aria-hidden="true"></div>
+          <h2 id="o-title" class="t22"></h2>
+          <p id="o-msg" class="t15">Aceitar termina a partida empatada.</p>
+          <div class="dlg-acoes">
+            <button id="o-no" class="btn2" type="button">Seguir jogando</button>
+            <button id="o-yes" class="btn2" type="button">Aceitar empate</button>
           </div>
-          <!-- F2: after 10 min lost: end the game with no result (confirms). -->
-          <button id="l-abandon" class="btn hidden">ENCERRAR SEM RESULTADO</button>
-          <button id="l-leave" class="btn hidden">SAIR DA SALA</button>
-          <p id="l-note" class="hint small hidden">a partida fica salva neste aparelho por 24 h</p>
         </div>
       </div>
 
-      <p id="g-toast" class="toast"></p>
-
-      <!-- Gesture hint: first game on this device, once (src/ui.js). Never
-           takes the touch: any touch anywhere hides it. -->
-      <div id="g-hint" class="ghint hidden" role="status">
-        <b>2 DEDOS</b>
-        <span>pinça = zoom</span>
-        <span>girar = gira</span>
-        <span>arrastar ↑↓ = inclina</span>
-        <span>toque duplo = volta</span>
+      <!-- End of the game: a full-screen layer over the canvas, in three beats
+           (src/ui.js fimStart). Win: the Palco's; loss: the Mesa's (board
+           first, cold light, smaller title below it). A tap skips to the end. -->
+      <div id="g-end" class="gfim hidden" role="dialog" aria-labelledby="e-head">
+        <div class="f-poca" aria-hidden="true"></div>
+        <div class="f-frio" aria-hidden="true"></div>
+        <div class="f-flash" aria-hidden="true"></div>
+        <div id="e-faisca" class="f-faisca" aria-hidden="true"></div>
+        <div class="f-impacto" aria-hidden="true"><span>Xeque-mate</span></div>
+        <div id="e-tit" class="f-titulo">
+          <p id="e-head" class="f-head"></p>
+          <p id="e-title" class="f-motivo"></p>
+        </div>
+        <div id="e-baixo" class="f-baixo">
+          <!-- head-to-head score of these two names on this phone (ns.history) -->
+          <div id="e-score" class="f-placar hidden"></div>
+          <p id="e-msg" class="t15 f-leg"></p>
+        </div>
+        <div id="e-acoes" class="f-acoes">
+          <p id="e-quer" class="pilula-estado outro f-quer"><i aria-hidden="true"></i><span id="e-quer-t"></span></p>
+          <button id="e-again" class="btn1 duas" type="button"><b id="e-again-t">Revanche</b><small id="e-next"></small></button>
+          <div class="f-links">
+            <button id="e-ver" class="btn-texto" type="button">Ver o tabuleiro</button>
+            <button id="e-leave" class="btn-texto" type="button">Sair da sala</button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- HISTÓRICO (F2): last games + head-to-head score of the room's two
-         names. An overlay, not a screen: opened from the menu, the lobby or
-         the game's menu ⋯ without leaving the room or the game. -->
-    <div id="hist" class="overlay hist hidden">
+    <!-- HISTÓRICO (F2): this phone's last games + the score of the room's two
+         names. A full-height sheet over everything in #app: opened from the
+         menu, the lobby or the game's menu ⋯ without leaving the room or the game. -->
+    <div id="hist" class="hidden" role="dialog" aria-modal="true" aria-labelledby="h-title">
+      <div id="h-scrim" class="scrim"></div>
       <div class="hbox">
-        <header class="hhead">
-          <h2>HISTÓRICO</h2>
-          <button id="h-close" class="btn mini">FECHAR</button>
-        </header>
-        <p id="h-score" class="hscore hidden"></p>
-        <p id="h-status" class="hint small"></p>
+        <div class="alca" aria-hidden="true"></div>
+        <header class="fhead"><h2 id="h-title" class="t22">Histórico</h2><button id="h-close" class="x" aria-label="Fechar"><svg aria-hidden="true"><use href="#i-x"/></svg></button></header>
+        <div id="h-score" class="hscore hidden"></div>
+        <p id="h-status" class="t13"></p>
         <ol id="h-list" class="hlist"></ol>
-        <button id="h-retry" class="btn ghost hidden">TENTAR DE NOVO</button>
+        <button id="h-retry" class="btn2 hidden">Tentar de novo</button>
       </div>
     </div>
 
-    <!-- AJUSTES (F4): one panel for the menu, the lobby and the game's ⋯.
+    <!-- AJUSTES (F4): one sheet for the menu, the lobby and the game's ⋯.
          Remembered on this phone (localStorage); applied at boot. -->
-    <div id="ajustes" class="overlay sheet ajustes hidden">
-      <div class="box stack">
-        <h2>AJUSTES</h2>
-        <div class="aj-row">
-          <small>ANIMAÇÃO</small>
+    <div id="ajustes" class="folha-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="aj-title">
+      <div id="aj-scrim" class="scrim"></div>
+      <div class="folha">
+        <div class="alca" aria-hidden="true"></div>
+        <header class="fhead"><h2 id="aj-title" class="t22">Ajustes</h2><button id="aj-close" class="x" aria-label="Fechar"><svg aria-hidden="true"><use href="#i-x"/></svg></button></header>
+        <div class="linha-m">
+          <div class="tx"><b>Animação</b></div>
           <div class="seg" role="radiogroup" aria-label="velocidade das animações">
-            <button class="seg-btn" role="radio" data-aj="anim" data-v="normal">NORMAL</button>
-            <button class="seg-btn" role="radio" data-aj="anim" data-v="rapida">RÁPIDA</button>
+            <button class="seg-btn" role="radio" data-aj="anim" data-v="normal">Normal</button>
+            <button class="seg-btn" role="radio" data-aj="anim" data-v="rapida">Rápida</button>
           </div>
         </div>
-        <div class="aj-row">
-          <small>MOVIMENTO REDUZIDO</small>
-          <div class="seg" role="radiogroup" aria-label="movimento reduzido">
-            <button class="seg-btn" role="radio" data-aj="movimento" data-v="sistema">COMO NO<br>APARELHO</button>
-            <button class="seg-btn" role="radio" data-aj="movimento" data-v="ligado">LIGADO</button>
+        <div class="linha-m">
+          <div class="tx"><b>Reduzir movimento</b><span id="aj-rm-sub"></span></div>
+          <div class="seg" role="radiogroup" aria-label="reduzir movimento">
+            <button class="seg-btn" role="radio" data-aj="movimento" data-v="sistema">Como no celular</button>
+            <button class="seg-btn" role="radio" data-aj="movimento" data-v="ligado">Ligado</button>
           </div>
-          <span id="aj-rm-sub" class="aj-sub"></span>
         </div>
-        <div class="aj-row">
-          <small>SOM</small>
+        <div class="linha-m">
+          <div class="tx"><b>Som</b></div>
           <div class="seg" role="radiogroup" aria-label="som">
-            <button class="seg-btn" role="radio" data-aj="som" data-v="1">LIGADO</button>
-            <button class="seg-btn" role="radio" data-aj="som" data-v="0">DESLIGADO</button>
+            <button class="seg-btn" role="radio" data-aj="som" data-v="1">Ligado</button>
+            <button class="seg-btn" role="radio" data-aj="som" data-v="0">Desligado</button>
           </div>
         </div>
-        <div id="aj-vib" class="aj-row hidden">
-          <small>VIBRAÇÃO</small>
+        <div id="aj-vib" class="linha-m hidden">
+          <div class="tx"><b>Vibração</b></div>
           <div class="seg" role="radiogroup" aria-label="vibração">
-            <button class="seg-btn" role="radio" data-aj="vibracao" data-v="1">LIGADA</button>
-            <button class="seg-btn" role="radio" data-aj="vibracao" data-v="0">DESLIGADA</button>
+            <button class="seg-btn" role="radio" data-aj="vibracao" data-v="1">Ligada</button>
+            <button class="seg-btn" role="radio" data-aj="vibracao" data-v="0">Desligada</button>
           </div>
         </div>
         <!-- F4b: adaptive resolution (view3d.getDprInfo / resetDpr) -->
-        <div id="aj-dpr" class="aj-row">
-          <small>QUALIDADE GRÁFICA</small>
-          <div class="aj-line"><b id="aj-dpr-mode" class="aj-val">AUTOMÁTICA</b><button id="aj-dpr-reset" class="seg-btn aj-reset" type="button">REDEFINIR</button></div>
-          <span id="aj-dpr-sub" class="aj-sub"></span>
+        <div id="aj-dpr" class="linha-m">
+          <div class="tx"><b>Qualidade gráfica</b><span id="aj-dpr-sub"></span></div>
+          <span id="aj-dpr-mode" class="aj-val">automática</span>
+          <button id="aj-dpr-reset" class="btn-texto" type="button">Redefinir</button>
         </div>
-        <button id="aj-close" class="btn primary">FECHAR</button>
-        <p id="aj-ver" class="hint small"></p>
+        <p id="aj-ver" class="t13"></p>
       </div>
     </div>
 
-    <!-- Generic confirmation (back button, DESISTIR, SAIR...) -->
-    <div id="dlg" class="overlay hidden">
-      <div class="box stack">
-        <h2 id="dlg-title"></h2>
-        <p id="dlg-msg" class="hint"></p>
-        <button id="dlg-yes" class="btn primary"></button>
-        <button id="dlg-no" class="btn">CANCELAR</button>
+    <!-- Confirmation (back button, DESISTIR, SAIR...): a short sheet. -->
+    <div id="dlg" class="folha-wrap hidden" role="alertdialog" aria-modal="true" aria-labelledby="dlg-title" aria-describedby="dlg-msg">
+      <div id="dlg-scrim" class="scrim"></div>
+      <div class="folha">
+        <div class="alca" aria-hidden="true"></div>
+        <h2 id="dlg-title" class="t22"></h2>
+        <p id="dlg-msg" class="t15"></p>
+        <div class="dlg-acoes">
+          <button id="dlg-no" class="btn2">Cancelar</button>
+          <button id="dlg-yes" class="btn-perigo"></button>
+        </div>
       </div>
     </div>
 
   </main>
+
+  <!-- Toast (F5c: global, over every screen). -->
+  <p id="g-toast" class="toast" role="status" aria-live="polite"></p>
 
   <!-- Diagnostics panel (?diag or 5 taps on the version) -->
   <aside id="diag" class="hidden" aria-label="diagnóstico">
@@ -385,7 +554,11 @@
     <pre id="d-log"></pre>
   </aside>
 
-  <p id="load-err" class="loaderr hidden"></p>
+  <!-- The 3D didn't load: a short sheet at the foot; any tap on it reloads. -->
+  <div id="load-err" class="loaderr hidden" role="alert">
+    <p id="load-err-msg" class="t15"></p>
+    <span class="btn1">Recarregar</span>
+  </div>
 
   <!-- F4b: "gire o celular" (Jornada: guest in the browser turned to
        landscape; the APK is locked in portrait). Over everything, state kept
@@ -397,34 +570,34 @@
       <path class="rot-arrow" d="M78 40a32 32 0 0 0-14-26"/>
       <path class="rot-head" d="M78 40l-7-3M78 40l3-7"/>
     </svg>
-    <b>GIRE O CELULAR PARA JOGAR</b>
-    <span>o jogo é feito para o celular em pé</span>
+    <p class="t22">Gire o celular</p>
+    <p class="t15">O jogo é feito pro celular em pé.</p>
   </div>
 
-  <script src="src/config.js?v=f4c"></script>
-  <script src="src/store.js?v=f4c"></script>
+  <script src="src/config.js?v=f5"></script>
+  <script src="src/store.js?v=f5"></script>
   <!-- F2: match history / scoreboard (Supabase table public.partidas, with a
        localStorage queue while the table or the network is missing). -->
-  <script src="src/history.js?v=f4c"></script>
-  <script src="src/net.js?v=f4c"></script>
-  <script src="src/room.js?v=f4c"></script>
-  <script src="src/rules.js?v=f4c"></script>
-  <script src="src/match.js?v=f4c"></script>
-  <script src="src/native.js?v=f4c"></script>
-  <script src="vendor/qrcode.js?v=f4c"></script>
-  <script src="src/qr.js?v=f4c"></script>
+  <script src="src/history.js?v=f5"></script>
+  <script src="src/net.js?v=f5"></script>
+  <script src="src/room.js?v=f5"></script>
+  <script src="src/rules.js?v=f5"></script>
+  <script src="src/match.js?v=f5"></script>
+  <script src="src/native.js?v=f5"></script>
+  <script src="vendor/qrcode.js?v=f5"></script>
+  <script src="src/qr.js?v=f5"></script>
   <!-- F3: sound effects (ZzFX synth, MIT; ns.audio) -->
-  <script src="src/vendor/zzfx.js?v=f4c"></script>
-  <script src="src/audio.js?v=f4c"></script>
-  <script src="src/tick.js?v=f4c"></script>
-  <script src="src/ui.js?v=f4c"></script>
-  <script src="src/main.js?v=f4c"></script>
-  <script src="src/immersive.js?v=f4c"></script>
+  <script src="src/vendor/zzfx.js?v=f5"></script>
+  <script src="src/audio.js?v=f5"></script>
+  <script src="src/tick.js?v=f5"></script>
+  <script src="src/ui.js?v=f5"></script>
+  <script src="src/main.js?v=f5"></script>
+  <script src="src/immersive.js?v=f5"></script>
   <!-- three.js + chess.js + the 3D view: publishes ns.THREE/Chess/view3d and
        fires 'xadrez-ready' (src/bridge.js). Modules run after the classic
        scripts above. -->
   <!-- onerror: bridge.js itself failed to download (seen on a flaky server):
        say so now instead of after ui.js's 12 s timeout. -->
-  <script type="module" src="src/bridge.js?v=f4c" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
+  <script type="module" src="src/bridge.js?v=f5" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
 </body>
 </html>

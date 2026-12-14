@@ -40,7 +40,7 @@ export const LIMITS = Object.freeze({
 
 export const FIT = Object.freeze({
   FOV: 32,             // vertical FOV, degrees
-  FIT_HALF: 4.25,      // half-size framed across the width: 8 squares + a sliver of frame
+  FIT_HALF: 4.10,      // half-size framed across the width: 8 squares + a sliver of frame (F5c: 4.25 -> 4.10, +3.7 % board; the frame is 0.45 wide, so only the frame gets thinner)
   FIT_NDC: 0.98,       // 1% side margin
   PIECE_TOP: 1.45,     // piece tops that must stay inside the band
   BAND_MIN: 0.4,       // free band smaller than this fraction of H => ignore insets (landscape)

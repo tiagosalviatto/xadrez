@@ -54,6 +54,19 @@
   const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(ua);
   const inFrame = window.top !== window;
+  // F5c: ?dev shows the development leftovers (.dev-only: the 3D spikes on the
+  // menu, room code/URL, ms, the ⋯'s DIAGNÓSTICO) and installs ns.debug.
+  const DEV = new URLSearchParams(location.search).has('dev');
+  if (DEV) document.documentElement.classList.add('dev');
+
+  // F5c: extension points for the SALA+LOBBY and PARTIDA+FIM packages (each
+  // one registers its own; BASE only calls them). screenHooks: fn(prev, name)
+  // after every screen change. backHooks: fn() -> true when it handled the
+  // back button (after diagnostics, dialog, AJUSTES and HISTÓRICO). debugExtra:
+  // merged into ns.debug (?dev).
+  const screenHooks = [];
+  const backHooks = [];
+  const debugExtra = {};
 
   // -- Diagnostics log ------------------------------------------------------
   // Kept in localStorage (not in iframes, which share it) so it survives a
@@ -154,6 +167,9 @@
         maybeGestureHint();
       }
     }
+    if (prev !== name) {
+      for (const fn of screenHooks) { try { fn(prev, name); } catch (e) { console.error(e); } }
+    }
     if (name === 'sala') drawQr();
     if (name === 'menu') updateMenu(true);
     update();
@@ -237,7 +253,7 @@
       const ms = Math.max(20, Math.min(1000, (p && p.ms) | 0 || 200));
       const ok = ns.native.vibrate(ms);
       const mp = room();
-      flash((mp && mp.peer ? mp.peer.name.toUpperCase() : 'O PARCEIRO') + ' VIBROU O SEU CELULAR' + (ok ? '' : ' (este aparelho não vibra)'));
+      flash((mp && mp.peer ? mp.peer.name : 'O outro') + ' vibrou o seu celular' + (ok ? '' : ' (este celular não vibra)'));
       log('vib recebido → navigator.vibrate(' + ms + ') = ' + ok);
     });
   }
@@ -245,7 +261,7 @@
   function vibrate() {
     const ok = ns.native.vibrate(200);
     const sent = ns.room.send('vib', { ms: 200 });
-    flash('VOCÊ VIBROU' + (ok ? '' : ' (este aparelho não vibra)') + (sent ? '' : ' · não enviado'));
+    flash('Você vibrou' + (ok ? '' : ' (este celular não vibra)') + (sent ? '' : ' · não enviado'));
     log('VIBRAR: navigator.vibrate(200) = ' + ok + ', enviado = ' + sent);
   }
 
@@ -303,13 +319,15 @@
     menuAt = now;
     const s = savedGame();
     toggle('b-continue', !!s);
-    $('b-play').classList.toggle('primary', !s);
+    // F5c: with a saved game, CONTINUAR is the primary and JOGAR COM ALGUÉM steps down.
+    $('b-play').classList.toggle('btn1', !s);
+    $('b-play').classList.toggle('btn2', !!s);
     if (!s) return;
     const plies = Array.isArray(s.moves) ? s.moves.length : 0;
     const sub = ['você de ' + (s.myColor === 'b' ? 'pretas' : 'brancas'),
       plies ? Math.ceil(plies / 2) + (Math.ceil(plies / 2) === 1 ? ' lance' : ' lances') : 'no começo',
       s.savedAt ? agoText(s.savedAt) : ''].filter(Boolean).join(' · ');
-    setText('b-continue-name', 'CONTINUAR COM ' + savedPeer(s).toUpperCase());
+    setText('b-continue-name', 'Continuar com ' + savedPeer(s));
     setText('b-continue-sub', pendingResume ? (loadFailed ? 'o jogo não carregou: recarregue' : 'carregando o jogo…') : sub);
   }
 
@@ -325,9 +343,9 @@
     const s = savedGame();
     if (!s) { askName('host', 'menu'); return; }
     askConfirm({
-      title: 'COMEÇAR OUTRA?',
-      msg: 'a partida com ' + savedPeer(s) + ' será descartada.',
-      yes: 'DESCARTAR E COMEÇAR',
+      title: 'Começar outra?',
+      msg: 'A partida com ' + savedPeer(s) + ' será descartada.',
+      yes: 'Descartar e começar',
       onYes() {
         pendingResume = null;
         try { if (typeof ns.match.discardSaved === 'function') ns.match.discardSaved(); } catch (e) { console.error(e); }
@@ -380,7 +398,7 @@
     const by = e && e.by;
     log('partida retomada' + (by ? ' (fechada pelo ' + (by === 'host' ? 'anfitrião' : 'convidado') + ')' : ''));
     resumeWait = null;
-    if (screen === 'jogo') toast('PARTIDA RETOMADA');
+    if (screen === 'jogo') toast('Partida retomada');
     update();
   }
 
@@ -406,6 +424,9 @@
     if (dlgOpen()) { closeDlg(); return true; }
     if (ajOpen) { closeSettings(); return true; }
     if (histOpen) { closeHist(); return true; }
+    for (const fn of backHooks) {
+      try { if (fn() === true) return true; } catch (e) { console.error(e); }
+    }
     switch (screen) {
       case 'nome':
         show(nameFrom === 'convite' && inviteCode ? 'convite' : 'menu');
@@ -418,9 +439,9 @@
         // saved, no resignation (the menu ⋯ is under the overlay anyway).
         if (lostShown) {
           askConfirm({
-            title: 'SAIR DA SALA?',
-            msg: 'a partida com ' + peerNameNow() + ' fica salva neste aparelho por 24 h: CONTINUAR no menu.',
-            yes: 'SAIR DA SALA',
+            title: 'Sair da sala?',
+            msg: 'A partida com ' + peerNameNow() + ' fica salva neste celular por 24 h: é só tocar em Continuar no menu.',
+            yes: 'Sair da sala',
             onYes() { log('SAIR DA SALA (conexão perdida, voltar)'); leaveRoom(); }
           });
           return true;
@@ -430,9 +451,9 @@
       case 'conectado':
         // F0 lesson: back here closed the room by accident. Ask first.
         askConfirm({
-          title: 'SAIR DA SALA?',
-          msg: 'a conexão com ' + peerNameNow() + ' será fechada; para jogarem de novo, outro convite.',
-          yes: 'SAIR DA SALA',
+          title: 'Sair da sala?',
+          msg: 'A conexão com ' + peerNameNow() + ' será fechada. Para jogarem de novo, outro convite.',
+          yes: 'Sair da sala',
           onYes: leaveRoom
         });
         return true;
@@ -497,101 +518,282 @@
     box.dataset.url = mp.url;
   }
 
+  // F5c (spec-palco 3.2): the SALA's "chrome". The 2D board and the seats are
+  // #palco2d (salaEnter, p2dFill); here the top seat's pill, the instruction
+  // for how this phone invites, the server's trouble and the QR.
   function updateSala(mp, net) {
     setText('sala-code', mp.code);
     setText('sala-url', mp.url.replace(/^https?:\/\//, ''));
 
-    let err = '', status = '', cls = 'status ok blink';
-    const sv = mp.error === 'supabase' ? null : serverTrouble(); // F4
-    if (mp.error === 'supabase') {
-      err = 'SUPABASE NÃO CONFIGURADO — preencha src/config.js. O QR e o convite por NFC continuam funcionando para teste.';
-    } else if (sv) {
-      err = sv;
-    } else if (mp.error) {
-      err = 'sem conexão com o servidor: ' + mp.error;
-    } else if (net.status === 'joined') {
-      status = 'aguardando o outro jogador…';
-    } else {
-      status = net.status === 'reconnecting' ? 'reconectando…' : 'conectando…';
-      cls = 'status warn blink';
-    }
-    if (mp.verRejects) status += (status ? ' ' : '') + '(um aparelho com versão diferente tentou entrar: recarreguem a página)';
-    setText('sala-err', err);
-    toggle('sala-err', !!err);
+    // Server trouble (spec 2.13): title + text + Tentar de novo, in place of
+    // the instruction and the chips while it lasts; the board and seats stay.
+    let et = '', em = '';
+    const sv = mp.error === 'supabase' ? null : serverTroubleParts(); // F4
+    if (mp.error === 'supabase') { et = 'Supabase não configurado'; em = 'Preencha src/config.js. O QR e o convite por NFC continuam funcionando para teste.'; }
+    else if (sv) { et = sv.title; em = sv.text; }
+    else if (mp.error) { et = 'Sem conexão com o servidor'; em = String(mp.error); }
+    setText('sala-err-t', et);
+    setText('sala-err-m', em);
+    toggle('sala-err', !!(et || em));
+    document.body.classList.toggle('sala-erro', !!(et || em));   // my seat's "pronto" goes dim (css/sala.css)
     toggle('sala-retry', !!sv);
-    setText('sala-status', status);
-    setClass('sala-status', cls);
+    toggle('sala-instr', !sv);
 
-    // How this phone can invite.
+    // The top seat: "falta 1" once the room is up, "conectando…" before.
+    const pill = $('p2d-falta');
+    const joined = net.status === 'joined';
+    setText('p2d-falta', joined ? 'falta 1' : net.status === 'reconnecting' ? 'reconectando…' : 'conectando…');
+    const pcls = 'pilula-estado' + (joined ? ' outro' : '');
+    if (pill.className !== pcls) pill.className = pcls;
+    toggle('sala-ver', !!mp.verRejects);
+    // #palco2d is aria-hidden (decoration): the seat's state for screen readers
+    setText('sala-sr', 'Quem vem? ' + $('p2d-falta').textContent +
+      (mp.verRejects ? '. Um celular com outra versão tentou entrar. Recarreguem a página nos dois.' : ''));
+
+    // How this phone can invite: touching (NFC on), "turn NFC on", or the QR
+    // on the page (no NFC here, a browser, an iPhone, or the app refused the
+    // invite, e.g. a page path its UrlRules don't allow: then say why).
     const nfc = ns.native.available ? ns.native.nfcState() : null;
-    // The app refused the invite (e.g. a page path its UrlRules don't allow):
-    // don't ask to touch phones, say why instead.
     const inv = ns.native.lastInvite;
     const refused = nfc === 'on' && !!inv.result && inv.result !== 'ok' && inv.url === mp.url;
-    toggle('nfc-on', nfc === 'on' && !refused);
-    toggle('nfc-off', nfc === 'off');
-    toggle('nfc-none', refused || (!!nfc && nfc !== 'on' && nfc !== 'off'));
-    setText('nfc-none', refused
-      ? 'convite por NFC recusado pelo app (' + inv.result.replace(/^error:/, '') + '): use o QR'
-      : 'este celular não convida por NFC: use o QR');
-    toggle('b-apk', !nfc && isAndroid && !ns.native.inApp);
-    toggle('nfc-ios', !nfc && isIOS);
-    setText('sala-qrhint', nfc === 'on'
-      ? 'o outro celular lê o QR com a câmera, ou encosta neste (NFC)'
-      : 'o outro celular aponta a câmera para o QR');
+    const mode = nfc === 'on' && !refused ? 'nfc' : nfc === 'off' ? 'off' : 'qr';
+    toggle('nfc-on', mode === 'nfc');
+    toggle('nfc-off', mode === 'off');
+    toggle('sala-qrpag', mode === 'qr');
+    toggle('sala-b-qr', mode !== 'qr');
+    toggle('sala-b-link', mode === 'qr');
+    const why = refused ? 'O app recusou o convite por encostar (' + inv.result.replace(/^error:/, '') + ').'
+      : (!!nfc && nfc !== 'on' && nfc !== 'off') ? 'Este celular não convida encostando.' : '';
+    setText('nfc-none', why);
+    toggle('nfc-none', mode === 'qr' && !!why);
+    toggle('b-apk', mode === 'qr' && !nfc && isAndroid && !ns.native.inApp);
+    toggle('nfc-ios', mode === 'qr' && !nfc && isIOS);
+    document.body.classList.toggle('sala-qrpag', mode === 'qr');
+    if (mode === 'qr' && qrSheet) closeQrSheet();
+    placeQr(mode === 'qr');
   }
 
-  function updateConvite(mp, net) {
-    setText('conv-code', mp ? mp.code : (inviteCode || ''));
-    const pr = !mp && pendingResume;
-    toggle('conv-ask', !mp && !pr);
-    toggle('conv-wait', !!mp || !!pr);
-    if (pr) {
-      toggle('conv-retry', false);
-      // F2: resume waiting for chess.js (onReady runs it).
-      setText('conv-status', loadFailed ? 'o jogo não carregou: recarregue a página'
-        : 'VOLTANDO À PARTIDA COM ' + savedPeer(pr).toUpperCase() + '… carregando o jogo');
-      setClass('conv-status', loadFailed ? 'status bad' : 'status ok blink');
-      return;
+  // -- SALA's QR sheet, copy link (F5c) -----------------------------------------
+  let qrSheet = false;
+  function placeQr(onPage) {
+    const box = $('sala-qr');
+    const want = $(onPage ? 'sala-qr-aqui' : 'sala-qr-folha');
+    if (box.parentNode !== want) want.appendChild(box);
+  }
+  function openQrSheet() {
+    if (qrSheet || screen !== 'sala') return;
+    qrSheet = true;
+    drawQr();
+    placeQr(false);
+    toggle('sala-folha', true);
+    document.body.classList.add('sala-qr');
+    sound('ui', mySet);
+    log('SALA: mostrar QR');
+  }
+  function closeQrSheet() {
+    if (!qrSheet) return;
+    qrSheet = false;
+    toggle('sala-folha', false);
+    document.body.classList.remove('sala-qr');
+  }
+  function copyLink() {
+    const mp = room();
+    if (!mp || !mp.url) return;
+    const url = mp.url;
+    const ok = () => { toast('Link copiado'); log('link da sala copiado'); };
+    const fail = () => { toast('Não deu para copiar'); log('copiar link falhou'); };
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        document.body.appendChild(ta);
+        ta.select();
+        const r = document.execCommand('copy');
+        ta.remove();
+        if (r) ok(); else fail();
+      } catch (e) { fail(); }
+    };
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') navigator.clipboard.writeText(url).then(ok, fallback);
+      else fallback();
+    } catch (e) { fallback(); }
+  }
+
+  // -- #palco2d: the 2D board of the SALA and of the arrival (F5c, spec 3.2-3.3) --
+  // Built once (initSala): a perspective grid (SVG, the geometry measured on
+  // the game's start render, Palco montarTabuleiro) and 48 silhouettes in
+  // HTML divs: my half (near, .m), the other one's half (far, .o), and its
+  // outline (.gh, all inside ONE div that breathes: an infinite animation on
+  // one HTML element, never on SVG <g>). Everything after that is CSS classes
+  // on <body> with animation-delay: it keeps moving while the 3D mounts.
+  const P2D_Y = [69, 108, 147, 190, 236, 286, 340, 400, 467];   // rank edges, 8th (top) to 1st
+  const P2D_FILA = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+  function p2dHalf(y) { return 284 + 0.26667 * (y - 150); }      // half width of the board at y
+  function p2dX(i, y) { return 452 + (i - 4) / 4 * p2dHalf(y); }
+  function p2dBuild() {
+    const tab = $('p2d-tab');
+    const grade = tab.querySelector('.p2d-grade');
+    const fant = tab.querySelector('.p2d-fantasma');
+    const Y = P2D_Y;
+    let h = '';
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+      const y0 = Y[r], y1 = Y[r + 1];
+      const p = [[p2dX(f, y0), y0], [p2dX(f + 1, y0), y0], [p2dX(f + 1, y1), y1], [p2dX(f, y1), y1]].map(q => q[0].toFixed(1) + ',' + q[1]).join(' ');
+      h += '<polygon points="' + p + '" fill="#f3eee4" fill-opacity="' + ((r + f) % 2 === 0 ? '.10' : '.025') + '"/>';
     }
-    if (!mp) return;
-    // F3: what the opening is hiding (three.js, then the pieces).
-    let ld = '';
-    if (loadFailed) ld = 'o 3D não carregou: recarregue a página';
-    else if (!ns.ready) ld = 'preparando o tabuleiro 3D…';
+    h += '<polygon points="' + p2dX(0, 69).toFixed(1) + ',69 ' + p2dX(8, 69).toFixed(1) + ',69 ' + p2dX(8, 467).toFixed(1) + ',467 ' + p2dX(0, 467).toFixed(1) + ',467" fill="none" stroke="#f3eee4" stroke-opacity=".28" stroke-width="2"/>';
+    grade.innerHTML = h;
+    const pc = (type, f, r, cls, svgCls, d, dc, parent) => {
+      const cy = (Y[r] + Y[r + 1]) / 2;
+      const cx = (p2dX(f, cy) + p2dX(f + 1, cy)) / 2;
+      const tam = p2dHalf(cy) * 0.30;                       // the symbol's 100x100 box, in grid units
+      const el = document.createElement('div');
+      el.className = 'pc ' + cls;
+      el.dataset.t = type;
+      el.style.cssText = 'left:' + ((cx - tam / 2) / 9.04).toFixed(2) + '%;top:' + (((cy + 6) - tam * 0.94) / 5.49).toFixed(2) +
+        '%;width:' + (tam / 9.04).toFixed(2) + '%;height:' + (tam / 5.49).toFixed(2) + '%;z-index:' + (3 + r) + ';--d:' + d + 'ms;--dc:' + dc + 'ms';
+      el.innerHTML = pieceSvg('classico', type, svgCls);
+      parent.appendChild(el);
+    };
+    const ORDER = [4, 3, 5, 2, 6, 1, 7, 0];   // back rank: from the centre out
+    // Mine (near). --d: the SALA's entry (pawns in a wave, 55 ms apart, then
+    // the back rank from the centre out, 70 ms); --dc: the guest's arrival (300-900 ms).
+    for (let f = 0; f < 8; f++) pc('p', f, 6, 'm fundo', 'sil-claro', f * 55, 300 + f * 12, tab);
+    ORDER.forEach((f, i) => pc(P2D_FILA[f], f, 7, 'm', 'sil-claro', 520 + i * 70, 396 + i * 12, tab));
+    // The other one's outline, breathing in the SALA (one div).
+    for (let f = 0; f < 8; f++) { pc(P2D_FILA[f], f, 0, 'gh', 'p2d-gh', 0, 0, fant); pc('p', f, 1, 'gh', 'p2d-gh', 0, 0, fant); }
+    // The other one's pieces. --d: the host's arrival (32 ms apart: 0-1030 ms);
+    // --dc: the guest's (the host's half first, 0-500 ms).
+    ORDER.forEach((f, i) => pc(P2D_FILA[f], f, 0, 'o', 'sil-outro', i * 32, i * 5, tab));
+    for (let f = 0; f < 8; f++) pc('p', f, 1, 'o', 'sil-outro', 256 + f * 32, 40 + f * 5, tab);
+  }
+  // Names and sets on the stage. The sets: brinquedo -> its silhouettes, any other -> Clássico (spec 6.3).
+  function p2dFill(meName, peerName, meSet, peerSet) {
+    const sym = (set, t) => '#p-' + (set === 'brinquedo' ? 'brinquedo' : 'classico') + '-' + PIECE_PT[t];
+    document.querySelectorAll('#p2d-tab .pc').forEach((el) => {
+      const set = el.classList.contains('m') ? meSet : peerSet;
+      const href = sym(set, el.dataset.t);
+      const u = el.querySelector('use');
+      if (u && u.getAttribute('href') !== href) u.setAttribute('href', href);
+    });
+    const fit = (id, text) => { const el = $(id); el.textContent = text; el.style.setProperty('--n', String(Math.max(3, text.length))); };
+    $('p2d-eu-nome').textContent = meName || '';
+    $('p2d-outro-nome').textContent = peerName || '';
+    fit('p2d-vs-eu', meName || '');
+    fit('p2d-vs-outro', peerName || '');
+    fit('p2d-chegou-t', peerName ? peerName + ' chegou!' : '');
+  }
+  // The SALA's stage, every time the screen opens: my half falls in once
+  // (sound 'assemble' twice and 'ready' at the end), the other half breathes.
+  let salaSeq = 0;
+  function salaEnter() {
+    const mp = room();
+    const b = document.body;
+    chegadaReset('sala');
+    p2dFill(mp ? mp.name : (ns.store.name || ''), '', mySet, DEFAULT_SET);
+    $('p2d-placar').classList.remove('tem');
+    b.classList.remove('p2d-sala');
+    void $('palco2d').offsetWidth;   // restart the entry animations
+    b.classList.add('p2d-sala');
+    const seq = ++salaSeq;
+    const t0 = performance.now();
+    const later = (ms, name) => setTimeout(() => {
+      // a sound more than 300 ms late (main thread busy) is dropped, not played out of step
+      if (seq !== salaSeq || screen !== 'sala' || performance.now() - t0 > ms + 300) return;
+      sound(name, mySet);
+    }, ms);
+    if (!reducedNow()) { later(300, 'assemble'); later(900, 'assemble'); }
+    later(reducedNow() ? 200 : 1500, 'ready');
+  }
+
+  // F5c (Palco 2.4): the 3D's load line at the foot of CONVITE. Before
+  // three.js arrives there is no percentage: a light runs along it; then my
+  // set's progress (it starts at ENTRAR); gone once everything is here.
+  function convLoad(mp) {
+    const bar = $('conv-load');
+    let st;
+    if (loadFailed) st = 'pronta';
+    else if (!ns.ready) st = 'indo';
+    else if (!mp && !pendingResume) st = 'pronta';
     else {
       const sst = setStat(mySet);
-      ld = sst.state === 'ready' ? 'tabuleiro 3D pronto ✓' : sst.state === 'error' ? 'as peças não baixaram' : 'baixando as peças · ' + pctOf(sst) + '%';
+      st = sst.state === 'ready' || sst.state === 'error' ? 'pronta' : Math.max(0.04, pctOf(sst) / 100);
     }
-    setText('conv-load', ld);
-    let msg, cls = 'status ok';
-    const waited = ns.room.waitingForHost();
-    const sv = mp.error === 'supabase' || mp.error === 'version' ? null : serverTrouble(); // F4
-    toggle('conv-retry', !!sv);
-    if (mp.error === 'supabase') { msg = 'SUPABASE NÃO CONFIGURADO — preencha src/config.js'; cls = 'status bad'; }
-    else if (sv) { msg = sv; cls = 'status bad'; }
-    else if (mp.error === 'version') { msg = 'versão diferente da do anfitrião: recarreguem a página nos dois celulares'; cls = 'status bad'; }
-    else if (mp.full) { msg = 'sala ocupada por outro aparelho — tentando de novo…'; cls = 'status warn'; }
-    else if (mp.error) { msg = 'sem conexão com o servidor: ' + mp.error; cls = 'status bad'; }
-    else if (net.status !== 'joined') { msg = net.status === 'reconnecting' ? 'reconectando…' : 'conectando…'; cls = 'status warn blink'; }
-    else if (waited > 8) { msg = 'ninguém respondeu nesta sala — o convite pode ter expirado'; cls = 'status warn'; }
-    else { msg = 'chamando o anfitrião…'; cls = 'status ok blink'; }
-    setText('conv-status', msg);
-    setClass('conv-status', cls);
+    const key = typeof st === 'number' ? 'p' + Math.round(st * 100) : st;
+    if (bar.dataset.k === key) return;
+    bar.dataset.k = key;
+    bar.classList.toggle('indo', st === 'indo');
+    bar.classList.toggle('pronta', st === 'pronta');
+    if (typeof st === 'number') bar.style.setProperty('--p', st.toFixed(2));
+  }
+
+  // CONVITE (guest). Pedido: "Entrar como <nome>" when this phone knows the
+  // name (straight in, no NOME screen). Entrando: the king breathes and one
+  // line says what is happening; the errors of 2.13 in plain words.
+  function updateConvite(mp, net) {
+    setText('conv-code', mp ? mp.code : (inviteCode || ''));
+    convLoad(mp);
+    const pr = !mp && pendingResume;
+    const asking = !mp && !pr;
+    toggle('conv-ask', asking);
+    toggle('conv-wait', !asking);
+    toggle('conv-frase', asking);
+    $('s-convite').classList.toggle('entrando', !asking && !loadFailed);
+    $('s-convite').classList.toggle('esperando', !asking);
+    const nm = ns.store.name;
+    setText('b-enter', nm ? 'Entrar como ' + nm : 'Entrar');
+    setText('b-rename', nm ? 'Não é ' + nm + '? Trocar nome' : 'Trocar nome');
+    toggle('b-rename', asking && !!nm);
+    if (asking) return;
+    let head = '', text = '', small = '', retry = false, reload = false, dots = false;
+    if (pr) {
+      // F2: resume waiting for chess.js (onReady runs it).
+      if (loadFailed) { text = 'O jogo não carregou. Recarregue a página.'; reload = true; }
+      else { head = 'Voltando à partida com ' + savedPeer(pr) + '…'; small = 'carregando o jogo'; dots = true; }
+    } else {
+      const waited = ns.room.waitingForHost();
+      const sv = mp.error === 'supabase' || mp.error === 'version' ? null : serverTroubleParts(); // F4
+      if (mp.error === 'supabase') text = 'Supabase não configurado: preencha src/config.js.';
+      else if (sv) { head = sv.title; text = sv.text; retry = true; }
+      else if (mp.error === 'version') { text = 'Este convite é de outra versão do jogo. Recarreguem a página nos dois celulares.'; reload = true; }
+      else if (mp.full) { text = 'A sala está ocupada por outro celular. Tentando de novo…'; }
+      else if (mp.error) text = 'Sem conexão com o servidor (' + mp.error + ').';
+      else if (net.status !== 'joined') { text = 'Chamando…'; small = net.status === 'reconnecting' ? 'reconectando' : 'conectando'; dots = true; }
+      else if (waited > 8) text = 'Ninguém respondeu. O convite pode ter expirado: encostem os celulares de novo.';
+      else text = 'Chamando…';
+      if (loadFailed && !reload) { small = 'O jogo não carregou. Recarregue a página.'; dots = false; reload = true; }
+    }
+    // One headline (t22) + its text (t15), or one line (t15) + a small one (t13).
+    setText('conv-status', head || text);
+    setClass('conv-status', head ? 't22' : 't15');
+    setText('conv-sub', head ? text : small);
+    setClass('conv-sub', (head ? 't15' : 't13') + (dots ? ' com-pontos' : ''));
+    toggle('conv-retry', retry);
+    toggle('conv-reload', reload);
   }
 
   // F4: "servidor dormindo". ns.net.health (src/net.js probe()) after a few
   // sockets in a row that never opened: the text for SALA / CONVITE, or null
   // (connected, still trying, or a verdict that adds nothing: slow, unknown).
-  const SLEEPING_TEXT = 'o servidor do jogo está dormindo (fica assim depois de dias sem uso). O Tiago precisa acordá-lo no painel do Supabase; depois recarregue.';
-  function serverTrouble() {
+  // F5c: the texts of spec 2.13, as {title, text} (serverTroubleParts) for
+  // the new layouts, or as one line (serverTrouble) for the SALA as it is.
+  const SLEEPING_TEXT = 'Acontece depois de alguns dias sem uso. Quem cuida do jogo precisa acordá-lo pelo painel; depois, toque em Tentar de novo.';
+  const SERVER_TEXT = {
+    sleeping: { title: 'O servidor do jogo está dormindo', text: SLEEPING_TEXT },
+    offline: { title: 'Sem internet', text: 'Confira o Wi-Fi ou os dados móveis.' },
+    network: { title: 'Não deu para falar com o servidor', text: 'A rede deste celular pode estar bloqueando a conexão.' }
+  };
+  function serverTroubleParts() {
     const n = ns.net;
     const h = n && n.health;
     if (!h || n.status === 'joined') return null;
-    if (h.state === 'sleeping') return SLEEPING_TEXT;
-    if (h.state === 'offline') return 'sem conexão com a internet: confira o Wi-Fi ou os dados móveis do aparelho.';
-    if (h.state === 'network') return 'o servidor do jogo respondeu, mas a conexão com ele não abre neste aparelho: sem conexão com a internet? (rede instável ou bloqueada)';
-    return null;
+    return SERVER_TEXT[h.state] || null;
+  }
+  function serverTrouble() {
+    const p = serverTroubleParts();
+    return p ? p.title + '. ' + p.text : null;
   }
 
   function serverRetry() {
@@ -601,29 +803,26 @@
     update();
   }
 
+  // F5c (spec-palco 3.5): the lobby. The other one's seat (name, state: "escolhendo ·
+  // Brinquedo", "Ana confirmou · Brinquedo", "conexão fraca…", dashed "caiu da
+  // rede…"), the carousels, the mix switch, Pronto, Histórico and Efeito 3D.
+  // No room code, no ms, no connection dot (?dev only). A sheet only when there
+  // is a decision (the other left, another phone took my place).
   function updateConectado(mp, net) {
     const peerName = mp.peer ? mp.peer.name : '?';
     setText('c-code', mp.code);
-    setText('c-me', mp.name);
-    setText('c-me-role', 'VOCÊ · ' + (mp.role === 'host' ? 'ANFITRIÃO' : 'CONVIDADO'));
     setText('c-peer', peerName);
-    setText('c-peer-role', mp.role === 'host' ? 'CONVIDADO' : 'ANFITRIÃO');
     const s = net.stats;
     setText('c-rtt', s.rtt == null ? '' : Math.round(s.rtt) + ' ms');
     const sil = net.peerSilence();
 
     let title = '', msg = '';
     if (mp.displaced) {
-      title = 'OUTRO APARELHO ENTROU';
-      msg = 'alguém ocupou o seu lugar nesta sala';
+      title = 'Outro celular entrou no seu lugar';
+      msg = 'Alguém abriu este convite em outro aparelho. Para jogarem de novo, outro convite.';
     } else if (mp.peerLeft) {
-      title = peerName.toUpperCase() + ' SAIU';
-      msg = 'a sala foi fechada no outro celular';
-    } else if (mp.lost) {
-      title = 'CONEXÃO PERDIDA';
-      msg = net.status !== 'joined'
-        ? 'sem conexão com o servidor: reconectando…'
-        : peerName + ' não responde há ' + (sil === Infinity ? '?' : Math.floor(sil)) + ' s — esperando voltar…';
+      title = peerName + ' saiu da sala';
+      msg = 'A sala foi fechada no outro celular. Para jogarem de novo, outro convite.';
     }
     toggle('c-overlay', !!title);
     setText('c-ov-title', title);
@@ -631,117 +830,162 @@
     const online = !!mp.peer && !mp.peerLeft && !mp.lost;
     setClass('c-dot', !online ? 'dot bad' : (net.status !== 'joined' || sil > 4) ? 'dot warn' : 'dot');
 
-    // F3: the 3D preview and the ceremony.
+    // F3: the 3D preview and the ceremony; F5c: the 2D arrival before it.
     lobbyScene();
+    chegadaTick();
     maybeAssemble();
 
     const st = mst();
     const reg = SR();
     const locked = !!(st && st.meReady);
 
-    // Carousels.
+    // Carousels: the name (sentence case), a line above it ("Suas peças", or
+    // what is wrong / loading), a 2 px bar while a download runs.
     const setList = listOf(reg, FB_SETS);
     const boardList = listOf(BR(), FB_BOARDS);
     toggle('c-set', !!reg);
     toggle('c-board', !!BR());
-    setText('c-set-name', nameOf(setList, mySet));
+    setText('c-set-name', nice(nameOf(setList, mySet)));
     const ss = setStat(mySet);
     // PRONTO with a set still missing (the partner switched sets after my
     // PRONTO): say so here, or the start is held with no visible reason.
     const need = neededSets();
     const setsOk = setsReady(need);
     const needBad = need.find(id => setStat(id).state === 'error');
-    let sub = subText(ss);
+    let sub = ss.state === 'error' ? 'não baixou · toque aqui' : ss.state === 'loading' ? 'baixando' : '';
     let subBad = ss.state === 'error', subWarn = ss.state === 'loading';
+    let barPct = ss.state === 'loading' ? pctOf(ss) : -1;
     if (locked && !setsOk) {
-      sub = needBad ? 'peças do outro não baixaram' : 'baixando peças do outro · ' + loadedPct(need) + '%';
+      sub = needBad ? 'as peças do outro não baixaram' : 'baixando as peças do outro';
       subBad = !!needBad; subWarn = !needBad;
-    } else if (locked) sub = 'cancele o PRONTO para trocar';
+      barPct = needBad ? -1 : loadedPct(need);
+    } else if (locked) sub = 'cancele o Pronto para trocar';
     else if (needBad && needBad !== mySet) { sub = 'as peças do outro não baixaram'; subBad = true; }
-    setText('c-set-sub', sub);
-    setClass('c-set-sub', 'car-sub' + (subBad ? ' bad' : subWarn ? ' warn' : ''));
+    carSub('c-set', sub, subBad, subWarn, barPct);
     $('c-set').classList.toggle('locked', locked);
-    setText('c-board-name', nameOf(boardList, myBoard));
+    setText('c-board-name', nice(nameOf(boardList, myBoard)));
     const bs = boardStat(myBoard);
-    setText('c-board-sub', subText(bs));
-    setClass('c-board-sub', 'car-sub' + (bs.state === 'error' ? ' bad' : bs.state === 'loading' ? ' warn' : ''));
+    carSub('c-board', bs.state === 'error' ? 'não baixou · toque aqui' : bs.state === 'loading' ? 'baixando' : '',
+      bs.state === 'error', bs.state === 'loading', bs.state === 'loading' ? pctOf(bs) : -1);
     $('c-mix-dele').setAttribute('aria-checked', String(mix === 'dele'));
     $('c-mix-meu').setAttribute('aria-checked', String(mix === 'meu'));
     $('c-mix-dele').disabled = locked;
     $('c-mix-meu').disabled = locked;
     toggle('b-vib', devMode);
-    // F4b: EFEITO 3D chip (same state as the game's ⋯).
+    // F4b: Efeito 3D chip (same state as the game's ⋯).
     const tiltSt = tiltNow();
     watchTilt(tiltSt);
     updateTiltChip(tiltSt);
 
-    // PRONTO (F1). Disabled while the 3D (three.js + chess.js) still loads:
+    // Pronto (F1). Disabled while the 3D (three.js + chess.js) still loads:
     // a game can't start without ns.Chess, and the board must be there. F3:
     // and while a set this phone needs (mine, and the partner's unless "tudo
     // no meu set") is still downloading. A set that failed makes it a retry
     // button (the carousel's retry only covers my own set).
     const btn = $('b-ready');
-    let label, cls = 'btn big', disabled = false;
+    let label, cls = 'btn1', disabled = false;
     if (loadFailed || viewState === 'failed') {
-      label = '3D NÃO CARREGOU · RECARREGAR';
+      label = 'O 3D não abriu · recarregar';
+      cls = 'btn2';
     } else if (!ns.ready || viewState === 'loading') {
-      label = 'carregando 3D…';
+      label = 'preparando o tabuleiro…';
       disabled = true;
     } else if (st && st.meReady) {
-      label = 'PRONTO ✓ · CANCELAR'; // cancelling always works
+      label = 'Pronto · toque para cancelar'; // cancelling always works
+      cls = 'btn2 pronto-ok';
     } else if (!setsOk) {
-      label = needBad ? 'TENTAR BAIXAR DE NOVO' : 'carregando peças ' + loadedPct(need) + '%…';
+      label = needBad ? 'Tentar baixar de novo' : 'baixando as peças…';
       disabled = !needBad;
+      if (needBad) cls = 'btn2';
     } else {
-      label = 'PRONTO';
-      cls = 'btn primary big';
+      label = 'Pronto';
       disabled = !online || !st;
     }
     setText('b-ready', label);
-    setClass('b-ready', cls);
+    if (btn.className !== cls) btn.className = cls;
     if (btn.disabled !== disabled) btn.disabled = disabled;
 
-    // The partner: "escolhendo · CLÁSSICO", "carregando 70%", "✓ PRONTO".
-    let peerMsg = '', peerCls = 'status';
-    if (online && st) {
-      const p = mp.peer;
-      if (st.peerReady && typeof p.ld === 'number' && p.ld < 100) { peerMsg = peerName + ' ✓ PRONTO · carregando peças ' + p.ld + '%'; peerCls = 'status warn'; }
-      else if (st.peerReady) { peerMsg = peerName + ' ✓ PRONTO'; peerCls = 'status ok'; }
-      else if (typeof p.ld === 'number' && p.ld < 100) { peerMsg = peerName + ' · carregando ' + p.ld + '%'; peerCls = 'status warn'; }
-      else {
-        peerMsg = peerName + ' · escolhendo' + (p.set ? ' · ' + nameOf(setList, p.set) : '');
-        peerCls = 'status warn';
-      }
+    // The other one: "escolhendo · Brinquedo", "baixando as peças · Brinquedo",
+    // "Ana confirmou · Brinquedo" (gelo, check). The set's name stays on this
+    // line (the e2e reads it here). Network: "conexão fraca…", dashed "caiu da rede…".
+    let peerMsg = '', peerCls = 'l-estado';
+    const p = mp.peer;
+    const tail = p && p.set ? ' · ' + nice(nameOf(setList, p.set)) : '';
+    if (mp.lost) { peerMsg = net.status !== 'joined' ? 'reconectando' : 'caiu da rede'; peerCls += ' caiu com-pontos'; }
+    else if (!online) peerMsg = '';
+    else if (net.status !== 'joined' || sil > 4) { peerMsg = 'conexão fraca…'; peerCls += ' fraca'; }
+    else if (st) {
+      const loading = typeof p.ld === 'number' && p.ld < 100;
+      if (st.peerReady) { peerMsg = peerName + ' confirmou' + (loading ? ' · baixando as peças' : '') + tail; peerCls += ' ok'; }
+      else peerMsg = (loading ? 'baixando as peças' : 'escolhendo') + tail;
       if (st.peerReady !== lastPeerReady) {
         if (st.peerReady && lastPeerReady === false) sound('ready', mySet);
         lastPeerReady = st.peerReady;
       }
     }
     setText('c-peer-ready', peerMsg);
-    setClass('c-peer-ready', peerCls);
+    const pl = $('c-peer-linha');
+    if (pl.className !== peerCls) pl.className = peerCls;
+    $('c-outro').classList.toggle('caiu', !!mp.lost);
 
     // Last game of this room, if any (the next one swaps the colors).
-    const last = st && st.result && st.names ? resultLine(st) + ' · próxima: cores trocadas' : '';
-    setText('c-last', last ? 'última partida: ' + last : '');
+    const last = st && st.result && st.names && st.myColor ? lastGameLine(st) : '';
+    setText('c-last', last);
     toggle('c-last', !!last);
     fitLastLine(!!last);
 
-    // The CSS opening over the board area while there is no 3D yet (or the
-    // ceremony waits a moment for the chosen set).
+    // While there is no 3D yet (or the ceremony waits a moment for the chosen
+    // set): "preparando o tabuleiro…" over the board area. Not during the 2D
+    // arrival, which covers the screen anyway.
+    const cheg = !!(chegada && !chegada.out);
     let intro = '';
-    if (viewState === 'failed' || loadFailed) intro = '';
-    else if (!ns.ready || viewState !== 'ok') intro = 'conectado com ' + peerName + ' · preparando o tabuleiro 3D…';
-    else if (assembleWaiting()) intro = 'conectado com ' + peerName + ' · peças ' + pctOf(setStat(mySet)) + '%';
+    if (viewState === 'failed' || loadFailed || cheg) intro = '';
+    else if (!ns.ready || viewState !== 'ok') intro = 'preparando o tabuleiro';
+    else if (assembleWaiting()) intro = 'baixando as peças';
     toggle('c-intro', !!intro);
     if (intro) setText('c-intro-msg', intro);
-    document.body.classList.toggle('lobby-wait', !!intro);
+    document.body.classList.toggle('lobby-wait', !!intro || cheg);
+    lobbyCerSync();
 
     // The panel may change height (last-game line): keep the board between the bars.
-    // F4b: the top bar too (the EFEITO 3D chip takes 2 lines while reduced
+    // F4b: the top bar too (the Efeito 3D chip takes 2 lines while reduced
     // motion holds it off; without this the view kept the old top inset).
     const ph = Math.round($('c-panel').getBoundingClientRect().height);
     const th = $('c-top').offsetHeight;
     if (ph !== lobbyPanelH || th !== lobbyTopH) { lobbyPanelH = ph; lobbyTopH = th; setInsetsNow(); }
+  }
+
+  // "CLÁSSICO" -> "Clássico" (the registries' names are in capitals; the Palco has no caps lock).
+  function nice(name) {
+    const t = String(name || '');
+    return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+  }
+
+  // A carousel's line above the name: the label, or what is wrong / loading
+  // instead of it; the 2 px bar under the name while a download runs (pct, -1 = none).
+  const carBar = Object.create(null);
+  function carSub(id, sub, bad, warn, pct) {
+    setText(id + '-sub', sub);
+    setClass(id + '-sub', 'car-sub' + (bad ? ' bad' : warn ? ' warn' : ''));
+    const el = $(id);
+    el.classList.toggle('com-sub', !!sub);
+    el.classList.toggle('carregando', pct >= 0);
+    const v = pct >= 0 ? Math.max(0.04, pct / 100).toFixed(3) : '';
+    if (v && carBar[id] !== v) { carBar[id] = v; $(id + '-bar').style.transform = 'scaleX(' + v + ')'; }
+  }
+
+  // "Última: Ana venceu (xeque-mate) · agora você joga de pretas" (spec 3.5).
+  // Built here from st.result (names as typed, no capitals).
+  function lastGameLine(st) {
+    const r = st.result;
+    const peer = peerNameNow();
+    const why = (REASON_TEXT[r.reason] || r.reason || '').toLowerCase();
+    let who;
+    if (r.reason === 'abandoned') who = 'encerrada sem resultado';
+    else if (!r.winner) who = r.reason === 'agreement' ? 'empate combinado' : 'empate (' + why + ')';
+    else if (r.reason === 'resign') who = r.winner === st.myColor ? peer + ' desistiu' : 'você desistiu';
+    else who = (r.winner === st.myColor ? 'você venceu' : peer + ' venceu') + ' (' + why + ')';
+    return 'Última: ' + who + ' · agora você joga de ' + (other(st.myColor) === 'w' ? 'brancas' : 'pretas');
   }
 
   // F4b: the "última partida" line only where the board keeps its band
@@ -854,8 +1098,13 @@
   // An id this page doesn't list (a newer partner's set) is tried once.
   const LOAD_RETRY_MS = 10000;
   const loadErrAt = Object.create(null); // kind+id -> performance.now() of the last failure
+  // F5c: on the host's SALA the procedural Brinquedo is not built (one
+  // main-thread task of 0.2-0.7 s at CPU 4x, no download to hide): it is
+  // built when the SALA is left (initSala's screen hook). Downloads go on.
+  const salaDeferred = new Set();
   function loadFrom(reg, kind, id) {
     if (!reg || !id) return;
+    if (kind === 'set' && id === FALLBACK_SET && screen === 'sala') { salaDeferred.add(id); return; }
     const st = statOf(reg, id);
     if (st.state === 'ready' || st.state === 'loading') return;
     const errAt = loadErrAt[kind + id];
@@ -1037,7 +1286,7 @@
   function cycle(kind, dir) {
     const st = mst();
     if (kind === 'set') {
-      if (st && st.meReady) { flash('CANCELE O PRONTO PARA TROCAR AS PEÇAS'); return; }
+      if (st && st.meReady) { flash('Cancele o Pronto para trocar as peças'); return; }
       const list = pickable(listOf(SR(), FB_SETS));
       const i = Math.max(0, list.findIndex(x => x.id === mySet));
       mySet = list[(i + dir + list.length) % list.length].id;
@@ -1091,6 +1340,7 @@
     assembleFor = { mp, peer: mp.peer.id };
     assembleDue = where === 'conectado';
     assembleSince = performance.now();
+    if (assembleDue) chegadaStart(); // F5c: the 2D arrival, once per new partner
   }
 
   // The chosen set is still downloading and the ceremony waits for it a bit.
@@ -1105,12 +1355,15 @@
     const v = V();
     if (st && st.phase === 'playing') { assembleDue = false; return; }
     if (performance.now() - assembleSince > ASSEMBLY_LATE_MS) { assembleDue = false; log('cerimônia pulada (o 3D chegou tarde)'); return; }
+    // F5c: the 2D arrival hands over to the 3D (chegadaSai), not before.
+    if (chegada && !chegada.out) return;
     if (!v || viewState !== 'ok' || !lobbyShown || assembleWaiting()) return;
     if (typeof v.playAssembly !== 'function') { assembleDue = false; log('cerimônia: vista sem playAssembly'); return; }
-    // F4: no wait for view3d.prewarmAll() here. The view warms in idle time
-    // and, if the ceremony comes cold, warms only what it shows before its
-    // first frame; waiting for the whole prewarm (cap 1.5 s) made the two
-    // phones start up to ~2.8 s apart on the PC (F3 asks <= 2.5 s).
+    // F5c (spec 3.3): after the lobby's mount, the prewarm gets up to 2.5 s
+    // (warmGate), covered by the 2D arrival; the host no longer mounts or
+    // warms on the SALA. A ceremony still cold is covered by the view's own
+    // warmNow() (a pause before its first frame, not a jump).
+    if (performance.now() - assembleSince < CHEGADA_MAX_MS && !warmGateCheck()) return;
     assembleDue = false;
     syncLook(); // the sets that will assemble
     assembling = true;
@@ -1127,7 +1380,171 @@
       update();
     };
     p.then(() => done('fim'), (e) => { console.error(e); done('erro'); });
-    setTimeout(() => done('tempo esgotado'), ASSEMBLY_MS + 2500); // never stuck "assembling"
+    // never stuck "assembling" (+3 s: the stall time view3d may absorb, anim.js)
+    setTimeout(() => done('tempo esgotado'), ASSEMBLY_MS + 5500);
+  }
+
+  // F5c (spec 3.3): "3D ready" for the first ceremony = mounted, the lobby
+  // scene set, and the prewarm resolved or 2.5 s passed (whichever first).
+  // Asked once per pairing, right after the lobby's mount.
+  const WARM_GATE_MS = 2500;
+  let warmGate = null;   // { for, done, t0, how }
+  function warmGateCheck() {
+    if (!assembleFor) return true;
+    if (warmGate && warmGate.for === assembleFor) return warmGate.done;
+    const v = V();
+    if (!v || viewState !== 'ok' || !lobbyShown || screen !== 'conectado') return false;
+    const g = { for: assembleFor, done: false, t0: performance.now(), how: '' };
+    warmGate = g;
+    if (typeof v.prewarmAll !== 'function') { g.done = true; g.how = 'sem prewarmAll'; return true; }
+    const fin = (how) => {
+      if (g.done) return;
+      g.done = true;
+      g.how = how;
+      g.ms = Math.round(performance.now() - g.t0);
+      log('cerimônia: aquecimento ' + how + ' em ' + g.ms + ' ms');
+      soon();
+    };
+    let p;
+    try { p = Promise.resolve(v.prewarmAll()); } catch (e) { p = Promise.resolve(false); }
+    p.then((ok) => fin(ok ? 'pronto' : 'incompleto'), () => fin('erro'));
+    setTimeout(() => fin('no limite de 2,5 s'), WARM_GATE_MS);
+    return false;
+  }
+
+  // -- The 2D arrival (F5c, spec-palco 3.3) ---------------------------------------
+  // At the pairing (show('conectado') on welcome/hello, once per new partner)
+  // ONE set of classes goes on <body> (p2d-chegada + p2d-anf | p2d-conv) and
+  // everything else is animation-delay in css/sala.css: CSS animations of
+  // transform/opacity on HTML elements run on the compositor and keep going
+  // while the main thread is stuck in the 3D mount; a setTimeout would not.
+  // JS acts again only to hand over to the 3D (chegadaSai): at >= 3600 ms
+  // (host; guest 2900; reduced motion 900) once the 3D is ready, or at 6000
+  // ms whatever happens. A tap on the stage skips to the names (p2d-ff) and,
+  // with the 3D ready, hands over at once.
+  const CHEGADA_MAX_MS = 6000;
+  const P2D_CLASSES = ['p2d-chegada', 'p2d-anf', 'p2d-conv', 'p2d-sai', 'p2d-ff'];
+  let chegada = null;       // { t0, anf, rm, min, out, ff, outAt, why }
+  let chegadaLast = null;   // the last one (debug)
+  let dicaFor = null;       // the room that already had "Escolham as peças"
+  let chegadaHold = false;  // ?dev only (debug.chegadaHold): no hand-over while set
+
+  function chegadaStart() {
+    const mp = room();
+    if (!mp || !mp.peer) return;
+    const anf = mp.role === 'host';
+    const rm = reducedNow();
+    const b = document.body;
+    const peerSet = knownSet(mp.peer.set) ? mp.peer.set : DEFAULT_SET;
+    p2dFill(mp.name, mp.peer.name, mySet, peerSet);
+    $('p2d-outro-sub').textContent = anf ? 'chegou' : 'chamou você';
+    $('p2d-placar').classList.remove('tem');
+    b.classList.remove(...P2D_CLASSES, 'p2d-sala');
+    void $('palco2d').offsetWidth;   // restart
+    b.classList.add('p2d-chegada', anf ? 'p2d-anf' : 'p2d-conv', 'lobby-cer');
+    // The 3D under the 2D stage draws no frame (a frame's first use of each
+    // program is a synchronous compile, seconds under load): the view's idle
+    // prewarm compiles in the background meanwhile (warmGate waits for it).
+    const v = V();
+    if (v && typeof v.setVisible === 'function') v.setVisible(false);
+    const c = { t0: performance.now(), anf, rm, min: rm ? 900 : anf ? 3600 : 2900, out: false, ff: false, outAt: 0, why: '' };
+    chegada = c;
+    chegadaLast = c;
+    log('chegada 2D (' + (anf ? 'anfitrião' : 'convidado') + ', ' + (mp.peer.name || '?') + ')');
+    // Sounds: JS timers, so a late one (main thread busy) is dropped.
+    const at = (ms, name) => {
+      if (ms <= 0) { sound(name, mySet); return; }
+      setTimeout(() => { if (chegada === c && !c.out && !c.ff && performance.now() - c.t0 <= ms + 300) sound(name, mySet); }, ms);
+    };
+    if (anf) at(0, 'ready');
+    at(anf ? 300 : 0, 'assemble');
+    if (!rm) at(anf ? 1900 : 1200, 'land');
+    // The pair's score on this phone (asked now, shown from 2160 / 1460 ms if any).
+    const showAt = rm ? 900 : anf ? 2160 : 1460;
+    try {
+      headToHead([mp.name, mp.peer.name]).then((r) => {
+        const n = (x) => (Number(x) > 0 ? Math.floor(Number(x)) : 0);
+        if (chegada !== c || c.out || !r || !n(r.total)) return;
+        $('p2d-pl-eu').textContent = String(n(r.a));
+        $('p2d-pl-outro').textContent = String(n(r.b));
+        const el = $('p2d-placar');
+        el.style.animationDelay = Math.max(0, Math.round(showAt - (performance.now() - c.t0))) + 'ms';
+        el.classList.add('tem');
+      }, () => { /* no score: nothing shows */ });
+    } catch (e) { /* no history */ }
+    setTimeout(soon, c.min + 20);
+    setTimeout(soon, CHEGADA_MAX_MS + 20);
+  }
+
+  // The 3D can take over: mounted, the lobby scene set, warmed (or 2.5 s), the chosen set here.
+  function chegadaPronta() {
+    return viewState === 'ok' && !!V() && lobbyShown && warmGateCheck() && !assembleWaiting();
+  }
+
+  function chegadaTick() {
+    const c = chegada;
+    if (!c || c.out || screen !== 'conectado') return;
+    const el = performance.now() - c.t0;
+    if (viewState === 'ok' && lobbyShown) warmGateCheck();   // the prewarm starts right after the mount
+    if (chegadaHold) return;   // ?dev: screenshots of the arrival frozen on a frame
+    const failed = viewState === 'failed' || loadFailed;
+    if ((el >= c.min || c.ff) && chegadaPronta()) chegadaSai('3D pronto');
+    else if ((el >= c.min || c.ff) && failed) chegadaSai('3D falhou');
+    else if (el >= CHEGADA_MAX_MS) chegadaSai('limite de 6 s, sem 3D');
+  }
+
+  function chegadaSai(why) {
+    const c = chegada;
+    if (!c || c.out) return;
+    c.out = true;
+    c.outAt = performance.now();
+    c.why = why;
+    log('chegada: entrega ao 3D em ' + Math.round(c.outAt - c.t0) + ' ms (' + why + ')');
+    const v = V();
+    if (v && typeof v.setVisible === 'function' && screen === 'conectado') v.setVisible(true);
+    maybeAssemble();   // the 3D ceremony starts now (a cold scene warms before its first frame)
+    document.body.classList.add('p2d-sai');
+    setTimeout(() => chegadaFim(c), 560);
+  }
+
+  function chegadaFim(c) {
+    if (chegada !== c) return;
+    chegada = null;
+    document.body.classList.remove(...P2D_CLASSES);
+    if (screen === 'conectado') update();
+  }
+
+  function chegadaReset(why) {
+    if (chegada) log('chegada interrompida (' + why + ')');
+    chegada = null;
+    document.body.classList.remove(...P2D_CLASSES);
+  }
+
+  // A tap on the stage during the arrival: straight to the names (VS, still), and
+  // with the 3D ready, hand over now.
+  function chegadaSkip() {
+    const c = chegada;
+    if (!c || c.out || c.ff) return;
+    c.ff = true;
+    document.body.classList.add('p2d-ff');
+    log('chegada pulada por toque');
+    chegadaTick();
+  }
+
+  // Lobby bars hidden and without taps during the arrival and the 3D ceremony
+  // (spec 3.4). The first time in a room, "Escolham as peças" for 4 s once they show.
+  function lobbyCerSync() {
+    const b = document.body;
+    const cer = screen === 'conectado' && (!!chegada || assembling);
+    if (b.classList.contains('lobby-cer') === cer) return;
+    b.classList.toggle('lobby-cer', cer);
+    const mp = room();
+    if (!cer && mp && dicaFor !== mp && screen === 'conectado') {
+      dicaFor = mp;
+      const panel = $('c-panel');
+      panel.classList.add('dica');
+      setTimeout(() => panel.classList.remove('dica'), 5000);
+    }
   }
 
   // -- Sound and vibration (F3) ----------------------------------------------------
@@ -1201,8 +1618,11 @@
     return !!(ns.native && (ns.native.inApp || ns.native.available)) || typeof navigator.vibrate === 'function';
   }
 
+  // F5c: html.rm whenever motion is reduced, by the system OR by AJUSTES (the
+  // CSS of every package only writes html.rm rules). The view gets the AJUSTES
+  // override only (it reads the system setting itself).
   function applyPrefs() {
-    document.documentElement.classList.toggle('rm', prefs.rm === 'ligado');
+    document.documentElement.classList.toggle('rm', reducedNow());
     const v = V();
     if (!v) return;
     const notes = [];
@@ -1215,6 +1635,13 @@
       else notes.push('vista sem setReducedMotion');
     } catch (e) { console.error(e); }
     viewPrefsNote = notes.join(' · ');
+  }
+
+  // The system setting changed while the page is open (matchMedia 'change').
+  function onSystemMotion() {
+    applyPrefs();
+    log('movimento reduzido do sistema: ' + (systemReduced() ? 'ligado' : 'desligado'));
+    if (ajOpen) renderSettings();
   }
 
   function openSettings() {
@@ -1241,8 +1668,8 @@
     });
     toggle('aj-vib', canVibrate());
     setText('aj-rm-sub', prefs.rm === 'sistema'
-      ? 'no aparelho agora: ' + (systemReduced() ? 'ligado' : 'desligado')
-      : 'animações viram um deslize curto; sem pulos nem confete');
+      ? 'no celular agora: ' + (systemReduced() ? 'ligado' : 'desligado')
+      : 'sem pulos nem confete; tudo aparece devagar');
     setText('aj-ver', 'v' + ns.config.VERSION);
     renderDprRow();
   }
@@ -1267,7 +1694,7 @@
     const canReset = !!(v && typeof v.resetDpr === 'function');
     const info = dprInfo();
     const fixed = !!(info && info.mode === 'fixo');
-    setText('aj-dpr-mode', fixed ? 'FIXA' : 'AUTOMÁTICA');
+    setText('aj-dpr-mode', fixed ? 'fixa' : 'automática');
     const btn = $('aj-dpr-reset');
     if (btn.disabled !== !canReset) btn.disabled = !canReset;
     let sub = '';
@@ -1326,15 +1753,16 @@
   // The view (ns.view3d) only shows; the truth is ns.match.state.game. Every
   // repositioning without animation goes through setPos() (view3d.setPosition).
 
+  // F5c: sentence case (no caps lock in the interface).
   const REASON_TEXT = {
-    mate: 'XEQUE-MATE',
-    stalemate: 'AFOGAMENTO',
-    insufficient: 'MATERIAL INSUFICIENTE',
-    threefold: 'TRÊS REPETIÇÕES',
-    fifty: 'REGRA DOS 50 LANCES',
-    resign: 'DESISTÊNCIA',
-    agreement: 'EMPATE COMBINADO',
-    abandoned: 'SEM RESULTADO'
+    mate: 'xeque-mate',
+    stalemate: 'afogamento',
+    insufficient: 'material insuficiente',
+    threefold: 'três repetições',
+    fifty: 'regra dos 50 lances',
+    resign: 'desistência',
+    agreement: 'empate combinado',
+    abandoned: 'sem resultado'
   };
   const LOAD_TIMEOUT_MS = 12000; // no 'xadrez-ready' by then: "recarregue"
   const LOST_LEAVE_AFTER = 20;   // s before SAIR shows on the connection-lost overlay
@@ -1369,6 +1797,18 @@
   function other(c) { return c === 'w' ? 'b' : 'w'; }
   function colorName(c) { return c === 'w' ? 'BRANCAS' : 'PRETAS'; }
 
+  // F5c: a piece silhouette from the sprite at the top of <body> (index.html).
+  // setId 'brinquedo' -> the Brinquedo symbols; any other set (Latão in ?dev
+  // too) -> Clássico. type: 'k','q','r','b','n','p' or 'rei','dama',...
+  // cls: e.g. 'sil-claro' / 'sil-escuro' / 'sil-outro'. Returns markup.
+  const PIECE_PT = { k: 'rei', q: 'dama', r: 'torre', b: 'bispo', n: 'cavalo', p: 'peao' };
+  function pieceSvg(setId, type, cls) {
+    const t = PIECE_PT[String(type || '').toLowerCase()] || (Object.values(PIECE_PT).indexOf(type) >= 0 ? type : 'peao');
+    const set = setId === 'brinquedo' ? 'brinquedo' : 'classico';
+    return '<svg viewBox="0 0 100 100"' + (cls ? ' class="' + String(cls).replace(/[^\w -]/g, '') + '"' : '') +
+      ' aria-hidden="true"><use href="#p-' + set + '-' + t + '"/></svg>';
+  }
+
   function peerNameNow() {
     const st = mst();
     if (st && st.names && st.myColor) return st.names[other(st.myColor)] || '?';
@@ -1377,19 +1817,24 @@
   }
 
   // "VOCÊ VENCEU · xeque-mate" etc. (lobby line and end card).
+  // F5c: names as typed (no caps), no article, no gender.
   function winnerText(st) {
     const r = st.result;
     if (!r) return '';
-    if (r.reason === 'abandoned') return 'ENCERRADA SEM RESULTADO';
-    if (!r.winner) return 'EMPATE';
+    if (r.reason === 'abandoned') return 'Encerrada sem resultado';
+    if (!r.winner) return 'Empate';
     if (r.reason === 'resign') {
-      return r.winner === st.myColor ? peerNameNow().toUpperCase() + ' DESISTIU · VOCÊ VENCEU' : 'VOCÊ DESISTIU';
+      return r.winner === st.myColor ? peerNameNow() + ' desistiu · você venceu' : 'Você desistiu';
     }
-    return r.winner === st.myColor ? 'VOCÊ VENCEU' : peerNameNow().toUpperCase() + ' VENCEU';
+    return r.winner === st.myColor ? 'Você venceu' : peerNameNow() + ' venceu';
   }
 
+  // "Ana venceu (xeque-mate)" (the lobby's "Última" line reads it).
   function resultLine(st) {
-    return winnerText(st).toLowerCase() + ' (' + (REASON_TEXT[st.result.reason] || st.result.reason).toLowerCase() + ')';
+    const r = st.result;
+    if (r && (r.reason === 'resign' || r.reason === 'abandoned')) return winnerText(st);
+    if (r && r.reason === 'agreement') return 'Empate combinado';
+    return winnerText(st) + ' (' + (REASON_TEXT[r.reason] || r.reason) + ')';
   }
 
   // -- Loading the 3D (src/bridge.js) -----------------------------------------
@@ -1400,7 +1845,7 @@
     runPendingResume();
     if (viewState !== 'loading' || !ns.view3d) return;
     const v = ns.view3d;
-    v.setVisible(screen === 'jogo' || screen === 'conectado');
+    v.setVisible((screen === 'jogo' || screen === 'conectado') && !(chegada && !chegada.out)); // F5c: not under the 2D arrival
     v.onTap(onBoardTap);
     // F3: sounds/vibration at the instant of each animation event.
     if (typeof v.onFx === 'function') { try { v.onFx(onFx); } catch (e) { console.error(e); } }
@@ -1414,7 +1859,10 @@
     if (typeof v.onViewChange === 'function') v.onViewChange(onViewChange);
     applyPrefs(); // F4: AJUSTES (speed, reduced motion) before anything animates
     try { if (typeof v.getPreset === 'function' && PRESET_NAME[v.getPreset()]) viewPreset = v.getPreset(); } catch (e) { /* default */ }
-    mountAligned(() => v.mount($('board')).then(() => {
+    // F5c (spec 3.1): no 3D on the host's SALA: no prewarm there, and the
+    // mount waits until the screen leaves it (mountGated).
+    if (typeof v.setWarmHold === 'function') v.setWarmHold(screen === 'sala');
+    mountGated(() => v.mount($('board')).then(() => {
       viewState = 'ok';
       applyPrefs(); // again: a view may only take them once mounted
       log('vista 3D montada' + (viewPrefsNote ? ' (' + viewPrefsNote + ')' : ''));
@@ -1431,6 +1879,8 @@
     update();
   }
 
+  // F5c: the host's SALA no longer mounts at all (mountGated); this alignment
+  // now only covers the invite kept up on the game screen (invitingInGame).
   // F4c: the view's mount is one long main-thread task (WebGL context,
   // environment map, first fit: 1.3-2.1 s on the headless bench at CPU 4x,
   // when COMEÇAR came before the 3D had loaded). On the host's SALA in the
@@ -1452,12 +1902,47 @@
   }
   function mountAlignCheck() {
     if (!mountWait) return;
+    // F5c: held because the SALA was up. Once it isn't, the arrival's first
+    // frame goes to the screen (rAF, then a task after it) before the mount
+    // freezes the main thread; the arrival then runs on the compositor.
+    if (mountWait.sala) {
+      if (screen === 'sala') return;
+      const fn = mountWait.fn;
+      mountWait = null;
+      log('vista 3D: montagem liberada (' + screen + ')');
+      let went = false;
+      const go = () => {
+        if (went) return;
+        went = true;
+        setTimeout(() => {
+          // back on the SALA in the meantime (the guest left at once): hold it again
+          if (screen === 'sala') { mountWait = { fn, sala: true, since: performance.now() }; log('vista 3D: montagem adiada de novo (voltou à SALA)'); return; }
+          fn();
+        }, 0);
+      };
+      requestAnimationFrame(go);
+      setTimeout(go, 1000);   // a hidden page has no frames
+      return;
+    }
     const li = ns.native && ns.native.lastInvite;
     const fresh = !!(li && li.at && Date.now() - li.at < 150);
     if (nfcInviteUp() && !fresh && performance.now() - mountWait.since < MOUNT_ALIGN_MAX_MS) return;
     const fn = mountWait.fn;
     mountWait = null;
     setTimeout(fn, 0);   // after this tick: the setInvite it just sent is out
+  }
+
+  // F5c (spec 3.1): the mount is not allowed while screen === 'sala' (the 3D
+  // is not shown there, and its 2-5 s freeze dropped the NFC invite, TTL 3 s).
+  // It runs right after the SALA is left (mountAlignCheck). Elsewhere as
+  // before (mountAligned: the host's invite kept on the game screen).
+  function mountGated(fn) {
+    if (screen === 'sala') {
+      mountWait = { fn, sala: true, since: performance.now() };
+      log('vista 3D: montagem adiada até sair da SALA');
+      return;
+    }
+    mountAligned(fn);
   }
 
   // F2: the resume asked before chess.js loaded. Re-read the save (it may
@@ -1478,41 +1963,102 @@
     resumeGame(s);
   }
 
+  // F5c: a short sheet at the foot, "O 3D não carregou (motivo)." + Recarregar
+  // (the whole sheet reloads). Sentence case whatever the caller wrote.
   function showLoadError(text) {
-    $('load-err').textContent = text + ' · TOQUE PARA RECARREGAR';
+    let t = String(text || '').trim();
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    if (t && !/[.!?…]$/.test(t)) t += '.';
+    $('load-err-msg').textContent = t;
     toggle('load-err', true);
   }
 
   function onLoadError() {
     if (ns.ready) return;
     loadFailed = true;
-    showLoadError(ns.loadError ? 'o 3D não carregou (' + ns.loadError + ')' : 'o 3D não carregou: recarregue');
+    showLoadError(ns.loadError ? 'O 3D não carregou (' + ns.loadError + ').' : 'O 3D não carregou.');
     update();
   }
 
   // -- View helpers --------------------------------------------------------------
 
-  // Real heights of the bars, so the board fits between them.
+  // Real heights of the bars, so the board fits between them. F5c: one
+  // function per package (lobbyInsets: SALA+LOBBY, gameInsets: PARTIDA+FIM),
+  // each returning {top, bottom} in CSS px; setInsetsNow only dispatches.
+  function boardH() { return $('board').clientHeight || window.innerHeight; }
+
+  function lobbyInsets() {
+    // Layout boxes, not getBoundingClientRect: the panel slides in with a
+    // CSS transform (lpanel-in, 420 ms), and a measure taken mid-slide (at
+    // show() and +300 ms) framed the board ~140 px too low, with the
+    // player's own back rank hidden behind the panel until the next resize.
+    const t = $('c-top'), p = $('c-panel');
+    return { top: t.offsetTop + t.offsetHeight, bottom: boardH() - p.offsetTop };
+  }
+
+  function gameInsets() {
+    // F5c: the band between the two HUD blocks (the bottom one includes the
+    // last move), 8 px of air each side. Layout boxes (offsetTop: fixed
+    // elements, no transform): hugHud moves the blocks only visually, so the
+    // camera never chases them.
+    const t = $('g-top'), b = $('g-bottom');
+    return { top: t.offsetTop + t.offsetHeight + 8, bottom: boardH() - b.offsetTop + 8 };
+  }
+
+  // F5c (spec 4.6.3): the HUD hugs the board. With zoom 1, the PADRÃO view
+  // and no gesture, each block slides (translateY, 260 ms) towards the board
+  // until 16 px from it, only towards it, at most 140 px. Visible top = the far
+  // rank's centre − half a square − 1.15 × its width (the pieces' height);
+  // bottom = the near rank's centre + half a square + 8. Any other view: back
+  // to the edges.
+  const HUG_MAX = 140;
+  let hugTimer = null;
+  let hug = { top: 0, bottom: 0 };
+  let viewZoom = 1, viewCustom = false;
+  function hugSoon(ms) {
+    clearTimeout(hugTimer);
+    hugTimer = setTimeout(hugHud, ms == null ? 350 : ms);
+  }
+  function boardBox() {
+    const v = V();
+    const st = mst();
+    if (!v || typeof v.projectSquare !== 'function' || !st) return null;
+    const black = st.myColor === 'b';
+    const far = black ? '1' : '8', near = black ? '8' : '1';
+    const ps = (r) => ['a' + r, 'h' + r].map(sq => v.projectSquare(sq)).filter(Boolean);
+    const F = ps(far), N = ps(near);
+    if (F.length < 2 || N.length < 2) return null;
+    return {
+      top: Math.min(...F.map(p => p.y - p.h / 2 - 1.15 * p.w)),
+      bottom: Math.max(...N.map(p => p.y + p.h / 2 + 8)),
+      cy: (Math.min(...F.map(p => p.y)) + Math.max(...N.map(p => p.y))) / 2
+    };
+  }
+  function hugHud() {
+    let top = 0, bottom = 0;
+    const ok = screen === 'jogo' && viewState === 'ok' && !sheetOpen && !document.body.classList.contains('g-ended') &&
+      viewPreset === 'padrao' && viewZoom === 1 && !viewCustom && !(V() && V().isGesturing && V().isGesturing());
+    const box = ok ? boardBox() : null;
+    if (box) {
+      const t = $('g-top'), b = $('g-bottom');
+      const tBottom = t.offsetTop + t.offsetHeight;
+      top = Math.round(Math.max(0, Math.min(HUG_MAX, box.top - 16 - tBottom)));
+      // F5c: the gesture hint rides just above the bottom block: its height
+      // counts, or the hug would carry it onto the near rank.
+      const hintH = hintOn ? $('g-hint').offsetHeight + 12 : 0;
+      bottom = Math.round(Math.max(0, Math.min(HUG_MAX, b.offsetTop - hintH - (box.bottom + 16))));
+    }
+    if (top === hug.top && bottom === hug.bottom) return;
+    hug = { top, bottom };
+    $('g-top').style.transform = top ? 'translateY(' + top + 'px)' : '';
+    $('g-bottom').style.transform = bottom ? 'translateY(' + (-bottom) + 'px)' : '';
+  }
+
   function setInsetsNow() {
     const v = V();
     if (!v || (screen !== 'jogo' && screen !== 'conectado')) return;
-    const H = $('board').clientHeight || window.innerHeight;
-    const lobby = screen === 'conectado'; // F3: the lobby's bars
-    let top, bottom;
-    if (lobby) {
-      // Layout boxes, not getBoundingClientRect: the panel slides in with a
-      // CSS transform (lpanel-in, 420 ms), and a measure taken mid-slide (at
-      // show() and +300 ms) framed the board ~140 px too low, with the
-      // player's own back rank hidden behind the panel until the next resize.
-      const t = $('c-top'), p = $('c-panel');
-      top = t.offsetTop + t.offsetHeight;
-      bottom = H - p.offsetTop;
-    } else {
-      // F4: plus the captured-pieces strips (fixed height, even when empty).
-      top = $('g-top').getBoundingClientRect().bottom + ($('g-cap-peer').offsetHeight || 0);
-      bottom = H - $('g-bottom').getBoundingClientRect().top + ($('g-cap-me').offsetHeight || 0);
-    }
-    if (top > 0 && bottom > 0) v.setInsets({ top: Math.round(top), bottom: Math.round(bottom) });
+    const r = screen === 'conectado' ? lobbyInsets() : gameInsets();
+    if (r && r.top > 0 && r.bottom > 0) v.setInsets({ top: Math.round(r.top), bottom: Math.round(r.bottom) });
   }
 
   function pushHighlights() {
@@ -1565,7 +2111,7 @@
     void el.offsetWidth; // restart the CSS animation
     el.classList.add('on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('on'), 2600);
+    toastTimer = setTimeout(() => el.classList.remove('on'), 2200);
   }
 
   // -- Match events -> view ------------------------------------------------------
@@ -1589,6 +2135,7 @@
     closeDlg();
     if (assembling && V()) V().skipAnimation(); // F3: the game starts over the ceremony
     applyView();
+    fimReset(); // F5c: a new (or resumed) game, a new end (and the board back in place)
     if (resumingNow) {
       // match.resume(): the saved game is back, not a new one (no "VOCÊ
       // JOGA DE", no start pulse: the overlay says where we are).
@@ -1604,10 +2151,14 @@
     // White moves first: the turn pulse plays once the board is on screen.
     const st = mst();
     startPulseGid = e.myColor === 'w' && st ? st.gid : null;
-    if (screen === 'jogo') { toast('VOCÊ JOGA DE ' + colorName(e.myColor)); scheduleStartPulse(); }
-    else pendingStartToast = 'VOCÊ JOGA DE ' + colorName(e.myColor);
+    const t = 'Você joga de ' + corPt(e.myColor);
+    if (screen === 'jogo') { toast(t); scheduleStartPulse(); }
+    else pendingStartToast = t;
     update();
   }
+
+  // F5c: 'brancas' / 'pretas' (lowercase, the HUD and the sentences).
+  function corPt(c) { return c === 'w' ? 'brancas' : 'pretas'; }
 
   // -- Turn pulse (SUA VEZ on the board) ------------------------------------------
   // view3d.playTurnPulse(myColor): a wave of light over my pieces. Fired when
@@ -1652,7 +2203,7 @@
   // shows the current one (view3d.onViewChange).
 
   const PRESETS = ['padrao', 'cima', 'baixa'];
-  const PRESET_NAME = { padrao: 'PADRÃO', cima: 'DE CIMA', baixa: 'BAIXA' };
+  const PRESET_NAME = { padrao: 'Padrão', cima: 'De cima', baixa: 'Baixa' };
 
   function hasPresets() {
     const v = V();
@@ -1661,7 +2212,10 @@
 
   function onViewChange(s) {
     if (s && PRESET_NAME[s.preset]) viewPreset = s.preset;
-    if (screen === 'jogo') setText('g-view-name', PRESET_NAME[viewPreset]);
+    // F5c: what hugHud needs (zoom 1, the preset's own view).
+    if (s && typeof s.zoom === 'number') viewZoom = s.zoom;
+    if (s) viewCustom = !!s.custom;
+    if (screen === 'jogo') { setText('g-view-name', PRESET_NAME[viewPreset]); hugSoon(); }
   }
 
   function viewClick() {
@@ -1709,15 +2263,13 @@
   function showGestureHint() {
     if (screen !== 'jogo') return;
     const el = $('g-hint');
-    // Just above the bottom bar, whatever its height (safe area, two-line button).
-    const bar = $('g-bottom').getBoundingClientRect();
-    const H = window.innerHeight || document.documentElement.clientHeight;
-    if (bar.height) el.style.bottom = Math.round(H - bar.top + 12) + 'px';
+    // F5c: inside the bottom block, just above it (CSS): it follows hugHud.
     toggle('g-hint', true);
     el.classList.remove('on');
     void el.offsetWidth;
     el.classList.add('on');
     hintOn = true;
+    hugHud();
     clearTimeout(hintTimer);
     hintTimer = setTimeout(hideGestureHint, HINT_MS);
     log('dica de gestos mostrada');
@@ -1729,6 +2281,7 @@
     hintOn = false;
     $('g-hint').classList.remove('on');
     toggle('g-hint', false);
+    hugSoon(0);
   }
 
   function onMatchMove(e) {
@@ -1741,6 +2294,9 @@
     hl.check = st && st.game && st.game.inCheck() ? st.game.kingSquare(st.game.turn()) : null;
     pushHighlights();
     if (e.by === 'peer') buzz(30);
+    // My move got me out of the check: a check band still on screen would say
+    // "Xeque!" about a position that is gone.
+    if (e.by === 'me') xequeOff();
     // F3: check / mate, read now (the game may move on before the animation
     // lands). The king in check is the side to move after this move.
     const g = st && st.game;
@@ -1774,6 +2330,11 @@
         // pose (a mated king lies down, same as a skip during playMate) and
         // view3d fires only its 'check' / 'mate' event (sound + vibration),
         // so the end card comes at once and the board looks the same either way.
+        // F5c (Mesa, calm): the check band on the edge of the board, on the
+        // phone that got the check. Not when that move ends the game (mate, or
+        // a perpetual check that makes the threefold / fifty-move draw): the
+        // end card takes over.
+        if (kingSq && !res && gen === posGen && st && info.color !== st.myColor) xequeCutIn();
         if (kingSq && gen === posGen) {
           const p = playKing(mate, kingSq, info.color); // counts in `animating` itself
           if (skipAt >= t0) { try { v.skipAnimation(); } catch (err) { console.error(err); } }
@@ -1846,8 +2407,109 @@
   }
 
   function onOfferAnswer(e) {
-    toast(e.ok ? 'EMPATE ACEITO' : peerNameNow().toUpperCase() + ' RECUSOU O EMPATE');
+    toast(e.ok ? 'Empate aceito' : 'Empate recusado: o jogo segue');
     update();
+  }
+
+  // -- F5c: check band, turn beam, tap ring ------------------------------------------
+
+  // The check, calm (direção Mesa, at Tiago's request; it replaced the Palco
+  // cut-in): a narrow --xeque band, "Xeque!" + the piece that gives it ("cavalo
+  // em c2"), slides in against the edge of the board on my side (the projected
+  // near rank, same measure as hugHud), holds 1,2 s and settles into the state
+  // text below. 1900 ms of CSS (transform/opacity), no shake, no flash, never
+  // takes the touch, not rendered at rest. "Rápida" or reduced motion: no band
+  // (the red edge and "sua vez · saia do xeque" still say it). The class keeps
+  // its old name (s-cutin): test hooks and benches wait for it.
+  const XF_H = 52;          // .g-xfaixa height (css/partida.css)
+  const XF_MS = 1900;
+  let cutTimer = null;
+
+  // "cavalo em c2" (the piece(s) giving check, the moved one first); '' when
+  // the position has no check (test hook) or the rules can't say.
+  function xequeQuem(st) {
+    const g = st && st.game;
+    if (!g || typeof ns.Chess !== 'function') return '';
+    try {
+      if (!g.inCheck()) return '';
+      const ch = new ns.Chess(g.fen());
+      const by = other(g.turn());
+      const sqs = typeof ch.attackers === 'function' ? (ch.attackers(g.kingSquare(g.turn()), by) || []).slice() : [];
+      const info = lastMoveInfo(st);
+      const first = info ? (info.castle && sqs.indexOf(info.castle.rookTo) >= 0 ? info.castle.rookTo : info.to) : null;
+      sqs.sort((a, b) => (b === first) - (a === first));
+      return sqs.map((sq) => {
+        const p = ch.get(sq);
+        return p && NOME_PECA[p.type] ? NOME_PECA[p.type] + ' em ' + sq : null;
+      }).filter(Boolean).join(' e ');
+    } catch (e) { return ''; }
+  }
+
+  // Top of the band. It touches the board's near edge from below (6 px over
+  // the squares' edge = the frame), so it never hides my own back rank: the
+  // king in check is there. With room before my HUD (4 px of air) it sits in
+  // that gap; without it (HUD hugging at 16 px: small phones) it covers my
+  // name row and ends right above "sua vez · saia do xeque", where it
+  // settles. Never above the top block. No projection (no view): above my HUD.
+  function xequeTop() {
+    const hudTop = $('g-bottom').getBoundingClientRect().top;
+    const stateTop = $('g-turn-text').getBoundingClientRect().top;
+    const topMin = $('g-top').getBoundingClientRect().bottom + 4;
+    let box = null;
+    try { box = boardBox(); } catch (e) { box = null; }
+    let top;
+    if (!box) top = hudTop - 8 - XF_H;
+    else {
+      top = box.bottom - 8 - 6;
+      if (top + XF_H > hudTop - 4) top = stateTop - 2 - XF_H;
+    }
+    top = Math.max(top, topMin);
+    return Math.round(Math.min(top, window.innerHeight - XF_H));
+  }
+
+  function xequeCutIn() {
+    if (screen !== 'jogo' || reducedNow() || prefs.anim === 'rapida') return;
+    const el = $('s-jogo');
+    const fx = $('g-xfaixa');
+    el.classList.remove('s-cutin');
+    setText('g-xquem', xequeQuem(mst()));
+    fx.style.top = xequeTop() + 'px';
+    void el.offsetWidth; // restart the CSS animation
+    el.classList.add('s-cutin');
+    clearTimeout(cutTimer);
+    cutTimer = setTimeout(() => el.classList.remove('s-cutin'), XF_MS + 50);
+  }
+
+  function xequeOff() {
+    clearTimeout(cutTimer);
+    $('s-jogo').classList.remove('s-cutin');
+  }
+
+  let beamKey = '';
+  // Once per change of turn: amber rises (I just played), ice comes down (it's me now).
+  function turnBeam(st, playing) {
+    const g = st.game;
+    const key = (st.gid || '') + ':' + g.ply();
+    if (key === beamKey) return;
+    const first = !beamKey || beamKey.split(':')[0] !== String(st.gid || '');
+    beamKey = key;
+    if (first || !playing || reducedNow() || g.ply() === 0) return;
+    const el = $('g-beams');
+    el.classList.remove('sobe', 'desce');
+    void el.offsetWidth;
+    el.classList.add(g.turn() === st.myColor ? 'desce' : 'sobe');
+  }
+
+  // A 64 px ring where my finger touched the board (520 ms).
+  function tapRing(e) {
+    if (screen !== 'jogo' || !e.isPrimary || reducedNow() || promo || sheetOpen || dlgOpen() || histOpen || ajOpen) return;
+    if (document.body.classList.contains('g-ended') && !fimVer) return;
+    const d = document.createElement('div');
+    d.className = 'g-tap';
+    d.style.left = Math.round(e.clientX) + 'px';
+    d.style.top = Math.round(e.clientY) + 'px';
+    $('s-jogo').appendChild(d);
+    setTimeout(() => d.remove(), 620);
   }
 
   // -- Taps on the board -------------------------------------------------------------
@@ -2081,7 +2743,7 @@
     const info = ns.match.play(uci);
     if (!info) {
       log('lance não aceito: ' + uci);
-      toast('LANCE NÃO ACEITO');
+      toast('Lance não aceito');
       clearSel();
     }
     return info;
@@ -2089,6 +2751,12 @@
 
   function openPromo(from, to) {
     promo = { from, to };
+    // F5c: the pieces in my set (silhouettes from the sprite).
+    const st = mst();
+    const my = st && st.myColor;
+    const set = (st && st.sets && st.sets[my]) || setOfColor(my);
+    const cls = my === 'b' ? 'sil-escuro' : 'sil-claro';
+    document.querySelectorAll('#g-promo .p-sil').forEach((el) => { el.innerHTML = pieceSvg(set, el.dataset.t, cls); });
     update();
   }
 
@@ -2101,21 +2769,27 @@
     if (!promo) return;
     const uci = promo.from + promo.to + p;
     promo = null;
+    const st = mst();
+    if (st && st.myColor) sound('ui', setOfColor(st.myColor));
     doPlay(uci);
     update();
   }
 
   // -- Menu ⋯ and dialogs -----------------------------------------------------------
 
-  function openSheet() { sheetOpen = true; update(); }
+  function openSheet() { sheetOpen = true; hideGestureHint(); update(); }
   function closeSheet() { sheetOpen = false; update(); }
 
   function dlgOpen() { return !$('dlg').classList.contains('hidden'); }
 
+  // F5c: a short sheet. {title, msg, yes, onYes, perigo}: perigo (default
+  // true: every confirmation today has no way back) draws the action in red
+  // outline; perigo: false draws it as the amber primary.
   function askConfirm(o) {
     $('dlg-title').textContent = o.title;
     $('dlg-msg').textContent = o.msg || '';
     $('dlg-yes').textContent = o.yes || 'OK';
+    $('dlg-yes').className = o.perigo === false ? 'btn1' : 'btn-perigo';
     dlgYes = o.onYes || null;
     toggle('dlg', true);
   }
@@ -2138,9 +2812,9 @@
     if (!st) return;
     if (st.phase === 'ended') { ns.match.backToRoom(); update(); return; }
     askConfirm({
-      title: 'SAIR DA PARTIDA?',
-      msg: 'conta como desistência: ' + peerNameNow() + ' vence. Vocês continuam na sala.',
-      yes: 'DESISTIR E SAIR',
+      title: 'Sair da partida?',
+      msg: 'Conta como desistência: ' + peerNameNow() + ' vence. Vocês continuam na sala.',
+      yes: 'Desistir e sair',
       onYes() {
         ns.match.resign();
         ns.match.backToRoom();
@@ -2152,17 +2826,18 @@
 
   function resignAsk() {
     askConfirm({
-      title: 'DESISTIR?',
+      title: 'Desistir?',
       msg: peerNameNow() + ' vence a partida.',
-      yes: 'DESISTIR',
+      yes: 'Desistir',
       onYes() { if (ns.match.resign()) log('DESISTIR'); update(); }
     });
   }
 
   function offerDrawClick() {
     sheetOpen = false;
-    if (ns.match.offerDraw()) { log('empate oferecido'); toast('EMPATE OFERECIDO'); }
-    else toast('O EMPATE SÓ PODE SER OFERECIDO LOGO DEPOIS DO SEU LANCE (UMA VEZ)');
+    // F5c: the state says it (HUD + this sheet), no toast on success.
+    if (ns.match.offerDraw()) log('empate oferecido');
+    else toast('Só dá para propor empate logo depois do seu lance');
     update();
   }
 
@@ -2180,9 +2855,9 @@
     log('EFEITO 3D → ' + now.status + ' (permissão ' + now.permission + ')' +
       (now.blocked ? ' · bloqueado: ' + now.blocked : '') + (screen === 'conectado' ? ' [lobby]' : ''));
     sheetOpen = false;
-    if (now.listening && now.blocked === 'reduced') notice('MOVIMENTO REDUZIDO: EFEITO 3D DESLIGADO');
-    else if (now.listening) notice('EFEITO 3D LIGADO');
-    else if (now.status === 'desligado') notice('EFEITO 3D DESLIGADO');
+    if (now.listening && now.blocked === 'reduced') notice('Movimento reduzido: efeito 3D desligado');
+    else if (now.listening) notice('Efeito 3D ligado');
+    else if (now.status === 'desligado') notice('Efeito 3D desligado');
     update();
   }
 
@@ -2200,17 +2875,18 @@
     } catch (e) { return null; }
   }
 
+  // F5c: the support line under "Efeito 3D" in the ⋯ sheet (the switch shows on/off).
   function tiltLabel(s) {
-    if (!s) return 'EFEITO 3D';
+    if (!s) return 'indisponível agora';
     // F4b: reduced motion holds the parallax off (tilt.js getState().blocked).
-    if (s.blocked === 'reduced') return 'EFEITO 3D: DESLIGADO (MOVIMENTO REDUZIDO)';
-    if (s.listening) return s.status === 'sem sensor' ? 'EFEITO 3D: SEM SENSOR (DESLIGAR)' : 'EFEITO 3D: LIGADO';
+    if (s.blocked === 'reduced') return 'desligado pelo movimento reduzido';
+    if (s.listening) return s.status === 'sem sensor' ? 'o giroscópio não mandou dados' : 'o tabuleiro segue o celular';
     switch (s.status) {
-      case 'pedindo permissão': return 'EFEITO 3D: PEDINDO PERMISSÃO…';
-      case 'negado': return 'EFEITO 3D: NEGADO (TENTAR DE NOVO)';
-      case 'sem API': return 'EFEITO 3D: SEM GIROSCÓPIO';
-      case 'erro na permissão': return 'EFEITO 3D: ERRO (TENTAR DE NOVO)';
-      default: return 'EFEITO 3D: DESLIGADO';
+      case 'pedindo permissão': return 'pedindo permissão…';
+      case 'negado': return 'o iPhone negou: feche e abra o Safari';
+      case 'sem API': return 'sem giroscópio neste navegador';
+      case 'erro na permissão': return 'não deu para pedir: toque de novo';
+      default: return 'desligado';
     }
   }
 
@@ -2220,28 +2896,28 @@
     const prev = lastTiltStatus;
     lastTiltStatus = s.status;
     if (prev === null) return;
-    if (s.status === 'negado') notice('EFEITO 3D NEGADO: NO IPHONE, FECHE E ABRA O SAFARI PARA PEDIR DE NOVO');
-    else if (s.status === 'sem sensor') notice('O GIROSCÓPIO NÃO MANDOU DADOS');
-    else if (s.status === 'erro na permissão') notice('ERRO AO PEDIR O GIROSCÓPIO');
-    else if (s.status === 'sem API') notice('ESTE NAVEGADOR NÃO TEM GIROSCÓPIO');
+    if (s.status === 'negado') notice('O iPhone negou o giroscópio: feche e abra o Safari para pedir de novo');
+    else if (s.status === 'sem sensor') notice('O giroscópio não mandou dados');
+    else if (s.status === 'erro na permissão') notice('Não deu para pedir o giroscópio');
+    else if (s.status === 'sem API') notice('Este navegador não tem giroscópio');
     // F4b: the outcomes that only come after the click (the permission
     // prompt answered; reduced motion holding it off).
-    else if (s.status === 'movimento reduzido') notice('MOVIMENTO REDUZIDO: EFEITO 3D DESLIGADO');
-    else if (prev === 'pedindo permissão' && s.listening) notice('EFEITO 3D LIGADO');
+    else if (s.status === 'movimento reduzido') notice('Movimento reduzido: efeito 3D desligado');
+    else if (prev === 'pedindo permissão' && s.listening) notice('Efeito 3D ligado');
   }
 
-  // F4b: the lobby chip (Jornada 4): "EFEITO 3D: LIGADO / DESLIGADO", and
-  // "DESLIGADO (movimento reduzido)" while reduced motion holds it off.
+  // F4b/F5c: the lobby chip "Efeito 3D" with a switch; under it, in t13, what
+  // holds it off or what it is waiting for (the switch shows on / off).
   function chipText(s) {
-    if (!s) return ['EFEITO 3D', ''];
-    if (s.blocked === 'reduced') return ['EFEITO 3D: DESLIGADO', '(movimento reduzido)'];
-    if (s.listening) return [s.status === 'sem sensor' ? 'EFEITO 3D: SEM SENSOR' : 'EFEITO 3D: LIGADO', ''];
+    if (!s) return ['Efeito 3D', ''];
+    if (s.blocked === 'reduced') return ['Efeito 3D', 'movimento reduzido'];
+    if (s.listening) return ['Efeito 3D', s.status === 'sem sensor' ? 'sem sensor' : ''];
     switch (s.status) {
-      case 'pedindo permissão': return ['EFEITO 3D: PEDINDO…', ''];
-      case 'negado': return ['EFEITO 3D: NEGADO', ''];
-      case 'sem API': return ['EFEITO 3D: SEM GIROSCÓPIO', ''];
-      case 'erro na permissão': return ['EFEITO 3D: ERRO', ''];
-      default: return ['EFEITO 3D: DESLIGADO', ''];
+      case 'pedindo permissão': return ['Efeito 3D', 'pedindo…'];
+      case 'negado': return ['Efeito 3D', 'o iPhone negou'];
+      case 'sem API': return ['Efeito 3D', 'sem giroscópio'];
+      case 'erro na permissão': return ['Efeito 3D', 'erro na permissão'];
+      default: return ['Efeito 3D', ''];
     }
   }
 
@@ -2251,7 +2927,7 @@
     setText('c-tilt-s', sub);
     toggle('c-tilt-s', !!sub);
     const on = !!(s && s.listening && !s.blocked && s.status !== 'sem sensor');
-    setClass('c-tilt', 'chip' + (on ? ' on' : s && (s.blocked || s.status === 'negado' || s.status === 'sem sensor') ? ' warn' : ''));
+    setClass('c-tilt', 'chip l-tilt' + (on ? ' on' : s && (s.blocked || s.status === 'negado' || s.status === 'sem sensor') ? ' warn' : ''));
     const btn = $('c-tilt');
     if (btn.disabled !== !s) btn.disabled = !s;
     // Pressed = what the chip shows (a choice held off by reduced motion
@@ -2262,6 +2938,11 @@
 
   // -- JOGO screen refresh ------------------------------------------------------------
 
+  // F5c (Palco): no bars. Two blocks of text over the board, the turn as a
+  // light on the edge (amber = me at the bottom, ice = the other at the top,
+  // red when I am in check), the other's network state in their own line,
+  // the last move as a sentence. Every write goes through setText/setClass/
+  // toggle (only on change): this runs on every tick.
   function updateJogo(mp, net, st) {
     if (pendingStartToast) { toast(pendingStartToast); pendingStartToast = null; }
     const g = st && st.game;
@@ -2272,58 +2953,121 @@
     const pName = names[peer] || '?';
 
     setText('g-peer', pName);
-    setText('g-peer-color', colorName(peer));
+    setText('g-peer-color', corPt(peer));
     setText('g-me', names[my] || mp.name || '?');
-    setText('g-me-color', colorName(my) + ' · VOCÊ');
+    setText('g-me-color', corPt(my));
     updateCaptures(st);
 
-    // Connection dot.
     const sil = net.peerSilence();
-    const gone = !mp.peer || mp.peerLeft || mp.displaced;
-    let dot = 'dot';
-    if (gone || mp.lost) dot = 'dot bad';
-    else if (net.status !== 'joined' || sil > 4) dot = 'dot warn';
-    setClass('g-dot', dot);
-
-    // Turn strip.
     const playing = st.phase === 'playing' && !st.result;
+    const ended = st.phase === 'ended' && !!st.result;
     if (st.pending) { if (!pendingSince) pendingSince = performance.now(); } else pendingSince = 0;
     const late = pendingSince && performance.now() - pendingSince > PENDING_SHOW_AFTER;
-    let turn, turnCls = 'turn';
-    if (!playing) turn = 'FIM DE PARTIDA';
-    else if (g.turn() === my) {
-      turn = g.inCheck() ? 'SUA VEZ · XEQUE!' : 'SUA VEZ';
-      turnCls = g.inCheck() ? 'turn mine check' : 'turn mine';
-    } else turn = 'vez de ' + pName + (late ? ' · enviando…' : '');
-    setText('g-turn-text', turn);
-    setClass('g-turn', turnCls);
+    const myTurn = playing && g.turn() === my;
+    const check = playing && g.inCheck();
 
-    // VISÃO: only with a view that has presets.
+    // Connection lost during the game: never over the board. A pill under the
+    // top block ("Ana caiu da rede…"), the other's line goes dashed, the board
+    // dims (opacity); SAIR only later, ENCERRAR SEM RESULTADO after 10 min.
+    // F2: while a resume waits for the partner, the same pill says "voltando
+    // à partida com Ana…"; the host also has the room's QR again (and keeps
+    // the NFC invite alive). Guest whose host left / another phone took the
+    // seat: a short sheet with the decision.
+    let lt = '', lm = '', leaveNow = false, invite = false, dropped = false;
+    if (st.phase === 'playing') {
+      const peerBack = !!(mp.peer && !mp.peerLeft && !mp.lost && !mp.displaced && net.status === 'joined');
+      if (resumeWait && peerBack) resumeWait = null; // 'resumed' may come a bit later (or never, old match.js)
+      const host = mp.role === 'host';
+      const serverDown = net.status !== 'joined';
+      if (mp.displaced) {
+        lt = 'Outro celular entrou no seu lugar';
+        lm = 'Alguém abriu o convite desta sala em outro aparelho.';
+        leaveNow = true;
+      } else if (resumeWait) {
+        const rn = resumeWait.name;
+        lt = 'voltando à partida com ' + rn + '…';
+        if (mp.error === 'supabase') lm = 'Supabase não configurado: preencha src/config.js';
+        else if (mp.error === 'version') lm = 'versão diferente da do outro celular: recarreguem a página nos dois';
+        else if (serverDown) lm = 'conectando ao servidor…';
+        else if (host) lm = 'esperando ' + rn + ' voltar';
+        else if (mp.full) lm = 'a sala está com outro aparelho: tentando de novo…';
+        else lm = 'chamando ' + rn + '… o jogo precisa estar aberto no outro celular';
+        invite = host;
+        dropped = true;
+      } else if (mp.role === 'guest' && mp.peerLeft) {
+        lt = pName + ' saiu da sala';
+        lm = 'O jogo foi fechado no outro celular. Se ' + pName + ' voltar, a partida continua.';
+        leaveNow = true;
+      } else if (!mp.peer || mp.peerLeft) {
+        lt = pName + ' caiu da rede…';
+        lm = 'esperando voltar';
+        invite = host;
+        dropped = true;
+      } else if (mp.lost) {
+        lt = serverDown ? 'conectando ao servidor…' : pName + ' caiu da rede…';
+        lm = serverDown ? 'sem conexão com o servidor: reconectando' : 'sem resposta há ' + (sil === Infinity ? '?' : durText(sil));
+        invite = host && !serverDown;
+        dropped = true;
+      }
+    }
+    if (lt && !lostSince) lostSince = performance.now();
+    if (!lt) lostSince = 0;
+    lostShown = !!lt;
+    invitingInGame = !!lt && invite;
+
+    // Turn light (classes on #s-jogo: t-me / t-other / s-xeque; off at the end
+    // and while the connection is lost).
+    setClass('s-jogo', playing && !lt ? (myTurn ? (check ? 't-me s-xeque' : 't-me') : 't-other') : '');
+    $('s-jogo').classList.toggle('g-caiu', dropped);
+    turnBeam(st, playing);
+
+    // My line (bottom) and the other's (top).
+    let me = '', meCls = '';
+    if (!playing) me = ended && fimVer ? 'fim de partida' : '';
+    else if (myTurn) { me = check ? 'sua vez · saia do xeque' : 'sua vez'; meCls = check ? 'xeque ponto' : 'voce ponto'; }
+    else if (late) me = 'enviando…';
+    setText('g-turn-text', me);
+    setClass('g-turn-text', meCls);
+    let pn = '', pnCls = '';
+    if (!playing) pn = ended && fimVer ? 'fim de partida' : '';
+    else if (dropped) { pn = 'caiu da rede…'; pnCls = 'caiu ponto'; }
+    else if (net.status !== 'joined' || sil > 4) pn = 'conexão fraca…';
+    else if (st.drawOffer && st.drawOffer.from === 'peer') { pn = 'propôs empate'; pnCls = 'outro ponto'; }
+    else if (!myTurn && check) { pn = 'está em xeque'; pnCls = 'xeque ponto'; }
+    else if (st.drawOffer && st.drawOffer.from === 'me') { pn = 'decide sobre o empate…'; pnCls = 'outro ponto'; }
+    else if (!myTurn) { pn = 'está pensando…'; pnCls = 'outro ponto'; }
+    setText('g-peer-note', pn);
+    setClass('g-peer-note', pnCls);
+
+    // The last move, from the state (also right after a resume or a sync). A
+    // mate is the end's business, except while looking at the board after it.
+    const mated = st.result && st.result.reason === 'mate';
+    showLast(mated && !fimVer ? '' : lastMoveHtml(st));
+
+    // VISÃO (a row of the ⋯ sheet): only with a view that has presets.
     toggle('g-view', hasPresets());
     setText('g-view-name', PRESET_NAME[viewPreset]);
 
-    let note = '';
-    if (playing && st.drawOffer && st.drawOffer.from === 'me') note = 'empate oferecido…';
-    else if (playing && g.inCheck() && g.turn() === peer) note = 'XEQUE!';
-    setText('g-peer-note', note);
-
-    // Menu ⋯
+    // Menu ⋯ (a short sheet; the board steps back while it is open).
     const tiltState = tiltNow();
     watchTilt(tiltState);
     toggle('g-sheet', sheetOpen);
+    document.body.classList.toggle('g-menu-on', sheetOpen);
     if (sheetOpen) {
       const canOffer = playing && ns.match.canOfferDraw();
       $('m-draw').disabled = !canOffer;
       $('m-resign').disabled = !playing;
       $('m-tilt').disabled = !tiltState;
-      setText('m-tilt', tiltLabel(tiltState));
-      // F4b: not while reduced motion holds the effect off (the label says
-      // DESLIGADO; recentring would do nothing and the sheet got taller).
+      setText('m-tilt-sub', tiltLabel(tiltState));
+      setPressed('m-tilt', !!(tiltState && tiltState.listening && !tiltState.blocked));
+      // F4b: not while reduced motion holds the effect off.
       toggle('m-recal', !!(tiltState && tiltState.listening && !tiltState.blocked));
-      setText('m-leave', playing ? 'SAIR DA PARTIDA' : 'VOLTAR À SALA');
-      setText('m-note', !playing ? '' : st.drawOffer && st.drawOffer.from === 'me'
-        ? 'empate oferecido: esperando ' + pName
-        : canOffer ? '' : 'empate: uma oferta por lance, logo depois do seu');
+      setPressed('m-som', !(ns.audio && ns.audio.muted));
+      setText('m-leave', playing ? 'Sair da partida' : 'Voltar à sala');
+      setText('m-note', !playing ? 'a partida acabou' : st.drawOffer && st.drawOffer.from === 'me'
+        ? 'proposta enviada: esperando ' + pName
+        : canOffer ? pName + ' decide' : 'só logo depois do seu lance, uma vez por lance');
+      setText('m-resign-sub', playing ? 'a vitória vai para ' + pName : 'a partida acabou');
     }
 
     // Promotion picker: only while it is still my move.
@@ -2333,84 +3077,381 @@
     // Draw offer from the opponent.
     const offer = playing && st.drawOffer && st.drawOffer.from === 'peer';
     toggle('g-offer', !!offer);
-    if (offer) {
-      setText('o-title', pName.toUpperCase() + ' OFERECE EMPATE');
-      setText('o-msg', 'aceitar termina a partida empatada; recusar segue o jogo');
+    if (offer) setText('o-title', pName + ' propõe empate');
+
+    // The end, after the last move landed (the mated king lay down first).
+    const endUp = ended && animating === 0;
+    document.body.classList.toggle('g-ended', endUp);
+    if (!endUp && fimVer) fimVer = false;
+    toggle('g-end', endUp && !fimVer);
+    toggle('g-verres', endUp && fimVer);
+    document.body.classList.toggle('fim-ver', endUp && fimVer);
+    if (endUp) {
+      if (fimGid !== st.gid) fimStart(st);
+      if (endScoreGid !== st.gid) { endScoreGid = st.gid; endScoreSoon(0); }
+      // "Ana quer revanche": the other's PRONTO after this game (the
+      // protocol already carries it: match.js peerReady, counted by the host
+      // only with this game's id).
+      setText('e-quer-t', pName + ' quer revanche');
+      document.body.classList.toggle('fim-quer', !!st.peerReady && st.result.reason !== 'abandoned');
     }
 
-    // End card, after the last move landed.
-    const ended = st.phase === 'ended' && !!st.result;
-    toggle('g-end', ended && animating === 0);
-    // F4c: the end card sits over the bottom bar; the bar's text used to show
-    // under its lower edge (styles.css hides the bar meanwhile).
-    document.body.classList.toggle('g-ended', ended && animating === 0);
-    if (ended) {
-      setText('e-title', REASON_TEXT[st.result.reason] || st.result.reason);
-      setText('e-msg', winnerText(st));
-      if (endScoreGid !== st.gid) { endScoreGid = st.gid; toggle('e-score', false); endScoreSoon(0); }
-      setClass('e-msg', 'status ' + (!st.result.winner ? 'warn' : st.result.winner === my ? 'ok' : 'bad'));
-    }
-
-    // Connection lost during the game: board dimmed behind, SAIR only later,
-    // ENCERRAR SEM RESULTADO after 10 min. F2: while a resume waits for the
-    // partner, the same overlay says "VOLTANDO À PARTIDA COM <nome>…"; the
-    // host also shows the room's QR again (and keeps the NFC invite alive).
-    let lt = '', lm = '', leaveNow = false, waiting = false, invite = false;
-    if (st.phase === 'playing') {
-      const peerBack = !!(mp.peer && !mp.peerLeft && !mp.lost && !mp.displaced && net.status === 'joined');
-      if (resumeWait && peerBack) resumeWait = null; // 'resumed' may come a bit later (or never, old match.js)
-      const host = mp.role === 'host';
-      const serverDown = net.status !== 'joined';
-      if (mp.displaced) {
-        lt = 'OUTRO APARELHO ENTROU';
-        lm = 'alguém ocupou o seu lugar nesta sala';
-        leaveNow = true;
-      } else if (resumeWait) {
-        const rn = resumeWait.name;
-        waiting = true;
-        lt = 'VOLTANDO À PARTIDA COM ' + rn.toUpperCase() + '…';
-        if (mp.error === 'supabase') lm = 'SUPABASE NÃO CONFIGURADO — preencha src/config.js';
-        else if (mp.error === 'version') lm = 'versão diferente da do outro celular: recarreguem a página nos dois';
-        else if (serverDown) lm = 'conectando ao servidor…';
-        else if (host) lm = 'esperando ' + rn + ' voltar · se a página dele fechou, encostem os celulares ou ele lê o QR';
-        else if (mp.full) lm = 'a sala está com outro aparelho: tentando de novo…';
-        else lm = 'chamando ' + rn + '… o jogo dele precisa estar aberto';
-        invite = host;
-      } else if (mp.role === 'guest' && mp.peerLeft) {
-        lt = pName.toUpperCase() + ' SAIU';
-        lm = 'o jogo foi fechado no outro celular · se ' + pName + ' voltar, a partida continua';
-        leaveNow = true;
-      } else if (!mp.peer || mp.peerLeft) {
-        lt = 'CONEXÃO PERDIDA';
-        lm = pName + ' saiu da página · esperando voltar…';
-        invite = host;
-      } else if (mp.lost) {
-        lt = 'CONEXÃO PERDIDA';
-        lm = serverDown
-          ? 'sem conexão com o servidor: reconectando… · esperando ' + pName
-          : 'esperando ' + pName + ' · sem resposta há ' + (sil === Infinity ? '?' : durText(sil));
-        invite = host && !serverDown;
-      }
-    }
-    if (lt && !lostSince) lostSince = performance.now();
-    if (!lt) lostSince = 0;
-    lostShown = !!lt;
-    invitingInGame = !!lt && invite;
+    // Connection, on screen.
     toggle('g-lost', !!lt);
-    $('g-lost').classList.toggle('resuming', waiting);
+    setClass('g-lost', leaveNow ? 'decide' : '');
     document.body.classList.toggle('g-lost', !!lt);
     if (lt) {
       const localSecs = (performance.now() - lostSince) / 1000;
       const secs = lostSecs(localSecs);
       setText('l-title', lt);
-      setText('l-msg', lm + (secs >= 60 ? ' · ' + durText(secs) + ' sem conexão' : ''));
-      const showLeave = leaveNow || secs >= LOST_LEAVE_AFTER;
+      setText('l-msg', lm + (secs >= 60 && !leaveNow ? ' · ' + durText(secs) + ' sem conexão' : ''));
+      // the same clock as "sem resposta há N s" (silence, which starts ~8 s
+      // before the loss is declared): the button at "20 s", as the text says
+      const silNow = mp.lost ? sil : 0;
+      const showLeave = leaveNow || Math.max(secs, isFinite(silNow) ? silNow : 0) >= LOST_LEAVE_AFTER;
       toggle('l-leave', showLeave);
       toggle('l-note', showLeave && !mp.displaced);
       toggle('l-abandon', !mp.displaced && secs >= ABANDON_AFTER && typeof ns.match.abandon === 'function');
-      toggle('l-invite', invitingInGame);
+      toggle('l-qrhint', invitingInGame);
+      toggle('l-qrbtn', invitingInGame);
       if (invitingInGame) drawLostQr(mp);
+      else lostQrOpen = false;
+      toggle('l-invite', invitingInGame && lostQrOpen);
+      // F5c: never over the board (spec 4.5). The pill in the room ABOVE the
+      // top block (the hug leaves it empty), the actions where the last move
+      // was (it gives way while the connection is down, CSS body.g-lost).
+      const gl = $('g-lost');
+      const Hs = boardH();
+      const topR = $('g-top').getBoundingClientRect();
+      const ph = $('l-box').offsetHeight || 60;
+      const pillTop = Math.max(8, Math.round(topR.top - 8 - ph));
+      setVar(gl, '--l-top', pillTop + 'px');
+      const stR = $('g-turn-text').getBoundingClientRect();
+      const ah = $('l-acts').offsetHeight || 60;
+      const actsTop = Math.round(Math.min(stR.bottom + 10, Hs - ah - 12));
+      setVar(gl, '--l-acts-top', actsTop + 'px');
+    } else {
+      lostQrOpen = false;
+      toggle('l-invite', false);
     }
+  }
+
+  // aria-pressed only on change.
+  function setPressed(id, on) {
+    const el = $(id), v = String(!!on);
+    if (el.getAttribute('aria-pressed') !== v) el.setAttribute('aria-pressed', v);
+  }
+  // A CSS custom property only on change.
+  function setVar(el, name, val) {
+    if (el.style.getPropertyValue(name) !== val) el.style.setProperty(name, val);
+  }
+
+  // -- F5c: the last move as a sentence (spec 4.2) ----------------------------------
+  // Built from the STATE (g.moves()), not from the event, so it is right after
+  // a resume or an st: the last move is replayed on a game of its own
+  // (incremental, like match.material) to know capture / castle / check.
+
+  const ART = { p: 'o peão', n: 'o cavalo', b: 'o bispo', r: 'a torre', q: 'a dama', k: 'o rei' };
+  const SEU = { p: 'seu peão', n: 'seu cavalo', b: 'seu bispo', r: 'sua torre', q: 'sua dama', k: 'seu rei' };
+  const NOME_PECA = { p: 'peão', n: 'cavalo', b: 'bispo', r: 'torre', q: 'dama', k: 'rei' };
+  let lmc = null; // { gid, moves: [uci], game, info }
+  let lastShown = null, lastSwapTimer = null;
+
+  function esc(t) { return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+
+  // The last move's info (rules.applyUci) + `checker`: the piece type that
+  // gives the check when it is the piece that moved (or the castling rook);
+  // null for a discovered check. null before the first move.
+  function lastMoveInfo(st) {
+    const g = st && st.game;
+    if (!g || !ns.rules) return null;
+    const moves = g.moves();
+    let c = lmc;
+    const same = c && c.gid === st.gid && c.moves.length <= moves.length && c.moves.every((u, i) => u === moves[i]);
+    if (!same) {
+      try { c = { gid: st.gid, moves: [], game: ns.rules.create(), info: null }; } catch (e) { return null; }
+    }
+    for (let i = c.moves.length; i < moves.length; i++) {
+      const info = c.game.applyUci(moves[i]);
+      if (!info) { lmc = null; return null; }
+      c.moves.push(moves[i]);
+      c.info = info;
+      if (i === moves.length - 1 && info.check) {
+        info.checker = null;
+        try {
+          const ksq = c.game.kingSquare(other(info.color));
+          const ch = typeof ns.Chess === 'function' ? new ns.Chess(c.game.fen()) : null;
+          const att = ch && typeof ch.attackers === 'function' ? ch.attackers(ksq, info.color) || [] : [];
+          if (att.indexOf(info.to) >= 0) info.checker = info.promotion || info.piece;
+          else if (info.castle && att.indexOf(info.castle.rookTo) >= 0) info.checker = 'r';
+        } catch (e) { info.checker = null; }
+      }
+    }
+    lmc = c;
+    return moves.length ? c.info : null;
+  }
+
+  function lastMoveHtml(st) {
+    const my = st.myColor;
+    const names = st.names || {};
+    const peerName = esc(names[other(my)] || '?');
+    const info = lastMoveInfo(st);
+    if (!info) {
+      if (!st.game) return '';
+      return '<span class="tx">' + (my === 'w' ? '<b class="v">Você</b>' : '<b class="o">' + peerName + '</b>') + ' começa</span>';
+    }
+    const mine = info.color === my;
+    const who = mine ? '<b class="v">Você</b>' : '<b class="o">' + peerName + '</b>';
+    const setId = (st.sets && st.sets[info.color]) || setOfColor(info.color);
+    let icon = info.promotion || info.piece;
+    let txt;
+    const mate = st.result && st.result.reason === 'mate';
+    if (info.check) {
+      if (info.checker) icon = info.checker;
+      txt = who + (mate ? ' deu xeque-mate' : ' deu xeque') + (info.checker ? ' com ' + ART[info.checker] : '');
+    } else if (info.castle) {
+      icon = 'k';
+      txt = who + ' fez o roque ' + (info.to[0] === 'g' ? 'pequeno' : 'grande');
+    } else if (info.promotion) {
+      txt = who + ' promoveu um peão a ' + NOME_PECA[info.promotion] + ' em ' + info.to;
+    } else if (info.captured) {
+      const t = info.captured.type;
+      const ep = info.captured.square !== info.to;
+      txt = who + ' tomou ' + (mine ? ART[t] : SEU[t]) + (ep ? ' en passant' : '') + ' em ' + info.to;
+    } else {
+      txt = who + ' moveu ' + ART[info.piece] + ' para ' + info.to;
+    }
+    return pieceSvg(setId, icon, info.color === 'w' ? 'sil-claro' : 'sil-escuro') + '<span class="tx">' + txt + '</span>';
+  }
+
+  // Sai antes de entrar: the old sentence fades out (180 ms), then the new one.
+  function showLast(html) {
+    if (html === lastShown) return;
+    const el = $('g-last');
+    const first = lastShown === null || !el.innerHTML;
+    lastShown = html;
+    clearTimeout(lastSwapTimer);
+    if (first || !html) { el.innerHTML = html; el.classList.remove('troca'); return; }
+    el.classList.add('troca');
+    lastSwapTimer = setTimeout(() => { el.innerHTML = lastShown; el.classList.remove('troca'); }, 190);
+  }
+
+  // -- F5c: FIM (spec 5) --------------------------------------------------------------
+  // A full-screen layer over the canvas, in beats (body classes, css/partida.css):
+  // win (Palco): impact (+ "Xeque-mate", sparks, the board grows) → title on
+  // top + score → my number rolls → actions. Loss (Mesa): the board rises and
+  // goes cold first → small title below it → score → the other's number rolls
+  // → consolation + actions. Draw: the loss's rhythm without the cold. A tap
+  // skips to the end. "Ver o tabuleiro" hides the layer (its own flag, not the
+  // tick's toggle) until "Ver o resultado".
+
+  const FIM_CLS = ['fim', 'fim-k-win', 'fim-k-lose', 'fim-k-draw', 'fim-k-none', 'fim-mate', 'fim-up', 'fim-f1', 'fim-f2',
+    'fim-f3', 'fim-roll', 'fim-f4', 'fim-fx', 'fim-ff', 'fim-quer', 'fim-ver', 'fim-apertado'];
+  let fimGid = null;
+  let fimVer = false;
+  let fimKind = null;
+  let fimTimers = [];
+  let fimScore = null; // { a, b, e, total } once it arrived
+  let fimScoreGid = null; // the game fimScore belongs to (it may arrive before the layer)
+  let fimPair = null;     // [me, peer] names of that score
+  let lostQrOpen = false;
+
+  function fimClear() { for (const t of fimTimers) clearTimeout(t); fimTimers = []; }
+  function fimReset() {
+    fimClear();
+    fimGid = null;
+    fimVer = false;
+    fimKind = null;
+    fimScore = null;
+    fimScoreGid = null;
+    fimPair = null;
+    toggle('e-score', false);
+    document.body.classList.remove(...FIM_CLS);
+  }
+  function fimAt(ms, fn) { if (ms >= 0) fimTimers.push(setTimeout(fn, ms)); }
+  function fimHas(c) { return document.body.classList.contains(c); }
+
+  // "no lance 23" (full moves: ply 45 is move 23).
+  function lanceN(st) { const p = st.game ? st.game.ply() : 0; return Math.max(1, Math.ceil(p / 2)); }
+
+  function fimTexts(st, kind) {
+    const r = st.result;
+    const pName = (st.names || {})[other(st.myColor)] || '?';
+    const n = lanceN(st);
+    const none = !st.game || st.game.ply() === 0;
+    let head = '', why = '';
+    const info = r.reason === 'mate' ? lastMoveInfo(st) : null;
+    if (kind === 'win') {
+      head = 'Você venceu';
+      if (r.reason === 'mate') why = 'Xeque-mate no lance ' + n + (info && info.checker ? ', com ' + ART[info.checker] + '.' : '.');
+      else if (r.reason === 'resign') why = none ? pName + ' desistiu antes do primeiro lance.' : pName + ' desistiu no lance ' + n + '.';
+      else why = REASON_TEXT[r.reason] || r.reason;
+    } else if (kind === 'lose') {
+      if (r.reason === 'resign') { head = 'Você desistiu.'; why = none ? 'Desistência antes do primeiro lance' : 'Desistência no lance ' + n; }
+      else { head = pName + ' levou essa.'; why = r.reason === 'mate' ? 'Xeque-mate no lance ' + n : (REASON_TEXT[r.reason] || r.reason); }
+    } else if (kind === 'draw') {
+      head = 'Empate.';
+      why = { stalemate: 'por afogamento', insufficient: 'por material insuficiente', threefold: 'por três repetições',
+        fifty: 'pela regra dos 50 lances', agreement: 'combinado' }[r.reason] || '';
+    } else {
+      head = 'Partida encerrada sem resultado.';
+    }
+    setText('e-head', head);
+    setText('e-title', why);
+    // Rematch: the colors swap (the host alternates them: match.js lastWhite).
+    const abandoned = kind === 'none';
+    setText('e-again-t', abandoned ? 'Voltar à sala' : 'Revanche');
+    const nx = other(st.myColor);
+    $('e-next').innerHTML = abandoned ? '' : '<i class="' + (nx === 'w' ? 'b' : 'p') + '" aria-hidden="true"></i><span>agora você joga de ' + corPt(nx) + '</span>';
+    toggle('e-ver', !abandoned);
+    setText('e-msg', '');
+  }
+
+  // Where things go: the board's box on screen (projected squares), the
+  // loss's lift (Δ: the board's centre up to 33 % of the height, more if the
+  // text below needs room, never past the top), the block below the board.
+  function fimLayout(kind) {
+    const end = $('g-end');
+    const H = window.innerHeight || document.documentElement.clientHeight;
+    const box = boardBox();
+    const acts = $('e-acoes');
+    const actsTop = acts.offsetTop || H * 0.78;
+    const below = $('e-baixo');
+    const tit = $('e-tit');
+    const up = kind === 'lose' || kind === 'draw' || kind === 'none';
+    // room the text below the board needs (title for loss/draw, the score,
+    // even before it arrives: ~100 px with its legend)
+    const needBelow = (up ? tit.offsetHeight + 14 : 0) + (kind === 'none' ? 0 : Math.max(below.offsetHeight, 100)) + 14;
+    let dy = 0, boardBottom = box ? box.bottom : H * 0.62;
+    if (box) {
+      // loss/draw: the board's centre up to 33 % of the height (the Mesa's
+      // "board first"), more if the text needs room, never past the top.
+      // Win: the board stays, unless the score needs room (low screens):
+      // then it moves up as far as the title lets it.
+      const top = up ? $('g-menu').offsetTop + 4 : tit.offsetTop + tit.offsetHeight + 8;
+      const want = up ? Math.max(0, box.cy - H * 0.33) : 0;
+      const need = Math.max(0, box.bottom - (actsTop - needBelow));
+      const maxUp = Math.max(0, box.top - top);
+      dy = Math.min(Math.max(want, need), maxUp);
+      boardBottom = box.bottom - dy;
+    }
+    let y = Math.round(Math.min(boardBottom + 10, actsTop - needBelow));
+    y = Math.max(y, Math.round(H * 0.3));
+    end.style.setProperty('--fim-below', y + 'px');
+    document.body.style.setProperty('--fim-dy', (-Math.round(dy)) + 'px');
+    // the score: right after the title (loss/draw) or right below the board (win)
+    const py = up ? y + tit.offsetHeight + 14 : Math.max(y, Math.round(tit.offsetTop + tit.offsetHeight + 16));
+    const placar = Math.round(Math.min(py, actsTop - Math.max(below.offsetHeight, 100) - 12));
+    end.style.setProperty('--fim-placar', placar + 'px');
+    // Low screens: no room for "Ana quer revanche" above the button and the
+    // legend at once: when the pill shows, the legend gives way (CSS).
+    document.body.classList.toggle('fim-apertado', actsTop - (placar + 100) < 40);
+  }
+
+  function fimSparks() {
+    const el = $('e-faisca');
+    if (el.childElementCount) return;
+    let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    let h = '';
+    for (let i = 0; i < 28; i++) {   // 28 deterministic sparks (same seed always)
+      const ang = -Math.PI / 2 + (r() - 0.5) * Math.PI * 1.5, d = 90 + r() * 150;
+      const cor = r() < 0.7 ? 'var(--voce)' : 'var(--giz)';
+      h += '<i style="--x:' + (Math.cos(ang) * d * 1.2).toFixed(0) + 'px;--y:' + (Math.sin(ang) * d).toFixed(0) + 'px;--r:' +
+        (r() * 540 - 270).toFixed(0) + 'deg;--a:' + (r() * 120).toFixed(0) + 'ms;--dur:' + (1000 + r() * 400).toFixed(0) + 'ms;--c:' + cor + '"></i>';
+    }
+    el.innerHTML = h;
+  }
+
+  function fimStart(st) {
+    // a score that already arrived for this game stays (the 400 ms refresh
+    // often lands while the mated king is still falling)
+    const keep = fimScoreGid === st.gid ? { s: fimScore, p: fimPair } : null;
+    fimReset();
+    xequeOff(); // the end card takes over from a check band still running
+    fimGid = st.gid;
+    if (keep && keep.s) { fimScore = keep.s; fimScoreGid = st.gid; fimPair = keep.p; }
+    const r = st.result;
+    const kind = r.reason === 'abandoned' ? 'none' : !r.winner ? 'draw' : r.winner === st.myColor ? 'win' : 'lose';
+    const mate = r.reason === 'mate';
+    fimKind = kind;
+    fimTexts(st, kind);
+    if (kind === 'win' && mate) fimSparks();
+    const b = document.body.classList;
+    b.add('fim', 'fim-k-' + kind);
+    if (mate) b.add('fim-mate');
+    if (kind !== 'win') b.add('fim-up');
+    if (fimScore && fimPair) { renderPlacar(fimPair, fimScore, false); toggle('e-score', true); if (kind === 'win') fimLegend(); }
+    fimLayout(kind);
+    const mySet = setOfColor(st.myColor);
+    const rm = reducedNow();
+    const T = rm ? { f1: 0, f2: 600, f3: 600, roll: -1, f4: 1200 }
+      : kind === 'win' ? { f1: 150, f2: 1900, f3: 1900, roll: 2600, f4: 3600 }
+        : kind === 'none' ? { f1: 250, f2: 1500, f3: -1, roll: -1, f4: 2400 }
+          : { f1: 250, f2: 1500, f3: 2800, roll: kind === 'lose' ? 3500 : -1, f4: 4100 };
+    log('fim: ' + kind + ' (' + r.reason + ')' + (rm ? ' · movimento reduzido' : ''));
+    fimAt(T.f1, () => {
+      b.add('fim-f1');
+      // the mate's own sound already played (view3d 'mate' event): not again
+      if (kind === 'win' && mate && !rm) fimAt(180, () => sound('ready', mySet));
+    });
+    fimAt(T.f2, () => { b.add('fim-f2', 'fim-fx'); });
+    fimAt(T.f3, () => b.add('fim-f3'));
+    fimAt(T.roll, () => { b.add('fim-roll'); if (fimScore) sound(kind === 'win' ? 'ready' : 'ui', mySet); });
+    fimAt(T.f4, () => { b.add('fim-f4'); if (T.f3 < 0) b.add('fim-f3'); fimLegend(); sound('land', mySet); });
+  }
+
+  // A tap anywhere on the layer before the actions: straight to the end state.
+  function fimSkip() {
+    if (!fimGid || fimHas('fim-f4')) return;
+    fimClear();
+    const b = document.body.classList;
+    b.add('fim-ff', 'fim-f1', 'fim-f2', 'fim-f3', 'fim-roll', 'fim-f4', 'fim-fx');
+    fimLegend();
+    log('fim pulado por toque');
+    requestAnimationFrame(() => requestAnimationFrame(() => b.remove('fim-ff')));
+  }
+
+  function fimVerTabuleiro(on) {
+    if (on === fimVer) return;
+    fimVer = !!on;
+    log(fimVer ? 'VER O TABULEIRO' : 'VER O RESULTADO');
+    if (!fimVer) {
+      // back in the final state, without replaying anything
+      const b = document.body.classList;
+      b.add('fim-ff', 'fim-f1', 'fim-f2', 'fim-f3', 'fim-roll', 'fim-f4', 'fim-fx');
+      requestAnimationFrame(() => requestAnimationFrame(() => b.remove('fim-ff')));
+    }
+    update();
+  }
+
+  // Rematch in one tap: back to the room + PRONTO (the same two messages as
+  // the two taps of before). Without the sets ready (or the partner), just the
+  // room. "Encerrada sem resultado": only back to the room.
+  function rematchClick() {
+    const st = mst();
+    const abandoned = st && st.result && st.result.reason === 'abandoned';
+    log(abandoned ? 'VOLTAR À SALA (fim)' : 'REVANCHE');
+    if (!ns.match.backToRoom()) { update(); return; }
+    const mp = room();
+    if (!abandoned && mp && mp.peer && !mp.peerLeft && ns.ready && setsReady(neededSets())) {
+      if (ns.match.setReady(true)) { log('PRONTO (revanche)'); sound('ready', mySet); }
+    }
+    update();
+  }
+
+  // The score's legend (win: with the score; loss/draw: the consolation, at the end).
+  function fimLegend() {
+    const s = fimScore;
+    const st = mst();
+    if (!s || !st || !st.result || !fimKind) { setText('e-msg', ''); return; }
+    const pName = (st.names || {})[other(st.myColor)] || '?';
+    const a = s.a, b = s.b, k = fimKind;
+    let t = '';
+    if (s.total <= 1) t = k === 'win' ? 'A primeira é sua.' : 'A primeira partida de vocês.';
+    else if (k === 'win') t = a > b ? (a - b === 1 ? 'Você passou na frente.' : 'Você está ' + (a - b) + ' na frente.') : a === b ? a + ' a ' + b + '. Empatou o placar.' : pName + ' ainda está ' + (b - a) + ' na frente.';
+    else if (k === 'lose') t = a === b ? a + ' a ' + b + '. A próxima desempata.' : a > b ? 'Você ainda está na frente: ' + a + ' a ' + b + '.' : pName + ' está ' + (b - a) + ' na frente.';
+    else if (k === 'draw') t = a === b ? a + ' a ' + b + '. Segue empatado.' : a > b ? 'Você segue na frente: ' + a + ' a ' + b + '.' : pName + ' segue na frente: ' + b + ' a ' + a + '.';
+    setText('e-msg', t);
   }
 
   // -- Captured pieces (F4) ------------------------------------------------------------
@@ -2422,8 +3463,6 @@
   // piece leaves the board, then shows up in the strip).
 
   const CAP_ORDER = ['p', 'n', 'b', 'r', 'q'];
-  const CAP_GLYPH = { p: '\u265F', n: '\u265E', b: '\u265D', r: '\u265C', q: '\u265B' }; // filled glyphs, tinted by CSS
-  const VS15 = '\uFE0E'; // text presentation: iOS draws U+265F as an emoji otherwise
   let capKey = '';
   let capInfo = null;
 
@@ -2445,11 +3484,19 @@
 
   // caps {p, n, b, r, q} captured by one player; `color` = the color of those
   // pieces (the other player's); plus = material lead to show (0 = none).
+  // F5c: one <i> per piece with the silhouette of ITS set inside (same set as
+  // the piece had on the board; Clássico for a set without silhouettes).
   function fillCap(id, caps, color, plus) {
     const el = $(id);
     el.textContent = '';
     el.className = 'gcap c' + color;
+    const st = mst();
+    const setId = (st && st.sets && st.sets[color]) || setOfColor(color);
+    const cls = color === 'w' ? 'sil-claro' : 'sil-escuro';
     const words = [];
+    const row = document.createElement('span');
+    row.className = 'cgs';
+    el.appendChild(row);
     if (caps) {
       for (const t of CAP_ORDER) {
         const n = Math.max(0, Math.min(16, caps[t] | 0));
@@ -2458,10 +3505,10 @@
         grp.className = 'cg';
         for (let i = 0; i < n; i++) {
           const ic = document.createElement('i');
-          ic.textContent = CAP_GLYPH[t] + VS15;
+          ic.innerHTML = pieceSvg(setId, t, cls);
           grp.appendChild(ic);
         }
-        el.appendChild(grp);
+        row.appendChild(grp);
         words.push(n + ' ' + (n > 1 ? { p: 'peões', n: 'cavalos', b: 'bispos', r: 'torres', q: 'damas' } : { p: 'peão', n: 'cavalo', b: 'bispo', r: 'torre', q: 'dama' })[t]);
       }
     }
@@ -2500,21 +3547,22 @@
       box.dataset.url = mp.url;
     }
     const nfc = ns.native.available ? ns.native.nfcState() : null;
-    setText('l-qrhint', (nfc === 'on' ? 'encoste os celulares ou leia o QR' : 'o outro celular lê o QR') + ' · sala ' + mp.code);
+    setText('l-qrhint', nfc === 'on' ? 'Encostem os celulares de novo ou mostre o QR' : 'O outro celular lê o QR');
+    setText('l-code', 'sala ' + mp.code);
   }
 
   // ENCERRAR SEM RESULTADO (10 min lost): reason 'abandoned', no winner, goes
   // to the history like any other end.
   function abandonAsk() {
     askConfirm({
-      title: 'ENCERRAR SEM RESULTADO?',
-      msg: 'a partida com ' + peerNameNow() + ' termina sem vencedor e fica assim no histórico. Não dá para desfazer.',
-      yes: 'ENCERRAR',
+      title: 'Encerrar sem resultado?',
+      msg: 'A partida com ' + peerNameNow() + ' termina sem vencedor e fica assim no histórico. Não dá para desfazer.',
+      yes: 'Encerrar',
       onYes() {
         let ok = false;
         try { ok = !!ns.match.abandon(); } catch (e) { console.error(e); }
         log('ENCERRAR SEM RESULTADO' + (ok ? '' : ' (recusado)'));
-        if (!ok) toast('AINDA NÃO DÁ PARA ENCERRAR');
+        if (!ok) toast('Ainda não dá para encerrar');
         update();
       }
     });
@@ -2613,7 +3661,31 @@
 
   function setHistStatus(text, cls) {
     $('h-status').textContent = text;
-    $('h-status').className = 'hint small' + (cls ? ' ' + cls : '');
+    $('h-status').className = 't13' + (cls ? ' ' + cls : '');
+  }
+
+  // F5c: the score at the top of HISTÓRICO: my name (âmbar) · "6 – 5" ·
+  // the other's name (gelo), "neste celular" under it. r null = loading.
+  // dataset.text keeps the one-line form (scoreText) for ns.debug.hist().
+  function span(cls, text) {
+    const el = document.createElement('span');
+    el.className = cls;
+    el.textContent = text;
+    return el;
+  }
+  function renderHistScore(el, pair, r) {
+    const n = (x) => (Number(x) > 0 ? Math.floor(Number(x)) : 0);
+    el.textContent = '';
+    el.appendChild(span('hs-n meu t17', pair[0]));
+    el.appendChild(span('hs-num pico-56', r ? n(r.a) + ' \u2013 ' + n(r.b) : '\u2013'));
+    el.appendChild(span('hs-n dele t17', pair[1]));
+    let leg = 'carregando…';
+    if (r) {
+      const e = n(r.empates);
+      leg = (n(r.total) ? 'neste celular' : 'primeira partida · neste celular') + (e ? ' · ' + e + (e === 1 ? ' empate' : ' empates') : '');
+    }
+    el.appendChild(span('hs-leg t13', leg));
+    el.dataset.text = r ? scoreText(pair, r) : pair[0].toUpperCase() + ' × ' + pair[1].toUpperCase() + ' · …';
   }
 
   function loadHist() {
@@ -2624,7 +3696,7 @@
     if (!h) {
       $('h-list').textContent = '';
       toggle('h-score', false);
-      setHistStatus('histórico indisponível nesta versão da página', 'warn');
+      setHistStatus('histórico indisponível nesta versão da página');
       return;
     }
     histLoading = true;
@@ -2635,15 +3707,12 @@
     if (pair) {
       const el = $('h-score');
       if (!el.dataset.pair || el.dataset.pair !== pair.join('\n')) {
-        el.textContent = pair[0].toUpperCase() + ' × ' + pair[1].toUpperCase() + ' · …';
+        renderHistScore(el, pair, null);
         el.dataset.pair = pair.join('\n');
       }
       headToHead(pair).then((r) => {
         if (seq !== histSeq) return;
-        el.textContent = scoreText(pair, r);
-        const sm = document.createElement('small');
-        sm.textContent = 'placar do confronto';
-        el.appendChild(sm);
+        renderHistScore(el, pair, r || { a: 0, b: 0, empates: 0, total: 0 });
       }, (err) => {
         if (seq !== histSeq) return;
         log('placar indisponível: ' + ((err && err.message) || err));
@@ -2662,7 +3731,7 @@
       histAt = performance.now();
       const msg = String((err && err.message) || err || 'erro');
       log('histórico: erro ao ler (' + msg + ')');
-      setHistStatus('não deu para ler o histórico (' + msg + ')', 'bad');
+      setHistStatus('Não deu para ler o histórico.', 'bad');
       toggle('h-retry', true);
     });
   }
@@ -2693,17 +3762,13 @@
       toggle('h-retry', cache);
       const li = document.createElement('li');
       li.className = 'hempty';
-      const ico = div('hempty-ico', '\u265E');   // ♞
-      ico.setAttribute('aria-hidden', 'true');
-      li.appendChild(ico);
-      li.appendChild(div('hempty-t', 'Nenhuma partida ainda'));
-      li.appendChild(div('hempty-s', cache ? 'e nada guardado neste aparelho' : 'a primeira fica guardada aqui'));
+      li.innerHTML = pieceSvg('classico', 'k', '');   // static markup, no row data
+      li.appendChild(div('t17', 'Nenhuma partida ainda'));
+      li.appendChild(div('t13', cache ? 'e nada guardado neste celular' : 'a primeira fica guardada aqui'));
       list.appendChild(li);
       return;
     }
-    setHistStatus(cache
-      ? why + ': mostrando o que está guardado neste aparelho'
-      : (n === 1 ? 'a última partida' : 'as últimas ' + n + ' partidas'), cache ? 'warn' : '');
+    setHistStatus(cache ? why + ': mostrando o que está guardado neste celular' : '', cache ? 'warn' : '');
     toggle('h-retry', cache);
     const frag = document.createDocumentFragment();
     for (const x of rows) {
@@ -2729,68 +3794,76 @@
     return el;
   }
 
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   function shortDate(v) {
     const d = new Date(v);
     if (!v || isNaN(d.getTime())) return '';
-    const p = (x) => String(x).padStart(2, '0');
     const today = new Date();
-    const sameDay = d.toDateString() === today.toDateString();
-    return (sameDay ? 'hoje' : p(d.getDate()) + '/' + p(d.getMonth() + 1) +
-      (d.getFullYear() !== today.getFullYear() ? '/' + String(d.getFullYear()).slice(2) : '')) +
-      ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    if (d.toDateString() === today.toDateString()) return 'hoje';
+    const y = new Date(today.getTime() - 86400000);
+    if (d.toDateString() === y.toDateString()) return 'ontem';
+    return d.getDate() + ' ' + MESES[d.getMonth()] + (d.getFullYear() !== today.getFullYear() ? ' ' + d.getFullYear() : '');
   }
 
-  function mmss(secs) {
+  function histDur(secs) {
     const s = Math.max(0, Math.round(Number(secs) || 0));
-    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    return s < 60 ? s + ' s' : Math.round(s / 60) + ' min';
   }
 
+  function setLabel(id) {
+    const t = nameOf(listOf(SR(), FB_SETS), String(id)).toLowerCase();
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
+  // F5c (Palco 2.9): one row per game, from this phone's side when history.js
+  // knows my colour (r.minha): pill "Você venceu" (âmbar) / "Ana venceu"
+  // (gelo) / "Empate" / "Sem resultado"; "Tiago × Ana"; "13 dez · xeque-mate
+  // · 24 lances · 8 min · Clássico × Brinquedo". Row data from the network:
+  // textContent only.
   function histRow(r) {
     const li = document.createElement('li');
     li.className = 'hrow';
     const wn = String(r.white_name || '?');
     const bn = String(r.black_name || '?');
+    const mine = r.minha === 'w' || r.minha === 'b' ? r.minha : null;
+    const me = mine ? (mine === 'w' ? wn : bn) : wn;
+    const him = mine ? (mine === 'w' ? bn : wn) : bn;
+
+    let pill, pcls = '';
+    if (r.reason === 'abandoned') pill = 'Sem resultado';
+    else if (r.winner === 'w' || r.winner === 'b') {
+      const k = !mine ? 'win-other' : r.winner === mine ? 'win' : 'loss';
+      li.classList.add(k);
+      if (k === 'win') { pill = 'Você venceu'; pcls = ' voce'; }
+      else if (k === 'loss') { pill = him + ' venceu'; pcls = ' outro'; }
+      else pill = (r.winner === 'w' ? wn : bn) + ' venceu';
+    } else { pill = 'Empate'; if (mine) li.classList.add('draw'); }
 
     const l1 = div('h1');
-    l1.appendChild(div('hdate', shortDate(r.ended_at || r.started_at)));
-    if (isPending(r)) {
-      const tag = document.createElement('span');
-      tag.className = 'hpend';
-      tag.textContent = 'PENDENTE';
-      tag.title = 'ainda não enviada ao servidor';
-      l1.appendChild(tag);
-    }
+    l1.appendChild(span('pilula-estado' + pcls, pill));
+    if (isPending(r)) l1.appendChild(span('t13', 'ainda não enviada'));
     li.appendChild(l1);
-
-    const l2 = div('h2');
-    l2.appendChild(document.createTextNode('Brancas '));
-    const b1 = document.createElement('b'); b1.textContent = wn; l2.appendChild(b1);
-    l2.appendChild(document.createTextNode(' × Pretas '));
-    const b2 = document.createElement('b'); b2.textContent = bn; l2.appendChild(b2);
-    li.appendChild(l2);
-
-    // F4c: coloured from this phone's side (history.js marks my colour:
-    // r.minha 'w' | 'b'); unknown side = neutral.
-    const reason = REASON_PT[r.reason] || String(r.reason || '');
-    const mine = r.minha === 'w' || r.minha === 'b' ? r.minha : null;
-    let res, cls = 'h3';
-    if (r.reason === 'abandoned') res = 'sem resultado';
-    else if (r.winner === 'w' || r.winner === 'b') {
-      res = 'venceu ' + (r.winner === 'w' ? wn + ' (brancas)' : bn + ' (pretas)');
-      const k = !mine ? 'win-other' : r.winner === mine ? 'win' : 'loss';
-      cls += ' ' + k;
-      li.classList.add(k);
-    } else { res = 'empate'; cls += ' draw'; if (mine) li.classList.add('draw'); }
-    li.appendChild(div(cls, res + (reason && r.reason !== 'abandoned' ? ' · ' + reason : r.reason === 'abandoned' ? ' · conexão perdida' : '')));
+    li.appendChild(div('h2 t17', me + ' × ' + him));
 
     const plies = Math.max(0, Number(r.plies) || 0);
     const moves = Math.ceil(plies / 2);
-    li.appendChild(div('h4', moves + (moves === 1 ? ' lance' : ' lances') + ' · ' + mmss(r.duration_s)));
-    // F3: the sets of the game (white × black), when known.
+    const bits = [shortDate(r.ended_at || r.started_at)];
+    if (r.reason && r.reason !== 'abandoned' && r.reason !== 'agreement') bits.push(REASON_PT[r.reason] || String(r.reason));
+    if (r.reason === 'agreement') bits.push('combinado');
+    if (r.reason === 'abandoned') bits.push('conexão perdida');
+    bits.push(moves + (moves === 1 ? ' lance' : ' lances'), histDur(r.duration_s));
+    // F3: the sets of the game (mine × the other's), when known.
     if (r.white_set && r.black_set) {
-      const sl = listOf(SR(), FB_SETS);
-      li.appendChild(div('hsets', 'peças: ' + nameOf(sl, String(r.white_set)).toLowerCase() + ' × ' + nameOf(sl, String(r.black_set)).toLowerCase()));
+      const ws = setLabel(r.white_set), bs = setLabel(r.black_set);
+      bits.push(mine === 'b' ? bs + ' × ' + ws : ws + ' × ' + bs);
     }
+    // Each bit whole on its line (no "Clássico ×" / "Brinquedo" split).
+    const l3 = div('h3 t13');
+    bits.filter(Boolean).forEach((b, k) => {
+      if (k) l3.appendChild(document.createTextNode(' · '));
+      l3.appendChild(span('', b));
+    });
+    li.appendChild(l3);
     return li;
   }
 
@@ -2831,14 +3904,45 @@
     const gid = st.gid;
     const seq = ++endScoreSeq;
     endScoreAt = performance.now();
+    if (DEV) log('placar do fim: pedido ' + seq);
     headToHead(pair).then((r) => {
       const now = mst();
       if (seq !== endScoreSeq || !now || now.gid !== gid) return;
-      setText('e-score', 'PLACAR · ' + scoreText(pair, r));
+      // F5c: the end's score (names, big numbers; the winner's rolls n−1 → n
+      // if it arrived before its beat). No data: no score.
+      const n = (x) => (Number(x) > 0 ? Math.floor(Number(x)) : 0);
+      log('placar do fim: ' + n(r.a) + ' × ' + n(r.b) + ' (' + n(r.total) + ' partidas, ' + (r.source || '?') + ')');
+      if (!n(r.total)) { fimScore = null; fimScoreGid = gid; toggle('e-score', false); fimLegend(); return; }
+      const prev = fimScoreGid === gid ? fimScore : null;
+      const sc = { a: n(r.a), b: n(r.b), e: n(r.empates), total: n(r.total) };
+      if (prev && prev.a === sc.a && prev.b === sc.b && prev.e === sc.e) { toggle('e-score', true); return; }
+      fimScore = sc;
+      fimScoreGid = gid;
+      fimPair = pair;
+      renderPlacar(pair, sc, !!prev);
       toggle('e-score', true);
+      if (fimHas('fim-f4') || (fimKind === 'win' && fimHas('fim-f3'))) fimLegend();
     }, () => {
-      if (seq === endScoreSeq) toggle('e-score', false);
+      if (seq === endScoreSeq && !fimScore) toggle('e-score', false);
     });
+  }
+
+  // Numbers via CSS (--a / --b): a rolling digit is two values, and the
+  // block's text stays one readable line (.f-sr, also what debug.endScore reads).
+  function renderPlacar(pair, s, again) {
+    const late = again || fimHas('fim-roll');
+    const rollMe = fimKind === 'win' && !late && s.a > 0;
+    const rollPeer = fimKind === 'lose' && !late && s.b > 0;
+    const num = (v, roll, cls) => '<span class="roll' + (roll ? ' vai ' + cls : '') + '" style="--a:\'' + (roll ? v - 1 : v) +
+      '\';--b:\'' + v + '\'"><i></i></span>';
+    const emp = s.e ? s.e + (s.e === 1 ? ' empate' : ' empates') : '';
+    $('e-score').innerHTML =
+      '<span class="f-sr">' + esc(pair[0]) + ' ' + s.a + ' × ' + s.b + ' ' + esc(pair[1]) + (emp ? ' · ' + emp : '') + ' · neste celular</span>' +
+      '<span class="lado" aria-hidden="true"><b>' + esc(pair[0]) + '</b><small>você</small></span>' +
+      '<span class="num" aria-hidden="true">' + num(s.a, rollMe, 'ganho') + '<span class="traco">–</span>' + num(s.b, rollPeer, 'perda') + '</span>' +
+      '<span class="lado d" aria-hidden="true"><b>' + esc(pair[1]) + '</b><small>&nbsp;</small></span>' +
+      // F5c: "neste celular" is about the score, not the other's name: its own line under it
+      '<span class="f-pleg t13" aria-hidden="true">o placar de vocês neste celular' + (emp ? ' · ' + emp : '') + '</span>';
   }
 
   // -- Diagnostics panel ----------------------------------------------------
@@ -3063,110 +4167,68 @@
     checkRotate();
   }
 
-  function init() {
+  // F5c: init() split by package (spec 7.1): each one wires only its own
+  // screens. Mechanical: the same addEventListener lines as before, regrouped.
+  function initBase() {
     applyPrefs(); // F4: html.rm now; the view's part in onReady
+    // F5c: html.rm follows the system setting live too.
+    try {
+      const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+      if (mq && typeof mq.addEventListener === 'function') mq.addEventListener('change', onSystemMotion);
+      else if (mq && typeof mq.addListener === 'function') mq.addListener(onSystemMotion);
+    } catch (e) { /* ignore */ }
     const appVer = ns.native.version();
     $('ver').textContent = 'v' + ns.config.VERSION + (appVer ? ' · app ' + appVer : '');
     $('ver').addEventListener('click', versionTap);
 
+    // MENU, NOME, CONVITE
     $('b-play').addEventListener('click', playClick);
     $('b-continue').addEventListener('click', continueClick);
     $('b-hist').addEventListener('click', openHist);
-    $('c-hist').addEventListener('click', openHist);
-    $('m-hist').addEventListener('click', () => { sheetOpen = false; openHist(); });
-    $('h-close').addEventListener('click', closeHist);
-    $('h-retry').addEventListener('click', () => { log('HISTÓRICO: tentar de novo'); flushHistory(); loadHist(); });
-    $('l-abandon').addEventListener('click', abandonAsk);
-    $('b-enter').addEventListener('click', () => { preload('ENTRAR'); askName('guest', 'convite'); });
+    // F5c: "Entrar como <nome>" goes straight in when this phone knows the
+    // name; without one (or "Trocar nome") the NOME screen as before.
+    $('b-enter').addEventListener('click', () => {
+      preload('ENTRAR');
+      const nm = ns.store.name;
+      if (nm && screen === 'convite' && inviteCode) { log('ENTRAR como ' + nm); startGuest(nm); }
+      else askName('guest', 'convite');
+    });
+    $('b-rename').addEventListener('click', () => { preload('ENTRAR'); askName('guest', 'convite'); });
+    $('conv-reload').addEventListener('click', () => location.reload());
     $('f-name').addEventListener('submit', confirmName);
-    $('b-nfc').addEventListener('click', () => { log('LIGAR NFC'); ns.native.openNfcSettings(); });
-    $('b-vib').addEventListener('click', vibrate);
-    $('b-apk').addEventListener('click', () => log('BAIXAR APP'));
     // On CONECTADO the SAIR DA SALA buttons leave at once (an explicit
     // button); the Android back button asks first (back()).
     document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => {
       if (screen === 'conectado') leaveRoom(); else back();
     }));
+    $('b-credits').addEventListener('click', () => log('CRÉDITOS'));
+    $('conv-retry').addEventListener('click', serverRetry);
 
-    // CONECTADO (lobby): PRONTO, carousels, mix, sound.
-    $('b-ready').addEventListener('click', readyClick);
-    $('c-set-prev').addEventListener('click', () => cycle('set', -1));
-    $('c-set-next').addEventListener('click', () => cycle('set', 1));
-    $('c-board-prev').addEventListener('click', () => cycle('board', -1));
-    $('c-board-next').addEventListener('click', () => cycle('board', 1));
-    $('c-set').querySelector('.car-mid').addEventListener('click', () => { if (setStat(mySet).state === 'error') retryLoad('set', mySet); });
-    $('c-board').querySelector('.car-mid').addEventListener('click', () => { if (boardStat(myBoard).state === 'error') retryLoad('tabuleiro', myBoard); });
-    $('c-mix-dele').addEventListener('click', () => setMix('dele'));
-    $('c-mix-meu').addEventListener('click', () => setMix('meu'));
+    // HISTÓRICO
+    $('h-close').addEventListener('click', closeHist);
+    $('h-scrim').addEventListener('click', closeHist);
+    $('h-retry').addEventListener('click', () => { log('HISTÓRICO: tentar de novo'); flushHistory(); loadHist(); });
+    if (ns.history && typeof ns.history.onChange === 'function') {
+      try { ns.history.onChange(onHistChange); } catch (e) { console.error(e); }
+    }
+
     // F4: AJUSTES (menu, lobby, game ⋯) and its switches.
     $('b-settings').addEventListener('click', openSettings);
-    $('c-settings').addEventListener('click', openSettings);
-    $('m-settings').addEventListener('click', () => { sheetOpen = false; openSettings(); });
     $('aj-close').addEventListener('click', closeSettings);
-    $('ajustes').addEventListener('click', (e) => { if (e.target === $('ajustes')) closeSettings(); });
+    $('aj-scrim').addEventListener('click', closeSettings);
     document.querySelectorAll('#ajustes [data-aj]').forEach((b) => b.addEventListener('click', () => settingClick(b.dataset.aj, b.dataset.v)));
-    $('b-credits').addEventListener('click', () => log('CRÉDITOS'));
-    $('sala-retry').addEventListener('click', serverRetry);
-    $('conv-retry').addEventListener('click', serverRetry);
-    // A touch anywhere skips the ceremony (PRONTO etc. still work).
-    window.addEventListener('pointerdown', () => {
-      if (assembling && V()) { V().skipAnimation(); log('cerimônia pulada por toque'); }
-    }, true);
-    // F3: the host's start waits for the sets (ns.match.startGate).
-    if (ns.match) ns.match.startGate = startGate;
-
-    // JOGO: menu ⋯, dialogs, promotion, end, connection lost.
-    $('g-menu').addEventListener('click', openSheet);
-    $('g-view').addEventListener('click', viewClick);
-    // The gesture hint goes away at the first touch anywhere (it never takes
-    // the touch itself: pointer-events none).
-    window.addEventListener('pointerdown', () => { if (hintOn) hideGestureHint(); }, true);
-    // Compatibility click of a board tap that lands on an overlay it opened (bug C2).
-    window.addEventListener('click', onGhostClick, true);
-    $('m-tilt').addEventListener('click', tiltClick); // tilt.enable() synchronously inside
-    $('c-tilt').addEventListener('click', tiltClick); // F4b: lobby chip, the same routine
     $('aj-dpr-reset').addEventListener('click', dprResetClick);
     initRotate();
-    $('m-draw').addEventListener('click', offerDrawClick);
-    $('m-resign').addEventListener('click', () => { sheetOpen = false; update(); resignAsk(); });
-    $('m-recal').addEventListener('click', () => {
-      if (ns.view3d) ns.view3d.tilt.recalibrate();
-      sheetOpen = false;
-      toast('EFEITO 3D RECENTRALIZADO');
-      update();
-    });
-    $('m-diag').addEventListener('click', () => { sheetOpen = false; update(); openDiag(true); });
-    $('m-leave').addEventListener('click', () => { sheetOpen = false; update(); leaveGame(); });
-    $('m-close').addEventListener('click', closeSheet);
-    $('g-sheet').addEventListener('click', (e) => { if (e.target === $('g-sheet')) closeSheet(); });
-    document.querySelectorAll('[data-promo]').forEach((b) => b.addEventListener('click', () => choosePromo(b.dataset.promo)));
-    $('p-cancel').addEventListener('click', () => { closePromo(); clearSel(); });
-    $('g-promo').addEventListener('click', (e) => { if (e.target === $('g-promo')) { closePromo(); clearSel(); } });
-    $('o-yes').addEventListener('click', () => { if (ns.match.answerDraw(true)) log('empate aceito'); update(); });
-    $('o-no').addEventListener('click', () => { if (ns.match.answerDraw(false)) log('empate recusado'); update(); });
-    $('e-again').addEventListener('click', () => { log('JOGAR DE NOVO'); ns.match.backToRoom(); update(); });
-    $('e-leave').addEventListener('click', () => { log('SAIR DA SALA (fim de partida)'); leaveRoom(); });
-    $('l-leave').addEventListener('click', () => { log('SAIR DA SALA (conexão perdida)'); leaveRoom(); });
+
+    // Confirmation sheet, load error.
     $('dlg-yes').addEventListener('click', () => { const fn = dlgYes; closeDlg(); if (fn) fn(); });
     $('dlg-no').addEventListener('click', closeDlg);
+    $('dlg-scrim').addEventListener('click', closeDlg);
     $('load-err').addEventListener('click', () => location.reload());
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(setInsetsNow, 200);
     });
-
-    // Match events -> view (src/match.js).
-    ns.match.on('start', onMatchStart);
-    ns.match.on('move', onMatchMove);
-    ns.match.on('sync', onMatchSync);
-    ns.match.on('end', onMatchEnd);
-    ns.match.on('offer', () => update());
-    ns.match.on('offerAnswer', onOfferAnswer);
-    ns.match.on('state', () => update());
-    ns.match.on('resumed', onResumed); // F2 (ignored by a match.js without it)
-    if (ns.history && typeof ns.history.onChange === 'function') {
-      try { ns.history.onChange(onHistChange); } catch (e) { console.error(e); }
-    }
 
     // WebGL context lost and back (F2 check): the view rebuilds its scene from
     // its own last position; then the match state is put back through the
@@ -3183,6 +4245,294 @@
       }, 0);
     });
 
+    // Diagnostics.
+    $('d-copy').addEventListener('click', copyLog);
+    $('d-reset').addEventListener('click', () => { ns.tick.resetMax(); log('máximo do tick zerado'); diagAt = 0; updateDiag(); });
+    $('d-close').addEventListener('click', () => openDiag(false));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); back(); }
+    });
+  }
+
+  function initSala() {
+    $('b-nfc').addEventListener('click', () => { log('LIGAR NFC'); ns.native.openNfcSettings(); });
+    $('b-apk').addEventListener('click', () => log('BAIXAR APP'));
+    $('sala-retry').addEventListener('click', serverRetry);
+    // F5c: the QR behind a chip (a sheet), copy link, the 2D stage.
+    $('sala-b-qr').addEventListener('click', openQrSheet);
+    $('sala-b-link').addEventListener('click', copyLink);
+    $('sala-f-link').addEventListener('click', copyLink);
+    $('sala-f-fechar').addEventListener('click', closeQrSheet);
+    $('sala-folha-x').addEventListener('click', closeQrSheet);
+    $('sala-scrim').addEventListener('click', closeQrSheet);
+    p2dBuild();
+    // A tap on the stage during the arrival skips it (to the names; hands over if the 3D is ready).
+    $('palco2d').addEventListener('pointerdown', chegadaSkip);
+    screenHooks.push((prev, name) => {
+      // No prewarm while the SALA is up (also when the view is already
+      // mounted: the guest left the lobby and the host is back here).
+      const v = V();
+      if (v && typeof v.setWarmHold === 'function') v.setWarmHold(name === 'sala');
+      if (prev === 'sala') {
+        closeQrSheet();
+        document.body.classList.remove('p2d-sala', 'sala-qrpag', 'sala-erro');
+        // after the next screen's first frame (the arrival's must reach the compositor first)
+        if (salaDeferred.size) {
+          const ids = Array.from(salaDeferred);
+          salaDeferred.clear();
+          let went = false;
+          const go = () => {
+            if (went) return;
+            went = true;
+            setTimeout(() => {
+              // back on the SALA in the meantime: deferred again
+              if (screen === 'sala') { ids.forEach((id) => salaDeferred.add(id)); return; }
+              ids.forEach(loadSet);
+            }, 0);
+          };
+          requestAnimationFrame(go);
+          setTimeout(go, 1000);   // a hidden page has no frames
+        }
+      }
+      if (name === 'sala') {
+        // F5c: back on the SALA = the partner left (bye). The next pairing is a
+        // new arrival on BOTH phones, even when the same guest comes back with
+        // the same id (sessionStorage): the guest's page always plays it.
+        assembleFor = null;
+        assembleDue = false;
+        salaEnter();
+      }
+      if (name !== 'conectado') {
+        if (chegada) chegadaReset('tela ' + name);
+        document.body.classList.remove('lobby-cer');
+        $('c-panel').classList.remove('dica');
+      }
+    });
+    // Back (Android) closes the QR sheet before leaving the SALA.
+    backHooks.push(() => {
+      if (screen === 'sala' && qrSheet) { closeQrSheet(); return true; }
+      return false;
+    });
+    debugExtra.chegada = () => {
+      const c = chegada || chegadaLast;
+      const now = performance.now();
+      return {
+        active: !!chegada, out: c ? c.out : null, anf: c ? c.anf : null, ff: c ? c.ff : null, min: c ? c.min : null,
+        elapsedMs: c ? Math.round((c.out ? c.outAt : now) - c.t0) : null, outMs: c && c.out ? Math.round(c.outAt - c.t0) : null, why: c ? c.why : null,
+        warmGate: warmGate ? { done: warmGate.done, how: warmGate.how, ms: warmGate.ms } : null,
+        mountWait: mountWait ? { sala: !!mountWait.sala, ms: Math.round(now - mountWait.since) } : null,
+        body: Array.from(document.body.classList).filter(x => /^p2d|^lobby|^sala/.test(x)).join(' ')
+      };
+    };
+    // ?dev: hold the hand-over (screenshots of the arrival, frozen with getAnimations()).
+    debugExtra.chegadaHold = (on) => { chegadaHold = on !== false; if (!chegadaHold) soon(); return chegadaHold; };
+    debugExtra.sala = () => ({
+      qrSheet, qrOnPage: $('sala-qr').parentNode.id === 'sala-qr-aqui', qrCanvas: !!$('sala-qr').querySelector('canvas'),
+      mode: ['nfc-on', 'nfc-off', 'sala-qrpag'].filter(id => !$(id).classList.contains('hidden')).join(','),
+      pill: $('p2d-falta').textContent, err: !$('sala-err').classList.contains('hidden'),
+      openQr() { openQrSheet(); return qrSheet; }
+    });
+  }
+
+  function initLobby() {
+    $('c-hist').addEventListener('click', openHist);
+    $('b-vib').addEventListener('click', vibrate);
+    // CONECTADO (lobby): PRONTO, carousels, mix, sound.
+    $('b-ready').addEventListener('click', readyClick);
+    $('c-set-prev').addEventListener('click', () => cycle('set', -1));
+    $('c-set-next').addEventListener('click', () => cycle('set', 1));
+    $('c-board-prev').addEventListener('click', () => cycle('board', -1));
+    $('c-board-next').addEventListener('click', () => cycle('board', 1));
+    $('c-set').querySelector('.car-mid').addEventListener('click', () => { if (setStat(mySet).state === 'error') retryLoad('set', mySet); });
+    $('c-board').querySelector('.car-mid').addEventListener('click', () => { if (boardStat(myBoard).state === 'error') retryLoad('tabuleiro', myBoard); });
+    $('c-mix-dele').addEventListener('click', () => setMix('dele'));
+    $('c-mix-meu').addEventListener('click', () => setMix('meu'));
+    $('c-settings').addEventListener('click', openSettings);
+    // A touch anywhere skips the 3D ceremony (the lobby's bars are hidden
+    // during it, F5c lobby-cer).
+    window.addEventListener('pointerdown', () => {
+      if (assembling && V()) { V().skipAnimation(); log('cerimônia pulada por toque'); }
+    }, true);
+    // F3: the host's start waits for the sets (ns.match.startGate).
+    if (ns.match) ns.match.startGate = startGate;
+    $('c-tilt').addEventListener('click', tiltClick); // F4b: lobby chip, the same routine
+  }
+
+  function initJogo() {
+    $('m-hist').addEventListener('click', () => { sheetOpen = false; openHist(); });
+    $('l-abandon').addEventListener('click', abandonAsk);
+    $('m-settings').addEventListener('click', () => { sheetOpen = false; openSettings(); });
+    // JOGO: menu ⋯, dialogs, promotion, end, connection lost.
+    $('g-menu').addEventListener('click', openSheet);
+    $('g-view').addEventListener('click', viewClick);
+    // The gesture hint goes away at the first touch anywhere (it never takes
+    // the touch itself: pointer-events none).
+    window.addEventListener('pointerdown', () => { if (hintOn) hideGestureHint(); }, true);
+    // Compatibility click of a board tap that lands on an overlay it opened (bug C2).
+    window.addEventListener('click', onGhostClick, true);
+    $('m-tilt').addEventListener('click', tiltClick); // tilt.enable() synchronously inside
+    $('m-draw').addEventListener('click', offerDrawClick);
+    $('m-resign').addEventListener('click', () => { sheetOpen = false; update(); resignAsk(); });
+    $('m-recal').addEventListener('click', () => {
+      if (ns.view3d) ns.view3d.tilt.recalibrate();
+      sheetOpen = false;
+      toast('Efeito 3D recentralizado');
+      update();
+    });
+    $('m-diag').addEventListener('click', () => { sheetOpen = false; update(); openDiag(true); });
+    $('m-leave').addEventListener('click', () => { sheetOpen = false; update(); leaveGame(); });
+    $('m-close').addEventListener('click', closeSheet);
+    $('g-sheet-scrim').addEventListener('click', closeSheet);
+    // F5c: Som in the ⋯ sheet = the same preference as AJUSTES.
+    $('m-som').addEventListener('click', () => { settingClick('som', ns.audio && ns.audio.muted ? '1' : '0'); update(); });
+    document.querySelectorAll('[data-promo]').forEach((b) => b.addEventListener('click', () => choosePromo(b.dataset.promo)));
+    $('p-cancel').addEventListener('click', () => { closePromo(); clearSel(); });
+    $('p-scrim').addEventListener('click', () => { closePromo(); clearSel(); });
+    $('o-yes').addEventListener('click', () => { if (ns.match.answerDraw(true)) log('empate aceito'); update(); });
+    $('o-no').addEventListener('click', () => { if (ns.match.answerDraw(false)) log('empate recusado'); update(); });
+    $('l-leave').addEventListener('click', () => { log('SAIR DA SALA (conexão perdida)'); leaveRoom(); });
+    // F5c: the room's QR again (host waiting for the guest), in a sheet.
+    $('l-qrbtn').addEventListener('click', () => { lostQrOpen = true; log('MOSTRAR QR (partida)'); update(); });
+    $('l-inv-close').addEventListener('click', () => { lostQrOpen = false; update(); });
+    $('l-inv-scrim').addEventListener('click', () => { lostQrOpen = false; update(); });
+    // F5c: the tap ring, the HUD hugging the board.
+    $('board').addEventListener('pointerdown', tapRing, { passive: true });
+    window.addEventListener('resize', () => { if (screen === 'jogo') hugSoon(450); });
+    // F5c: the end's layout is in px (fimLayout): redo it when the window
+    // changes (Safari's address bar, rotation), debounced.
+    let fimRelayout = 0;
+    window.addEventListener('resize', () => {
+      clearTimeout(fimRelayout);
+      fimRelayout = setTimeout(() => {
+        if (screen === 'jogo' && fimKind && document.body.classList.contains('fim')) fimLayout(fimKind);
+      }, 300);
+    });
+    screenHooks.push((prev, name) => {
+      if (name === 'jogo') { hugSoon(400); return; }
+      if (prev === 'jogo') {
+        fimReset();
+        clearTimeout(hugTimer);
+        hug = { top: 0, bottom: 0 };
+        $('g-top').style.transform = '';
+        $('g-bottom').style.transform = '';
+        document.body.classList.remove('g-menu-on');
+        xequeOff();
+        beamKey = '';
+        lostQrOpen = false;
+      }
+    });
+    backHooks.push(() => {
+      if (screen !== 'jogo') return false;
+      if (lostQrOpen) { lostQrOpen = false; update(); return true; }
+      if (fimVer) { fimVerTabuleiro(false); return true; }
+      return false;
+    });
+    Object.assign(debugExtra, {
+      // F5c (PARTIDA+FIM): what the screen shows, for tests and screenshots.
+      hud() {
+        return { top: $('g-peer').textContent, topNote: $('g-peer-note').textContent, me: $('g-me').textContent,
+          meNote: $('g-turn-text').textContent, last: $('g-last').textContent, cls: $('s-jogo').className, hug: Object.assign({}, hug),
+          insets: screen === 'jogo' ? gameInsets() : null };
+      },
+      fim() {
+        const b = document.body.classList;
+        return { gid: fimGid, kind: fimKind, ver: fimVer, cls: FIM_CLS.filter(c => b.contains(c)), head: $('e-head').textContent,
+          title: $('e-title').textContent, msg: $('e-msg').textContent, score: fimScore, again: $('e-again').textContent,
+          quer: b.contains('fim-quer') ? $('e-quer').textContent : null };
+      },
+      fimSkip() { fimSkip(); return true; },
+      // Screenshots: hold the end at beat n (1 impact/cold, 2 title, 3 score
+      // + roll, 4 actions), timers off.
+      fimBeat(n) {
+        if (!fimGid) return false;
+        fimClear();
+        const b = document.body.classList;
+        b.remove('fim-f1', 'fim-f2', 'fim-f3', 'fim-roll', 'fim-f4', 'fim-fx', 'fim-ff');
+        if (n >= 1) b.add('fim-f1');
+        if (n >= 2) b.add('fim-f2', 'fim-fx');
+        if (n >= 3) b.add('fim-f3', 'fim-roll');
+        if (n >= 4) { b.add('fim-f4'); fimLegend(); } else if (fimKind !== 'win') setText('e-msg', '');
+        return FIM_CLS.filter(c => b.contains(c));
+      },
+      verTabuleiro(on) { fimVerTabuleiro(on !== false); return fimVer; },
+      openSheet() { openSheet(); return true; },
+      closeSheet() { closeSheet(); return true; },
+      openPromo(from, to) { openPromo(from || 'a7', to || 'a8'); return true; },
+      closePromo() { closePromo(); return true; },
+      cutIn() { xequeCutIn(); return $('s-jogo').classList.contains('s-cutin'); },
+      // the band as laid out (rect, its text, the board's near edge)
+      xfaixa() {
+        const fx = $('g-xfaixa'), r = fx.getBoundingClientRect(), box = boardBox(), b = $('g-bottom').getBoundingClientRect();
+        return { on: $('s-jogo').classList.contains('s-cutin'), shown: getComputedStyle(fx).display !== 'none',
+          rect: [r.left, r.top, r.width, r.height].map(Math.round), text: fx.textContent,
+          edge: box ? Math.round(box.bottom - 8) : null, hudTop: Math.round(b.top), sw: document.documentElement.scrollWidth, vw: window.innerWidth };
+      },
+      cutHold() { clearTimeout(cutTimer); return $('s-jogo').classList.contains('s-cutin'); },
+      hugNow() { hugHud(); return Object.assign({}, hug); }
+    });
+
+    // Match events -> view (src/match.js).
+    ns.match.on('start', onMatchStart);
+    ns.match.on('move', onMatchMove);
+    ns.match.on('sync', onMatchSync);
+    ns.match.on('end', onMatchEnd);
+    ns.match.on('offer', () => update());
+    ns.match.on('offerAnswer', onOfferAnswer);
+    ns.match.on('state', () => update());
+    ns.match.on('resumed', onResumed); // F2 (ignored by a match.js without it)
+  }
+
+  function initFim() {
+    // F5c: Revanche = back to the room + PRONTO in one tap.
+    $('e-again').addEventListener('click', rematchClick);
+    $('e-leave').addEventListener('click', () => { log('SAIR DA SALA (fim de partida)'); leaveRoom(); });
+    $('e-ver').addEventListener('click', () => fimVerTabuleiro(true));
+    $('g-verres').addEventListener('click', () => fimVerTabuleiro(false));
+    // A touch on the layer before the actions skips to the end state.
+    $('g-end').addEventListener('pointerdown', fimSkip);
+  }
+
+  // F5c (a11y): a sheet that opens takes the focus (its ✕, else its first
+  // button) and gives it back to whoever had it when it closes. One observer
+  // on the class of each modal container (they open/close by .hidden).
+  function initSheetFocus() {
+    if (typeof MutationObserver !== 'function') return;
+    const back = new Map();
+    const shownNow = (el) => !el.classList.contains('hidden');
+    const mo = new MutationObserver((recs) => {
+      for (const r of recs) {
+        const el = r.target;
+        const was = r.oldValue != null && !/(^|\s)hidden(\s|$)/.test(r.oldValue);
+        const open = shownNow(el);
+        if (open === was) continue;
+        try {
+          if (open) {
+            back.set(el, document.activeElement);
+            const t = el.querySelector('.x:not(.hidden), button:not([disabled]):not(.hidden)');
+            if (t && t.offsetParent !== null) t.focus({ preventScroll: true });
+          } else {
+            const p = back.get(el);
+            back.delete(el);
+            if (p && p !== document.body && document.contains(p) && p.offsetParent !== null) p.focus({ preventScroll: true });
+          }
+        } catch (e) { /* focus is a nicety */ }
+      }
+    });
+    for (const id of ['c-overlay', 'sala-folha', 'l-invite', 'g-sheet', 'g-promo', 'g-offer', 'hist', 'ajustes', 'dlg']) {
+      const el = $(id);
+      if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    }
+  }
+
+  function init() {
+    initBase();
+    initSala();
+    initLobby();
+    initJogo();
+    initFim();
+    initSheetFocus();
+
     // three.js + chess.js + view (src/bridge.js, an ES module that runs after
     // this file): ready, failed, or never heard from.
     if (ns.ready) onReady();
@@ -3193,15 +4543,7 @@
     }
 
     // ?dev: hooks for automated tests (dev/duo.html).
-    if (new URLSearchParams(location.search).has('dev')) installDebug();
-
-    $('d-copy').addEventListener('click', copyLog);
-    $('d-reset').addEventListener('click', () => { ns.tick.resetMax(); log('máximo do tick zerado'); diagAt = 0; updateDiag(); });
-    $('d-close').addEventListener('click', () => openDiag(false));
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); back(); }
-    });
+    if (DEV) installDebug();
 
     if (new URLSearchParams(location.search).has('diag')) openDiag(true);
     show('menu');
@@ -3275,7 +4617,7 @@
       // F2
       saved() { return savedGame(); },
       resumeState() { return { resumeWait: resumeWait ? { ...resumeWait } : null, lostShown, inviting: invitingInGame }; },
-      hist() { return { open: histOpen, loading: histLoading, rows: $('h-list').children.length, status: $('h-status').textContent, score: $('h-score').textContent }; },
+      hist() { return { open: histOpen, loading: histLoading, rows: $('h-list').children.length, status: $('h-status').textContent, score: $('h-score').dataset.text || $('h-score').textContent }; },
       openHist() { openHist(); return true; },
       endScore() { return $('e-score').classList.contains('hidden') ? null : $('e-score').textContent; },
       // F3
@@ -3306,8 +4648,18 @@
       openSettings() { openSettings(); return true; },
       captures() { return { me: $('g-cap-me').dataset.text || '', peer: $('g-cap-peer').dataset.text || '', meCls: $('g-cap-me').className, peerCls: $('g-cap-peer').className, meGlyphs: $('g-cap-me').querySelectorAll('i').length, peerGlyphs: $('g-cap-peer').querySelectorAll('i').length, meAdv: ($('g-cap-me').querySelector('.adv') || {}).textContent || '', peerAdv: ($('g-cap-peer').querySelector('.adv') || {}).textContent || '', info: capInfo }; },
       warm() { return { warm: warmText(), assembleDue }; },
-      server() { return Object.assign({}, ns.net.health || {}, { text: serverTrouble(), net: ns.net.status }); }
+      server() { return Object.assign({}, ns.net.health || {}, { text: serverTrouble(), net: ns.net.status }); },
+      // F5c
+      pieceSvg(setId, type, cls) { return pieceSvg(setId, type, cls); },
+      reduced() { return { now: reducedNow(), system: systemReduced(), html: document.documentElement.classList.contains('rm') }; },
+      // Screenshots/tests of the BASE screens without the network.
+      toast(t) { toast(String(t)); return true; },
+      confirm(o) { askConfirm(Object.assign({ title: 'Teste?', msg: 'Só um teste.', yes: 'Confirmar' }, o || {})); return true; },
+      loadError(t) { showLoadError(t || 'O 3D não carregou (teste).'); return true; },
+      histRows(rows) { openHist(); histSeq++; histLoading = false; renderHist(rows || [], rows || []); return $('h-list').children.length; }
     };
+    // F5c: what the SALA+LOBBY and PARTIDA+FIM packages registered.
+    for (const k of Object.keys(debugExtra)) ns.debug[k] = debugExtra[k];
     log('?dev: window.Xadrez.debug ligado');
   }
 

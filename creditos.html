@@ -5,121 +5,109 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Xadrez 3D · créditos</title>
   <link rel="icon" href="data:,">
-  <meta name="theme-color" content="#0f1115">
+  <meta name="theme-color" content="#0c0c0f">
   <!-- Static credits page (F4). Same look as styles.css (colours, font,
        buttons), copied here on purpose: no game CSS/JS, no ?v= to keep in
        sync. Same content as CREDITS.md; keep both in step. Works without JS. -->
   <style>
+    /* F5c: the Palco tokens and fonts (same as styles.css, copied on purpose:
+       this page loads no game CSS/JS). */
+    @font-face { font-family: 'Bricolage'; src: url('assets/fonts/bricolagegrotesque/BricolageGrotesque-800-Condensed.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+    @font-face { font-family: 'Figtree'; src: url('assets/fonts/figtree/Figtree-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+    @font-face { font-family: 'Figtree'; src: url('assets/fonts/figtree/Figtree-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
     :root {
-      --bg: #0f1115;
-      --panel: #171a21;
-      --line: #2a2f3a;
-      --text: #eef0f4;
-      --muted: #9aa1ad;
-      --faint: #626a78;
-      --accent: #f2c14e;
-      --accent-ink: #1a1405;
-      --radius: 14px;
-      --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+      --palco: #0c0c0f; --giz: #f3eee4; --apoio: #cfc9be; --sussurro: #8f8a82;
+      --voce: #ffb23e; --outro: #8ec5ff; --tinta-voce: #1a1104;
+      --f-pico: 'Bricolage', 'Arial Narrow', sans-serif;
+      --f-texto: 'Figtree', system-ui, sans-serif;
     }
     * { box-sizing: border-box; }
+    html { font-synthesis: none; }
     html, body {
       margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font);
+      background: var(--palco);
+      color: var(--giz);
+      font: 400 15px/1.45 var(--f-texto);
+      -webkit-font-smoothing: antialiased;
       -webkit-text-size-adjust: 100%;
       -webkit-tap-highlight-color: transparent;
     }
     main {
       max-width: 480px;
       margin: 0 auto;
-      padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+      padding: max(12px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
-    header { text-align: center; margin: 8px 0 6px; }
-    .logo { font-size: 48px; line-height: 1; color: var(--accent); }
-    h1 { margin: 6px 0 4px; font-size: 28px; letter-spacing: 0.08em; font-weight: 800; }
-    h2 {
-      margin: 14px 0 0;
-      color: var(--faint);
-      font-size: 13px;
-      letter-spacing: 0.18em;
-      font-weight: 700;
-    }
-    p { margin: 0; line-height: 1.45; }
-    .sub { color: var(--muted); font-size: 15px; }
+    header { margin: 18px 0 6px; }
+    h1 { margin: 0 0 8px; font: 800 72px/.86 var(--f-pico); letter-spacing: -.01em; }
+    h2 { margin: 22px 0 0; color: var(--sussurro); font-size: 13px; font-weight: 600; }
+    p { margin: 0; }
+    .sub { color: var(--apoio); font-size: 15px; }
     .card {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
+      background: rgba(243, 238, 228, .04);
+      border-radius: 16px;
       padding: 14px 16px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
     }
-    .card h3 { margin: 0; font-size: 18px; letter-spacing: 0.02em; }
-    .card h3 small { color: var(--muted); font-weight: 600; font-size: 14px; }
-    .what { color: var(--muted); font-size: 14px; }
-    .meta { font-size: 14px; color: var(--text); }
-    .meta b { color: var(--accent); font-weight: 700; }
-    .note { font-size: 13px; color: var(--muted); }
-    a { color: var(--accent); overflow-wrap: anywhere; }
-    ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+    .card h3 { margin: 0; font-size: 17px; font-weight: 600; }
+    .card h3 small { color: var(--sussurro); font-weight: 400; font-size: 13px; margin-left: 4px; }
+    .what { color: var(--apoio); font-size: 15px; }
+    .meta { font-size: 13px; color: var(--sussurro); }
+    .meta b { color: var(--giz); font-weight: 600; }
+    .note { font-size: 13px; color: var(--sussurro); }
+    a { color: var(--voce); overflow-wrap: anywhere; }
+    .card a { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; }
+    ul { margin: 0; padding-left: 20px; color: var(--apoio); font-size: 15px; }
     li + li { margin-top: 4px; }
-    details {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 0 16px;
-    }
-    summary {
-      min-height: 48px;
-      display: flex;
-      align-items: center;
-      cursor: pointer;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      font-size: 15px;
-    }
-    summary::marker, summary::-webkit-details-marker { color: var(--accent); }
+    details { background: rgba(243, 238, 228, .04); border-radius: 16px; padding: 0 16px; }
+    summary { min-height: 52px; display: flex; align-items: center; cursor: pointer; font-weight: 600; font-size: 15px; }
+    summary::marker, summary::-webkit-details-marker { color: var(--voce); }
     /* License texts: reflowed into paragraphs (same words, no 80-column
        hard breaks, which wrapped badly at 393 px). */
     .lic { margin: 0 0 14px; display: flex; flex-direction: column; gap: 8px; }
-    .lic p { font-size: 13px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
-    .btn {
-      display: block;
-      width: 100%;
-      min-height: 52px;
-      padding: 14px 18px;
-      border: 1px solid var(--accent);
-      border-radius: var(--radius);
-      background: var(--accent);
-      color: var(--accent-ink);
-      font: 700 16px var(--font);
-      letter-spacing: 0.06em;
-      text-align: center;
-      text-decoration: none;
+    .lic p { font-size: 13px; line-height: 1.5; color: var(--sussurro); overflow-wrap: anywhere; }
+    .btn { text-decoration: none; }
+    .btn-texto {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      margin-left: -12px;
+      padding: 0 12px;
+      color: var(--apoio);
+      font-size: 15px;
     }
-    .btn:active { transform: scale(0.97); }
-    .back-top { margin-top: 4px; }
-    footer { margin-top: 10px; display: flex; flex-direction: column; gap: 12px; }
+    .btn-texto svg { width: 18px; height: 18px; }
+    .btn1 {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 58px;
+      border-radius: 18px;
+      background: var(--voce);
+      color: var(--tinta-voce);
+      font: 600 18px var(--f-texto);
+      box-shadow: 0 10px 40px rgba(255, 178, 62, .28);
+    }
+    .btn:active { opacity: .7; }
+    footer { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
   </style>
 </head>
 <body>
   <main>
-    <a class="btn back-top" href="./">VOLTAR</a>
+    <a class="btn btn-texto" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>voltar</a>
 
     <header>
-      <div class="logo" aria-hidden="true">&#9822;</div>
-      <h1>CRÉDITOS</h1>
-      <p class="sub">o que o Xadrez 3D usa de outras pessoas, e as licenças</p>
+      <h1>Créditos</h1>
+      <p class="sub">O que o Xadrez 3D usa de outras pessoas, e as licenças.</p>
     </header>
 
-    <h2>BIBLIOTECAS E MODELO 3D</h2>
+    <h2>Bibliotecas e modelo 3D</h2>
 
     <section class="card">
       <h3>three.js <small>r185</small></h3>
@@ -160,15 +148,34 @@
         redimensionadas, casas do Mármore recoloridas e legendas a-h/1-8.</p>
     </section>
 
-    <h2>FEITO PARA O JOGO</h2>
+    <h2>Fontes</h2>
+
+    <section class="card">
+      <h3>Bricolage Grotesque <small>800 condensada</small></h3>
+      <p class="what">os títulos e os números grandes</p>
+      <p class="meta">Copyright 2022 The Bricolage Grotesque Project Authors · licença <b>SIL OFL 1.1</b></p>
+      <a href="https://github.com/ateliertriay/bricolage" rel="noopener" target="_blank">github.com/ateliertriay/bricolage</a>
+      <p class="note">Recorte latin + latin-ext. Arquivo e OFL.txt em assets/fonts/bricolagegrotesque/.</p>
+    </section>
+
+    <section class="card">
+      <h3>Figtree <small>400 e 600</small></h3>
+      <p class="what">todo o texto do jogo</p>
+      <p class="meta">Copyright 2022 The Figtree Project Authors · licença <b>SIL OFL 1.1</b></p>
+      <a href="https://github.com/erikdkennedy/figtree" rel="noopener" target="_blank">github.com/erikdkennedy/figtree</a>
+      <p class="note">Recorte latin + latin-ext. Arquivos e OFL.txt em assets/fonts/figtree/.</p>
+    </section>
+
+    <h2>Feito para o jogo</h2>
     <ul>
       <li>O set Brinquedo, o tabuleiro Madeira, as animações e os efeitos.</li>
+      <li>As silhuetas das peças nas telas: nossas, traçadas da geometria do jogo (as do Clássico vêm do modelo da Poly Haven, CC0).</li>
       <li>O app Android e o ícone do cavalo: código próprio, sem bibliotecas.</li>
       <li>A conexão entre os celulares, que veio do jogo Axis Invaders.</li>
       <li>Salas e histórico: Supabase. Site: GitHub Pages.</li>
     </ul>
 
-    <h2>TEXTOS DAS LICENÇAS</h2>
+    <h2>Textos das licenças</h2>
 
     <details>
       <summary>three.js (MIT)</summary>
@@ -222,8 +229,33 @@
       <p class="note" style="margin-bottom:14px"><a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noopener" target="_blank">creativecommons.org/publicdomain/zero/1.0</a></p>
     </details>
 
+    <details>
+      <summary>Bricolage Grotesque e Figtree (SIL OFL 1.1)</summary>
+<div class="lic">
+        <p>Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)</p>
+        <p>Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)</p>
+        <p>This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL</p>
+        <p>----------------------------------------------------------- SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007 -----------------------------------------------------------</p>
+        <p>PREAMBLE The goals of the Open Font License (OFL) are to stimulate worldwide development of collaborative font projects, to support the font creation efforts of academic and linguistic communities, and to provide a free and open framework in which fonts may be shared and improved in partnership with others.</p>
+        <p>The OFL allows the licensed fonts to be used, studied, modified and redistributed freely as long as they are not sold by themselves. The fonts, including any derivative works, can be bundled, embedded, redistributed and/or sold with any software provided that any reserved names are not used by derivative works. The fonts and derivatives, however, cannot be released under any other type of license. The requirement for fonts to remain under this license does not apply to any document created using the fonts or their derivatives.</p>
+        <p>DEFINITIONS "Font Software" refers to the set of files released by the Copyright Holder(s) under this license and clearly marked as such. This may include source files, build scripts and documentation.</p>
+        <p>"Reserved Font Name" refers to any names specified as such after the copyright statement(s).</p>
+        <p>"Original Version" refers to the collection of Font Software components as distributed by the Copyright Holder(s).</p>
+        <p>"Modified Version" refers to any derivative made by adding to, deleting, or substituting -- in part or in whole -- any of the components of the Original Version, by changing formats or by porting the Font Software to a new environment.</p>
+        <p>"Author" refers to any designer, engineer, programmer, technical writer or other person who contributed to the Font Software.</p>
+        <p>PERMISSION &amp; CONDITIONS Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the following conditions:</p>
+        <p>1) Neither the Font Software nor any of its individual components, in Original or Modified Versions, may be sold by itself.</p>
+        <p>2) Original or Modified Versions of the Font Software may be bundled, redistributed and/or sold with any software, provided that each copy contains the above copyright notice and this license. These can be included either as stand-alone text files, human-readable headers or in the appropriate machine-readable metadata fields within text or binary files as long as those fields can be easily viewed by the user.</p>
+        <p>3) No Modified Version of the Font Software may use the Reserved Font Name(s) unless explicit written permission is granted by the corresponding Copyright Holder. This restriction only applies to the primary font name as presented to the users.</p>
+        <p>4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font Software shall not be used to promote, endorse or advertise any Modified Version, except to acknowledge the contribution(s) of the Copyright Holder(s) and the Author(s) or with their explicit written permission.</p>
+        <p>5) The Font Software, modified or unmodified, in part or in whole, must be distributed entirely under this license, and must not be distributed under any other license. The requirement for fonts to remain under this license does not apply to any document created using the Font Software.</p>
+        <p>TERMINATION This license becomes null and void if any of the above conditions are not met.</p>
+        <p>DISCLAIMER THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.</p>
+      </div>
+    </details>
+
     <footer>
-      <a class="btn" href="./">VOLTAR</a>
+      <a class="btn btn1" href="./">Voltar ao jogo</a>
     </footer>
   </main>
   <!-- Optional (the page works without it): inside the Android app the system

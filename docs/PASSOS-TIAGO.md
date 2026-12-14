@@ -231,6 +231,47 @@ Se algo falhar, abra com `?dev&diag`, vá em ⋯ → DIAGNÓSTICO → **COPIAR L
 
 ---
 
+## Bloco F5: redesenho Palco (versão `0.6-f5`, app 0.5, sem APK novo)
+
+**O que mudou:** o jogo inteiro ganhou a cara da direção **Palco**, a que você escolheu, com os dois enxertos (a SALA da Caixa de brinquedos e a derrota da Mesa). Regra de cor em todas as telas, nos dois celulares: **âmbar = você, azul-gelo = o outro**.
+- **Menu, nome, convite, ajustes, histórico:** fontes novas (Bricolage Grotesque nos títulos, Figtree no texto, as duas grátis e guardadas no próprio site), botões e folhas novas. Os links "Teste 3D" e "Set Brinquedo", o código e o endereço da sala e os tempos em ms só aparecem com `?dev`.
+- **SALA:** sem QR grande. Mostra "Quem vem? falta 1", o lugar do outro tracejado, um tabuleiro desenhado onde as suas peças caem, e dois celulares se encostando. O QR fica atrás do botão **Mostrar QR**, com **Copiar link**.
+- **A SALA não monta mais o 3D.** Isso era o que travava o celular e podia derrubar o convite NFC. Agora o 3D só começa depois que o outro chega.
+- **Chegada:** "Ana chegou!", os dois nomes grandes e o placar de vocês, enquanto o 3D monta por trás.
+- **Lobby:** o nome e o estado do outro no alto ("escolhendo · Brinquedo", "Ana confirmou"); embaixo, Suas peças, Tabuleiro, Pronto.
+- **Partida:** sem barras. A vez é uma luz na borda (âmbar embaixo = sua vez, azul em cima = vez do outro, vermelha = xeque). Uma frase conta o último lance ("Ana tomou seu cavalo em f6"). No xeque, uma faixa vermelha estreita com "Xeque!" passa pela borda do tabuleiro de quem levou. O ⋯ virou uma folha curta.
+- **Xeque discreto da Mesa (a seu pedido):** saiu o "Xeque" gigante atravessando a tela com tremor; no lugar, a faixa estreita de 1,9 s na borda do tabuleiro do seu lado, com a peça e a casa ("cavalo em c2"), que assenta em "sua vez · saia do xeque".
+- **Fim em três tempos:** quem vence vê "Xeque-mate" grande, depois "Você venceu" e o placar subindo; quem perde vê o tabuleiro em primeiro plano, luz fria e um título pequeno ("Ana levou essa."). Um toque pula. **Revanche é um toque só**, e o outro vê "Ana quer revanche".
+
+**Teste no celular (≈15 min, Poco + iPhone).** O roteiro completo está em `TESTE-DUPLA.md`, seções 1 a 4b. Antes, confira `v0.6-f5` no rodapé dos dois.
+1. **NFC depois de 10 s na SALA (o mais importante).** No Poco: Jogar com alguém → nome → espere **10 s** parado na SALA → encoste o iPhone. O convite tem que passar. Anote também: quantos segundos entre "Ana chegou!" e o tabuleiro 3D aparecer no Poco, e se a animação da chegada **congela** no meio. Se o convite falhar: 5 toques na versão → DIAGNÓSTICO → COPIAR LOG e me mande.
+2. **Partida inteira:** jogue até o fim com captura, roque, xeque e promoção. A luz da vez está clara nos dois? A frase do último lance bate com o que aconteceu? A faixa do xeque aparece só em quem levou, encostada na borda do tabuleiro, sem cobrir o seu rei? (Em celular baixo ela passa por cima do seu nome por uns 2 s; isso é de propósito, para não cobrir o rei. Diga se incomoda.)
+3. **Vitória e derrota nos dois aparelhos:** jogue **duas** partidas curtas (dá para combinar o mate do louco), de modo que cada celular veja uma vitória e uma derrota. A vitória comemora? A derrota fica sóbria, sem palavra gigante? O placar sobe do lado certo?
+4. **Revanche:** um toca Revanche primeiro. No outro aparece "Ana quer revanche"? Quando o segundo toca, a partida começa sem repetir a chegada e com as cores trocadas?
+5. **iPhone à noite com brilho baixo:** à noite, brilho no mínimo ou quase, abra o menu, o lobby, uma partida e um fim. Dá para ler tudo? Algum texto cinza some no fundo escuro? A luz azul da vez do outro dá para ver?
+
+**Decisões que tomei sem você (revise):**
+- **Sem cor antes da 1ª partida:** a SALA, a chegada e o lobby da 1ª partida não dizem quem fica com as brancas, porque a cor é sorteada só no começo. Da 2ª partida em diante o lobby diz "agora você joga de pretas".
+- **Nomes sem artigo e sem gênero:** o jogo não sabe se é "o Tiago" ou "a Ana". Por isso: "Ana levou essa.", "Ana confirmou", "Ana chegou!".
+- **Revanche em um toque** = volta à sala já com Pronto ligado. Dá para cancelar no lobby.
+- **Convite NFC renovado a cada ~0,75 s** (era ~1 s), para continuar abaixo de 1 s mesmo com uma travadinha. O app não mudou.
+- **Folhas** (Ajustes, Histórico, confirmações) só sobem um pouquinho e aparecem por esmaecimento. Com a subida inteira, um toque logo depois de abrir caía na linha errada.
+- **Ficaram de fora** (precisariam de APK novo ou de mudar o protocolo de rede): a onda no instante exato do toque NFC; "Tiago te chamou" e o placar já na tela do convite; "chegou pelo iPhone"; placar por pessoa de verdade (continua somado pelo nome, neste celular).
+- **Diagnóstico:** continua nos 5 toques na versão; no ⋯ da partida, só com `?dev`.
+- **Elevação da câmera** continua 39°. Subir para ~50° deixaria o tabuleiro uns 22 % mais alto na tela; é a pergunta que ficou aberta em `docs/design/`.
+- **Set Latão** (`?dev`) usa os desenhos das peças do Clássico nas capturas, na promoção e no último lance.
+
+**Problemas conhecidos:**
+- **O 3D do Poco chega mais tarde na 1ª vez.** Como a SALA não monta mais o 3D, ele monta depois que o outro chega. No PC lento (simulando celular fraco) foram **5,7 a 6,6 s** entre o pareamento e o tabuleiro 3D (antes era na hora); a chegada desenhada cobre esse tempo. Revanche não repete isso.
+- **As duas cerimônias ficam fora de sincronia:** o iPhone pode montar o tabuleiro 1 a 3 s antes do Poco.
+- **A chegada pode congelar no Poco** enquanto o 3D monta, se o WebView do Android não animar fora da linha principal. No Chrome do PC ela continua se mexendo; no Poco eu não medi. Se congelar, não perde nada, só fica feio (passo 1 do teste).
+- **Em celular lento, a 1ª cerimônia 3D pode durar uns 5 s** em vez de 2 s: ela espera as travadas em vez de pular.
+- **"Escolham as peças"** cobre a fileira de baixo do tabuleiro por uns 4 s na 1ª vez do lobby.
+- **Leitor de tela** (VoiceOver/TalkBack): não testei.
+- Continuam os da F4c: tabela `partidas` legível por quem tem a chave pública; os testes automáticos gravam partidas de teste nela.
+
+---
+
 ## Já feito (F0)
 
 - ✅ Supabase: projeto `xadrez` criado, chave publishable no código, tabela `keepalive` criada, secrets do GitHub criados.

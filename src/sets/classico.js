@@ -4,7 +4,7 @@
 // 'glb' in src/sets/manifest.js goes through createGlbSet, so a new .glb set
 // needs no code of its own.
 //
-//   import { loadGlb, createGlbSet, assetUrl } from './classico.js?v=f4c';
+//   import { loadGlb, createGlbSet, assetUrl } from './classico.js?v=f5';
 //   const def = window.Xadrez.setManifest.find((s) => s.id === 'classico');
 //   const gltf = await loadGlb(assetUrl(def.file), def.bytes, (pct) => ...);
 //   const set = createGlbSet(THREE, gltf, def);
@@ -26,7 +26,7 @@
 // never disposes anything.
 
 import * as THREE from 'three';
-import './manifest.js?v=f4c';   // publishes window.Xadrez.setManifest
+import './manifest.js?v=f5';   // publishes window.Xadrez.setManifest
 
 // A manifest path (from the repo root) -> absolute URL.
 export function assetUrl(file) { return new URL('../../' + file, import.meta.url).href; }

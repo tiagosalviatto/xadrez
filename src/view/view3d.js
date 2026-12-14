@@ -5,7 +5,7 @@
 // animation goes through ONE function (rebuildPieces): setPosition, setSets,
 // the WebGL context restore and dispose/mount all use it.
 //
-//   import { view3d } from './view/view3d.js?v=f4c';   // also default export
+//   import { view3d } from './view/view3d.js?v=f5';   // also default export
 //   await view3d.mount(canvas);
 //   view3d.setSets({ w: setObj, b: setObj });           // ns.sets.load(...) results
 //   view3d.setBoard(boardDef);                          // ns.boards.load(...) result
@@ -68,21 +68,23 @@
 // - setSpeed(0.5) also shortens the turn pulse and the selection lift.
 
 import * as THREE from 'three';
-import { createBrinquedoSet } from '../sets/brinquedo.js?v=f4c';
-import { createStage, CAMERA } from './scene.js?v=f4c';
-import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=f4c';
-import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=f4c';
-import { createAnimator, ease } from './anim.js?v=f4c';
-import { createTilt } from './tilt.js?v=f4c';
-import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=f4c';
-import { createGestures } from './gestures.js?v=f4c';
-import { profileOf, setTip } from './motion.js?v=f4c';
-import { createFx } from './fx.js?v=f4c';
+import { createBrinquedoSet } from '../sets/brinquedo.js?v=f5';
+import { createStage, CAMERA } from './scene.js?v=f5';
+import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=f5';
+import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=f5';
+import { createAnimator, ease } from './anim.js?v=f5';
+import { createTilt } from './tilt.js?v=f5';
+import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=f5';
+import { createGestures } from './gestures.js?v=f5';
+import { profileOf, setTip } from './motion.js?v=f5';
+import { createFx } from './fx.js?v=f5';
 
 const LIFT = 0.12;             // selected piece rises this much
 const LIFT_MS = 120;
 const ROOK_DELAY_MS = 120;     // castling: the rook starts after the king
 const STALL_MS = 1500;         // jobs pending and no frame for this long = rAF stalled: land them
+const ASSEMBLY_STALL_MS = 5000; // the connection ceremony: frames may pause longer (GPU busy compiling) before it is landed
+const MAX_FRAME_GAP_MS = 700;  // a longer gap (and > 4x the usual frame) = main thread stuck: the job's clock waits (anim.js)
 const CAM_MS = 400;            // preset / reset transition
 const SNAP_MS = 180;           // azimuth snap / zoom recentre after a gesture
 const SAVE_MS = 350;           // wheel zoom: settle + save after this pause
@@ -575,7 +577,20 @@ function settleWarmWaiters() {
   warmWaiters.clear();
 }
 
+// F5c (spec-palco 3.1): the host's SALA has no 3D. While `warmHold` (set by
+// the UI while screen === 'sala'), no prewarm at all; it resumes on release.
+// warmNow() (the ceremony's own warm-up) ignores it: no ceremony on the SALA.
+let warmHold = false;
+function setWarmHold(on) {
+  on = !!on;
+  if (on === warmHold) return;
+  warmHold = on;
+  if (on) { cancelWarm(); dropFence(); }
+  else if (stage && world && !stage.lost && !isWarm()) scheduleWarm(0);
+}
+
 function scheduleWarm(delay = WARM_DELAY_MS) {
+  if (warmHold) return;
   if (!stage || !world) return;
   if (warmTimer || warmIdle) return;
   warmTimer = setTimeout(() => {
@@ -848,6 +863,7 @@ function warmGentleStep(why) {
 // unit per step (after the programs are ready or WARM_READY_MAX_MS). F4c:
 // while warmGentle(), phase 1 is the program pipeline above instead.
 function warmStep() {
+  if (warmHold) return;
   if (!stage || !world || stage.lost || warmRunning) return;
   if (warmBusy()) { scheduleWarm(WARM_RETRY_MS); return; }
   warmRunning = true;
@@ -932,6 +948,7 @@ function resetWarm() {
 // Phase 1 right away for whatever is not warm yet (what the F3 prewarm did
 // synchronously), the draws in the next idle tasks.
 function warmFirstCompile() {
+  if (warmHold) return;
   if (!stage || !world || stage.lost) return;
   if (warmBusy() || warmRunning) { scheduleWarm(); return; }
   cancelWarm();
@@ -1134,12 +1151,24 @@ function makeCtx(tracks) {
 // Some WebViews (and background panes) stop rAF without setting
 // document.hidden; a job promise must never hang the caller. While jobs are
 // pending, no frame for STALL_MS = land everything (final state, promises true).
-function armStallGuard() {
+// F5c: a long task (shader compile under load) also delays this interval; a
+// tick that comes late means the main thread was busy, not that rAF stopped,
+// so rAF gets a fresh STALL_MS from then (the host's first ceremony was being
+// skipped whole right after a 3.9 s compile).
+let stallTickAt = 0;
+let stallLimit = STALL_MS;
+function armStallGuard(ms = STALL_MS) {
   lastQueueAt = performance.now();
+  stallLimit = Math.max(stallLimit, ms);
   if (stallTimer) return;
+  stallTickAt = performance.now();
   stallTimer = setInterval(() => {
-    if (!animator || !animator.busy()) { clearInterval(stallTimer); stallTimer = 0; return; }
-    if (debugClock === null && performance.now() - Math.max(lastFrameAt, lastQueueAt) > STALL_MS) {
+    if (!animator || !animator.busy()) { clearInterval(stallTimer); stallTimer = 0; stallLimit = STALL_MS; return; }
+    const now = performance.now();
+    const late = now - stallTickAt > 1000;   // the interval is 400 ms
+    stallTickAt = now;
+    if (late) { lastQueueAt = Math.max(lastQueueAt, now); return; }
+    if (debugClock === null && now - Math.max(lastFrameAt, lastQueueAt) > stallLimit) {
       console.warn('[view3d] sem quadros com animação pendente: pulando para o fim');
       skipAnimation();
     }
@@ -1147,9 +1176,9 @@ function armStallGuard() {
 }
 
 // Common tail of every job: a hidden view gets no frames, so land it now.
-function started(done) {
+function started(done, stallMs) {
   if (!visible || document.hidden || (stage && stage.lost)) animator.skip();
-  else armStallGuard();
+  else armStallGuard(stallMs);
   return done;
 }
 
@@ -1345,12 +1374,18 @@ function playAssembly(opts = {}) {
   });
   function endAssembly() {
     assembling = Math.max(0, assembling - 1);
+    const waited = animator.absorbed ? animator.absorbed() : 0;
+    if (waited > 0) diag(`cerimônia: esperou ${waited} ms de travadas (sem quadro)`);
     for (const r of recs) r.anim = Math.max(0, r.anim - 1);
     resetBoardPose();
     applyLifts(false);
     updateShadows();
   }
-  return started(done);
+  // F5c: the first ceremony comes right after the mount and the prewarm; with
+  // the GPU still compiling, frames can pause > 1.5 s on a visible page. The
+  // ceremony waits up to 5 s for them (then resumes where it froze, anim.js)
+  // instead of being landed whole.
+  return started(done, ASSEMBLY_STALL_MS);
 }
 
 function skipAnimation() {
@@ -1651,7 +1686,7 @@ function onFrame(now) {
     perf.prev = now;
   }
   lastFrameAt = t;
-  const more = animator.step(now);
+  const more = animator.step(now, debugClock === null ? MAX_FRAME_GAP_MS : 0);
   const camMore = camAnim ? camAnim.step(now) : false;
   const pulseMore = pulse ? pulse.step(now) : false;
   const fxMore = particles ? particles.step(now) : false;
@@ -2305,6 +2340,7 @@ function dispose() {
   clearTimeout(saveTimer);
   clearInterval(stallTimer);
   stallTimer = 0;
+  stallLimit = STALL_MS;
   // A transition in flight lands on its target first (never save a half-way pose).
   if (camAnim && stage) camAnim.skip();
   if (stage) camState = stage.rig.get();
@@ -2434,6 +2470,7 @@ const _debug = {
   get warmSlices() { return warmSlices; },
   mountSteps: () => mountSteps.slice(),
   warmGentle: () => warmGentle(),
+  warmHold: () => warmHold,
   warmTodo: () => { const t = warmTodo(); return { sets: t.sets.map((x) => x.id || '?'), boards: t.boards.map((x) => x.id || '?'), extras: t.extras }; },
   get reducedOverride() { return reducedOverride; },
   dprInfo: () => ({
@@ -2494,6 +2531,7 @@ export const view3d = {
   projectSquare, pickCheck,
   setSets, getSets, setBoard, getBoard, playCheck, playMate, playAssembly, setSpeed, onFx,
   prewarmAll, isWarm, getDpr, getDprInfo, resetDpr, setReducedMotion, isReducedMotion, getSpeed,
+  setWarmHold,
   PRESETS, PRESET_ORDER,
   _debug,
 };
@@ -2504,5 +2542,6 @@ export {
   projectSquare, pickCheck,
   setSets, getSets, setBoard, getBoard, playCheck, playMate, playAssembly, setSpeed, onFx,
   prewarmAll, isWarm, getDpr, getDprInfo, resetDpr, setReducedMotion, isReducedMotion, getSpeed,
+  setWarmHold,
 };
 export default view3d;

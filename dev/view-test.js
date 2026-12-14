@@ -34,9 +34,9 @@
 //   pickCheck, scenarios, runScenarios(opts), applyCombo(i), fx (events)}.
 
 import * as THREE from 'three';
-import { view3d } from '../src/view/view3d.js?v=f4c';
+import { view3d } from '../src/view/view3d.js?v=f5';
 import { Chess } from '../vendor/chess-1.4.0.js';
-import '../src/sets/manifest.js?v=f4c';   // window.Xadrez.setManifest: set names for ?sets=
+import '../src/sets/manifest.js?v=f5';   // window.Xadrez.setManifest: set names for ?sets=
 
 const T = window.__viewTest;
 const $ = (id) => document.getElementById(id);
@@ -500,7 +500,7 @@ const setCache = {};
 
 async function loadRegistry() {
   try {
-    reg = await import('../src/sets/registry.js?v=f4c');
+    reg = await import('../src/sets/registry.js?v=f5');
     if (!reg.sets || !reg.boards) reg = null;
   } catch (err) {
     reg = null;
@@ -515,11 +515,11 @@ async function loadSet(id) {
   if (reg) {
     s = await reg.sets.load(id);
   } else if (id === 'brinquedo') {
-    const m = await import('../src/sets/brinquedo.js?v=f4c');
+    const m = await import('../src/sets/brinquedo.js?v=f5');
     s = { motion: 'elastico', ...m.createBrinquedoSet(THREE) };   // motion: as src/sets/manifest.js
   } else {
     try {
-      const m = await import('../src/sets/classico.js?v=f4c');
+      const m = await import('../src/sets/classico.js?v=f5');
       s = m.createClassicoSet(THREE, await m.loadGlb(m.CLASSICO_URL, m.CLASSICO_BYTES));
     } catch (err) {
       const b = await loadSet('brinquedo');

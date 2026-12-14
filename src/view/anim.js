@@ -42,6 +42,11 @@ export function createAnimator(requestRender) {
   const tweens = new Set();     // {t0, ms, fn, easing, resolve}
   const queue = [];             // pending jobs {build, resolve}
   let current = null;           // running job {tracks, t0, onEnd, resolve}
+  let lastStep = 0;             // the previous step()'s clock (stall absorption)
+  let frameEma = 16;            // usual interval between two steps (ms)
+  let lastAbsorbed = 0;         // stall ms the last ended job waited out (diagnostics)
+  const IDLE_MS = 10000;        // a longer gap = the loop was idle (render on demand), not a hitch
+  const STALL_BUDGET_MS = 3000; // most a job's clock is pushed by stalls
   let speed = 1;
   const planned = [];           // planned length (ms, after speed) of the last jobs started
 
@@ -95,6 +100,7 @@ export function createAnimator(requestRender) {
   }
 
   function endJob(job) {
+    lastAbsorbed = Math.round(job.absorbed || 0);
     try { if (job.onEnd) job.onEnd(); } catch (err) { console.error('[view3d] onEnd:', err); }
     job.resolve(true);
   }
@@ -133,7 +139,28 @@ export function createAnimator(requestRender) {
   // ---------------------------------------------------------------- loop
 
   // Returns true while frames are still needed.
-  function step(now) {
+  // maxGap (F5c): a frame that comes after a HITCH (gap > maxGap and > 4x
+  // the usual frame interval: a shader compile, a GC, a busy phone) means
+  // the main thread was stuck, not that time passed for the user: the
+  // running job's clock is pushed forward by the excess (at most
+  // STALL_BUDGET_MS per job), so the animation resumes where it froze instead
+  // of landing in one frame. A steadily slow frame rate is NOT a hitch (the
+  // usual interval follows it) and plays in wall time as before. 0 / no
+  // argument = wall clock (the debug clock of the benches).
+  function step(now, maxGap) {
+    const gap = lastStep > 0 ? now - lastStep : 0;
+    lastStep = now;
+    if (gap > 0 && gap < IDLE_MS) {
+      const hitch = maxGap > 0 && gap > maxGap && gap > 4 * frameEma;
+      if (hitch && current && current.t0 < now - gap) {
+        const absorb = Math.min(gap - frameEma, STALL_BUDGET_MS - (current.absorbed || 0));
+        if (absorb > 0) { current.t0 += absorb; current.absorbed = (current.absorbed || 0) + absorb; }
+      }
+      // every gap teaches the usual interval (clipped: one freeze must not
+      // make the next ones look normal), so a slow but steady frame rate
+      // stops counting as hitches after a frame or two
+      frameEma += (Math.min(gap, 1000) - frameEma) * 0.25;
+    }
     for (const tw of tweens) {
       if (tw.t0 < 0) tw.t0 = now;
       const t = clamp01((now - tw.t0) / tw.ms);
@@ -187,5 +214,5 @@ export function createAnimator(requestRender) {
     return speed;
   }
 
-  return { tween, enqueue, step, skip, cancel, busy, setSpeed, get speed() { return speed; }, planned: () => planned.slice() };
+  return { tween, enqueue, step, skip, cancel, busy, setSpeed, get speed() { return speed; }, planned: () => planned.slice(), absorbed: () => lastAbsorbed };
 }

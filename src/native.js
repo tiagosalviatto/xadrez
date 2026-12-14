@@ -38,8 +38,9 @@
     syncInvite(url) {
       if (!bridge) return null;
       const now = performance.now();
-      // 900 ms: with the 250 ms tick this re-sends once a second (TTL in the app: 3 s).
-      if (url === inviteUrl && now - inviteAt < 900) return null;
+      // F5c: 650 ms (was 900): with the 250 ms tick this re-sends every ~750 ms, so one
+      // late tick still keeps the gap under 1 s (TTL in the app: 3 s).
+      if (url === inviteUrl && now - inviteAt < 650) return null;
       inviteUrl = url;
       inviteAt = now;
       const r = call('setInvite', url);
