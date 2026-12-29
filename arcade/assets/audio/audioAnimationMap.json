@@ -219,6 +219,41 @@
         1.06
       ],
       "pitchMode": "random"
+    },
+    "tire_squeal": {
+      "moment": "Kart wobbles at the limit of a curve",
+      "where": "jogos/corrida.js",
+      "pitch": [
+        0.95,
+        1.08
+      ],
+      "pitchMode": "random",
+      "noRepeat": true
+    },
+    "motor": {
+      "moment": "Every frame of the race; live synth, not a file",
+      "where": "audio.js motor()",
+      "input": "speed 0..1"
+    },
+    "bow_twang": {
+      "moment": "Release of the string, frame 0",
+      "where": "jogos/arco.js",
+      "pitch": [
+        0.95,
+        1.08
+      ],
+      "pitchMode": "random",
+      "noRepeat": true
+    },
+    "suction_thwop": {
+      "moment": "Arrow sticks to the target, frame of the squash",
+      "where": "jogos/arco.js",
+      "pitch": [
+        0.93,
+        1.08
+      ],
+      "pitchMode": "random",
+      "noRepeat": true
     }
   }
 }

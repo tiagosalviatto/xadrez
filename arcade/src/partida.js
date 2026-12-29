@@ -6,7 +6,7 @@ export const carregar = (g) => import(`./jogos/${g}.js`);
 
 export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela, rosto, esc, robo, aoFim }) {
   const info = jogoDe(m.g), gente = m.j.map((i, k) => { const c = sala.estado.s.find(x => x.i === i) || { i, n: 'Saiu', w: 'bolota' }; return { i, n: c.n, w: c.w, k }; }), joga = m.j.includes(eu), hz = Math.min(20, Math.max(2, Number(new URLSearchParams(location.search).get('hz')) || 8));
-  let mod = null, jogo = null, t0 = m.t0, acabou = false, morta = false, conta = null, oficial = null, falta = false, pedidos = 0, ultimoEnvio = {}, fila = [], pediu = 0; const atrasos = [], limpar = [];
+  let mod = null, jogo = null, t0 = m.t0, acabou = false, morta = false, conta = null, oficial = null, falta = false, pedidos = 0, falhas = 0, ultimoEnvio = {}, fila = [], pediu = 0; const atrasos = [], limpar = [];
   const fase = () => { const q = sala.estado && sala.estado.m; if (q && q.k === m.k) t0 = q.t0; return sala.relogio - t0; };
   const semente = (sal = '') => { let h = 2166136261; for (const c of m.k + sal) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return () => { h = (h + 0x6D2B79F5) >>> 0; let t = Math.imul(h ^ (h >>> 15), h | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const cv = document.getElementById('arena');
@@ -36,7 +36,8 @@ export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela
   let resultado = null, cedoEm = 0;
   function quadro(t, dt) {
     if (morta) return; const f = fase();
-    if (jogo) { jogo.quadro(Math.min(0.05, dt), f, t); if (robo && f > 0 && !acabou && jogo.robo && t - (quadro.r || 0) > 120) { quadro.r = t; jogo.robo(f); } }
+    if (jogo) { try { jogo.quadro(Math.min(0.05, dt), f, t); } catch (e) { if (falhas++ < 3) console.error(e); } // a bug in one game must not freeze the clock and the result
+      if (robo && f > 0 && !acabou && jogo.robo && t - (quadro.r || 0) > 120) { quadro.r = t; jogo.robo(f); } }
     if (f < 0) { tela.instrucao(f < -3050, sala.estado.m); const n = Math.ceil(-f / 1000); if (n !== conta && n <= 3) { conta = n; faixa(String(n)); som('ui_pop', {}); vibra(10); } }
     else if (conta !== 0) { conta = 0; tela.instrucao(false); if (f < 2500) { faixa('Já!', '', true, 700); som('ui_pop', {}); vibra(40); } ctx.placar(); if (f > 2500) pedir(); }
     if (falta && pediu && performance.now() - pediu > 1600 && !acabou && pedidos++ < 6) pedir();

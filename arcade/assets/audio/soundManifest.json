@@ -226,6 +226,49 @@
       "cooldownMs": 200,
       "durationMs": 600
     },
+    "tire_squeal": {
+      "files": [
+        "sfx/tire_squeal_01.wav",
+        "sfx/tire_squeal_02.wav",
+        "sfx/tire_squeal_03.wav"
+      ],
+      "volume": 0.6,
+      "pitch": [
+        0.95,
+        1.08
+      ],
+      "cooldownMs": 160,
+      "durationMs": 400
+    },
+    "bow_twang": {
+      "files": [
+        "sfx/bow_twang_01.wav",
+        "sfx/bow_twang_02.wav",
+        "sfx/bow_twang_03.wav"
+      ],
+      "volume": 0.75,
+      "pitch": [
+        0.95,
+        1.08
+      ],
+      "cooldownMs": 60,
+      "durationMs": 500
+    },
+    "suction_thwop": {
+      "files": [
+        "sfx/suction_thwop_01.wav",
+        "sfx/suction_thwop_02.wav",
+        "sfx/suction_thwop_03.wav",
+        "sfx/suction_thwop_04.wav"
+      ],
+      "volume": 0.85,
+      "pitch": [
+        0.93,
+        1.08
+      ],
+      "cooldownMs": 40,
+      "durationMs": 340
+    },
     "ball_clack": {
       "files": [
         "sfx/ball_clack_01.wav",

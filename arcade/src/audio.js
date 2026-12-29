@@ -9,7 +9,14 @@ export function criarAudio({ eu, ligado = true }) {
     await dados; for (const [f, b] of buf) if (b instanceof ArrayBuffer) try { buf.set(f, await ctx.decodeAudioData(b)); } catch { buf.delete(f); }
   }
   const lerp = ([a, b], k) => a + (b - a) * k;
+  // Toy engine: som('motor', { v: 0..1, forca: 0..1 }) on every frame; it fades out by itself when the calls stop.
+  let mot = null; function motor({ v = 0, forca = 1 }) {
+    if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    if (!mot) { const a = ctx.createOscillator(), b = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain(); a.type = 'sawtooth'; b.type = 'square'; l.type = 'sine'; f.type = 'lowpass'; f.Q.value = 3; g.gain.value = 0; lg.gain.value = 0; l.connect(lg); lg.connect(g.gain); a.connect(f); b.connect(f); f.connect(g); g.connect(saida); a.start(); b.start(); l.start(); mot = { a, b, l, lg, f, g, em: 0, ver: setInterval(() => { if (performance.now() - mot.em > 180) { const m = mot; mot = null; clearInterval(m.ver); m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.06); m.lg.gain.setTargetAtTime(0, ctx.currentTime, 0.06); setTimeout(() => { m.a.stop(); m.b.stop(); m.l.stop(); m.g.disconnect(); }, 500); } }, 120) }; }
+    mot.em = performance.now(); const hz = 46 + 118 * Math.max(0, Math.min(1.2, v)), k = 0.06; mot.a.frequency.setTargetAtTime(hz, t, k); mot.b.frequency.setTargetAtTime(hz * 1.505, t, k); mot.l.frequency.setTargetAtTime(9 + 22 * v, t, k); mot.f.frequency.setTargetAtTime(260 + 1100 * v * (0.5 + 0.5 * forca), t, k); const q = 0.035 + 0.05 * v * (0.6 + 0.4 * forca); mot.g.gain.setTargetAtTime(q, t, k); mot.lg.gain.setTargetAtTime(q * 0.35, t, k);
+  }
   function tocar(nome, d = {}) {
+    if (nome === 'motor') return motor(d);
     if (!ctx || !man || ctx.state !== 'running' || !man[nome]) return false; const s = man[nome], m = mapa.cues[nome] || {}, meu = !d.b || d.b.id === eu, n = performance.now(), quem = nome + (d.b ? d.b.id : '');
     if ((m.ownOnly && !meu) || (m.minInput != null && d.v < m.minInput) || n - (ultimo[quem] ?? -1e9) < s.cooldownMs) return false; ultimo[quem] = n;
     const k = m.input ? Math.min(1, Math.max(0, ((d.v ?? m.to) - m.from) / (m.to - m.from))) : 1; let i = Math.floor(Math.random() * s.files.length); if (m.noRepeat && s.files.length > 1 && i === tomada[nome]) i = (i + 1) % s.files.length; tomada[nome] = i;
