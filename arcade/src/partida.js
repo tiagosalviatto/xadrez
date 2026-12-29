@@ -38,8 +38,8 @@ export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela
     if (morta) return; const f = fase();
     if (jogo) { try { jogo.quadro(Math.min(0.05, dt), f, t); } catch (e) { if (falhas++ < 3) console.error(e); } // a bug in one game must not freeze the clock and the result
       if (robo && f > 0 && !acabou && jogo.robo && t - (quadro.r || 0) > 120) { quadro.r = t; jogo.robo(f); } }
-    if (f < 0) { tela.instrucao(f < -3050, sala.estado.m); const n = Math.ceil(-f / 1000); if (n !== conta && n <= 3) { conta = n; faixa(String(n)); som('ui_pop', {}); vibra(10); } }
-    else if (conta !== 0) { conta = 0; tela.instrucao(false); if (f < 2500) { faixa('Já!', '', true, 700); som('ui_pop', {}); vibra(40); } ctx.placar(); if (f > 2500) pedir(); }
+    if (f < 0) { tela.instrucao(f < -3050, sala.estado.m); const n = Math.ceil(-f / 1000); if (n !== conta && n <= 3) { conta = n; faixa(String(n)); som('count_tick', {}); vibra(10); } }
+    else if (conta !== 0) { conta = 0; tela.instrucao(false); if (f < 2500) { faixa('Já!', '', true, 700); som('count_go', {}); vibra(40); } ctx.placar(); if (f > 2500) pedir(); }
     if (falta && pediu && performance.now() - pediu > 1600 && !acabou && pedidos++ < 6) pedir();
     tela.relogio(Math.max(0, m.d - Math.max(0, f))); if (f > m.d && !acabou) { if (f > m.d + 3500 && !oficial) return P.fim(true); terminar(); } // back from the background after the end: no made-up result
   }

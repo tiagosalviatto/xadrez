@@ -11,6 +11,8 @@ Página estática, sem build: `/arcade/`. Usa `../vendor` e o mesmo Supabase do 
 | `src/partida.js`, `src/jogos/` | O que toda partida tem em comum e um arquivo por jogo (regras em `src/jogos/CONTRATO.md`) |
 | `src/placar.js` | Vitórias no aparelho e no Supabase (`supabase/arcade.sql`) |
 | `android/`, `apk/` | App Android com convite por NFC |
+| `src/brincar.js` | Tocar, pegar, jogar e cutucar os mascotes no lobby |
+| `src/casa.js` | Acha a sala de um amigo sem link (ícone do iPhone) |
 | `src/audio.js` | Toca os sons pelas regras de `assets/audio/audioAnimationMap.json` |
 | `tema.css`, `assets/fonts/uiTypographyMap.json` | Tipografia por função e animações `bannerPopIn` e `buttonSquish` |
 | `medir.html` | Mede quadros por segundo do celular em 3 acabamentos |
@@ -21,12 +23,13 @@ Página estática, sem build: `/arcade/`. Usa `../vendor` e o mesmo Supabase do 
 
 - `node --test arcade/testes/sala.test.mjs`: regras, com quedas e perda de mensagens
 - `node arcade/testes/jogo.mjs <jogo> <2|3|4> <pasta> [ms] [perda]`: partida inteira no Chrome, jogada por robôs, com fotos. `REAL=1` usa o Supabase, `QUEDA=1` derruba o anfitrião
+- `node arcade/testes/lobby.mjs <pasta>`: brincar no lobby, placar, achar a sala do amigo, convite no iPhone
 - `node arcade/testes/teto.mjs`: taxa de mensagens que o Supabase aguenta
 - `node arcade/testes/servidor.mjs`: abre em http://127.0.0.1:8138/arcade/
 
 ## Gerados
 
 - `node arcade/testes/assar.mjs`: malhas dos mascotes (`assets/malhas`)
-- `node arcade/testes/sons.mjs`: sons e `soundManifest.json`. Substituto do plinkfx: para trocar, exporte com os mesmos nomes em `assets/audio/sfx`
+- `node arcade/testes/sons.mjs <pasta com node_modules/plinkfx>`: sons e `soundManifest.json`, do catálogo plinkfx 0.3.0 (CC0). Para trocar um som, mude o nome na tabela `C`
 
 Fontes: Titan One, Lilita One, Fredoka e Nunito, todas SIL OFL 1.1 (textos em `assets/fonts`). Parâmetros de teste na URL: `?hz=` (envios por segundo) e `?eu=2` (segunda pessoa no mesmo navegador).

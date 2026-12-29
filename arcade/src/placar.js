@@ -17,5 +17,7 @@ export function criarPlacar({ ler, gravar, local = false }) {
     return s;
   }
   async function atualizar(ids) { if (local || ids.length < 2) return; await enviarFila(); try { remoto = { ids: ids.slice().sort().join(), linhas: await rpc('arcade_placar', { ids }) }; motivo = ''; } catch (e) { remoto = null; motivo = e.message; } }
-  return { registrar, resumo, atualizar, enviarFila, vence, get motivo() { return motivo; }, esquecer() { remoto = null; } };
+  // People this phone knows, me first, then the most recent.
+  const conhecidos = (eu) => { const m = new Map(); for (const p of meus().slice().reverse()) for (const x of p.j) if (!m.has(x.i)) m.set(x.i, { i: x.i, n: x.n, w: x.w }); const l = [...m.values()]; return l.some(x => x.i === eu) ? [m.get(eu), ...l.filter(x => x.i !== eu)].slice(0, 4) : []; };
+  return { conhecidos, registrar, resumo, atualizar, enviarFila, vence, get motivo() { return motivo; }, esquecer() { remoto = null; } };
 }

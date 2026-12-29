@@ -2,7 +2,7 @@
 // A shot message carries everything (balls before, speed, who, when), so any phone that gets it can compute the whole shot, its score
 // and whose turn is next. Versions are numbered by shot; same number twice = the earliest room time wins. A pass is a shot with no speed.
 import { WHO, PAL } from '../kit.js';
-import { comeco, simular, regra, noTempo, mirar, lugarLivre, ideias, veloc, feitas, total, mil, RB } from './sinuca-fisica.js';
+import { comeco, simular, regra, noTempo, mirar, lugarLivre, ideias, veloc, feitas, total, mil, RB, VMAX } from './sinuca-fisica.js';
 import { montar } from './sinuca-mesa.js';
 const VEZ = 15000, EL = 58, TAU = Math.PI * 2, MORTO = 24, CURSO = 150, mist = (a, b, k) => a + (b - a) * k, prende = (v, a, b) => Math.min(b, Math.max(a, v)), giro = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -19,7 +19,7 @@ export async function criar(ctx) {
   const caiu = new Set(), conta = (b, k) => feitas(dono, b, k);
   const pontos = (id) => { const k = gente.findIndex(c => c.i === id); if (k < 0) return 0; if (fechado) return conta(jog ? jog.fim.b : est.b, k); let n = 0; for (const i of caiu) if (dono[i] === k) n++; return n; };
   const int = Number.isFinite, inteiro = Number.isInteger, hora = (c) => int(c) && c > -30000 && c <= ctx.duracao + 20000, bolasOk = (b) => Array.isArray(b) && b.length === dono.length && Array.isArray(b[0]) && b.every(p => p === null || (Array.isArray(p) && int(p[0]) && int(p[1]) && Math.abs(p[0]) < 9000 && Math.abs(p[1]) < 9000));
-  const tacadaOk = (t) => t && inteiro(t.n) && t.n > 0 && t.n < 5000 && inteiro(t.j) && t.j >= 0 && t.j < q && int(t.x) && int(t.z) && Math.hypot(t.x, t.z) < 27000 && hora(t.c) && bolasOk(t.b);
+  const tacadaOk = (t) => t && inteiro(t.n) && t.n > 0 && t.n < 5000 && inteiro(t.j) && t.j >= 0 && t.j < q && int(t.x) && int(t.z) && Math.hypot(t.x, t.z) < VMAX * 1080 && hora(t.c) && bolasOk(t.b);
   const estadoOk = (e) => e && inteiro(e.n) && e.n >= 0 && e.n < 5000 && inteiro(e.v) && e.v >= 0 && e.v < q && hora(e.c) && hora(e.o) && inteiro(e.w) && bolasOk(e.b);
   // Display time <-> simulation time: when somebody clears the table the last half second before the pocket runs slow.
   function prepara(t) {
@@ -84,7 +84,7 @@ export async function criar(ctx) {
   }
 
   // ---------------------------------------------------------------- what the shot shows
-  function batida() { const f = Math.hypot(jog.t.x, jog.t.z) / 25000, a = Math.atan2(jog.t.z, jog.t.x); mira.a = a; golpe = 1; som('ball_clack', { v: 2 + f * 6 }); T.bater(0, Math.cos(a), Math.sin(a), 4 + f * 9); const b = povo[jog.t.j]; if (b) { b.empurra(Math.cos(a), Math.sin(a), 4 + f * 4); b.aperta(2); } }
+  function batida() { const f = Math.hypot(jog.t.x, jog.t.z) / 1000 / VMAX, a = Math.atan2(jog.t.z, jog.t.x); mira.a = a; golpe = 1; som('ball_clack', { v: 2 + f * 6 }); T.bater(0, Math.cos(a), Math.sin(a), 4 + f * 9); const b = povo[jog.t.j]; if (b) { b.empurra(Math.cos(a), Math.sin(a), 4 + f * 4); b.aperta(2); } }
   function evento(e, mudo) {
     if (e.k === 'b') { if (mudo) return; T.bater(e.i, e.nx, e.nz, e.v); T.bater(e.j, e.nx, e.nz, e.v); if (e.v > 0.8) som('ball_clack', { v: e.v }); if (e.v > 9) vibra(8); }
     else if (e.k === 't') { if (mudo) return; T.bater(e.i, e.nx, e.nz, e.v); T.dente(e.s, e.x, e.z, e.v); if (e.v > 1.5) som('bumper_bounce', { v: 1.5 + e.v * 0.4 }); }

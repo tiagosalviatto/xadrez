@@ -46,6 +46,18 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {}, adapta
   const pular = (b, v = 6.4) => { if (b.y > 0.02) return; b.vy = v; b.y = 0.03; b.vs += 7 * P.squash; b.pulos++; evento('jump_boing', { b, v }); };
   const bater = (b, nx, nz, f, fisico = true) => { if (fisico) { b.vx += nx * f; b.vz += nz * f; } b.wx += nx * f * 1.1; b.wz += nz * f * 1.1; b.vs -= f * 0.75 * P.squash; b.stop = 0.045; if (f > P.recover && b.stun <= 0) { b.stun = 0.75; evento('stumble_wobble', { b }); } };
 
+  // Lobby play (brincar.js). p jump, g flip in the air, v run to, s held at, l let go with speed, c poke, o small silent hop. Returns false for anything malformed.
+  const num = (v, m) => (Number.isFinite(v) ? Math.max(-m, Math.min(m, v)) : 0), dentroX = (b, x) => { const l = Math.sqrt(Math.max(0.1, (raio - 0.45) ** 2 - b.z ** 2)); return Math.max(-l, Math.min(l, num(x, 9))); };
+  function acao(id, a) {
+    const b = bolas.get(id); if (!b || modo !== 'sala' || !Array.isArray(a)) return false; const [t, x, y, vx, vy] = a, chao = b.y < 0.03;
+    if (t === 'p') pular(b); else if (t === 'g') { if (chao) pular(b); if (!b.gira && !b.preso) { b.gira = 0.001; b.vy = Math.max(b.vy, 5); evento('dive_whoosh', { b }); } }
+    else if (t === 'v') { const p = [num(x, 9), num(y, 9)], d = Math.hypot(...p), k = Math.min(1, (raio - 0.6) / (d || 1)); b.ir = [p[0] * k, p[1] * k]; b.irAte = 5; }
+    else if (t === 's') { if (!b.preso) { evento('grab_squeak', { b }); b.gira = 0; b.vs += 5; } b.preso = [dentroX(b, x), Math.max(0.1, Math.min(3.4, num(y, 9)))]; b.solta = 1.5; }
+    else if (t === 'l') { if (!b.preso) return false; b.preso = null; b.bracoE = b.bracoD = 0; b.lancado = true; b.vx = num(vx, 11); b.vy = Math.max(-6, num(vy, 9)); if (b.y < 0.03) b.y = 0.03; evento('grab_squeak', { b, release: true }); if (Math.hypot(b.vx, b.vy) > 3) { evento('throw_toss', { b }); if (Math.hypot(b.vx, b.vy) > 7) b.gira = 0.001; } }
+    else if (t === 'c') { const l = x > 0 ? 1 : -1; bater(b, l, 0, 2.6); b.vs -= 3; evento('bean_bump', { b, v: 3 }); }
+    else if (t === 'o') { if (chao) { b.vy = 3.2; b.y = 0.03; b.vs += 4; b.mudo = true; } } else return false; return true;
+  }
+
   // Springs of one mascot: read only its driver (x, y, z, vx, vz, vy). ovx/ovz = speed one step before.
   function molas(b, h, ovx, ovz) {
     if (b.stop > 0) { b.stop -= h; return; } // hitstop: visual only, the driver never stops
@@ -57,21 +69,25 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {}, adapta
   }
   function posar(b) {
     const k = b.tam || 1, w = k / Math.sqrt(b.s), sp = Math.min(1, Math.hypot(b.vx, b.vz) / 4), c = Math.cos(-b.ry), s = Math.sin(-b.ry), sw = Math.sin(b.ph * 2), fl = b.stun > 0 ? 0.45 : 0.08 + sp * 0.3, alt = b.y - (b.chao || 0);
-    b.g.position.set(b.x, b.y + Math.abs(Math.sin(b.ph)) * 0.09 * sp * k * (alt < 0.02 ? 1 : 0), b.z); b.g.rotation.y = b.ry; b.g.scale.set(w, b.s * k, w); b.u.uL.value.set(b.lx * c + b.lz * s, -b.lx * s + b.lz * c); b.u.uE.value.set(b.ex * c + b.ez * s, -b.ex * s + b.ez * c); b.u.uA.value.set(sw * fl + Math.min(1, alt) * 0.4 + (b.bracoE || 0), -sw * fl + Math.min(1, alt) * 0.4 + (b.bracoD || 0));
+    b.g.position.set(b.x, b.y + Math.abs(Math.sin(b.ph)) * 0.09 * sp * k * (alt < 0.02 ? 1 : 0), b.z); b.g.rotation.y = b.ry; b.g.scale.set(w, b.s * k, w); b.u.uL.value.set(b.lx * c + b.lz * s, -b.lx * s + b.lz * c); b.u.uE.value.set(b.ex * c + b.ez * s, -b.ex * s + b.ez * c); if (b.gira) { const a = b.gira * b.gira * (3 - 2 * b.gira) * 6.2832, c = 0.9 * k, n = c * Math.sin(a); b.g.rotation.order = 'YXZ'; b.g.rotation.x = a; b.g.position.x -= n * Math.sin(b.ry); b.g.position.z -= n * Math.cos(b.ry); b.g.position.y += c * (1 - Math.cos(a)); b.girou = true; } else if (b.girou) { b.g.rotation.x = 0; b.girou = false; }
+    b.u.uA.value.set(sw * fl + Math.min(1, alt) * 0.4 + (b.bracoE || 0), -sw * fl + Math.min(1, alt) * 0.4 + (b.bracoD || 0));
     b.blob.position.set(b.x, (b.chao || 0) + 0.02, b.z); b.blob.scale.setScalar(k); b.blob.material.uniforms.o.value = 0.75 / (1 + alt * 2);
   }
   function passo(h) {
     const L = [...bolas.values()];
     for (const b of L) {
-      let ax = 0, az = 0; b.esfria -= h; const eu = b.id === meu, ovx = b.vx, ovz = b.vz;
-      if (modo === 'sala') { const [x, z] = vaga(b.lugar), k = (v) => Math.max(-0.5, Math.min(0.5, v * 0.8)); ax = k(x - b.x); az = k(z - b.z); if (Math.hypot(ax, az) < 0.06) ax = az = 0; }
+      let ax = 0, az = 0; b.esfria -= h; const eu = b.id === meu, ovx = b.vx, ovz = b.vz; if (b.gira) { b.gira += h / 0.5; if (b.gira >= 1) b.gira = 0; }
+      if (b.preso) { // in somebody's fingers: hangs, kicks, swings
+        const q = Math.min(1, 16 * h), x0 = b.x; b.x += (b.preso[0] - b.x) * q; b.y += (b.preso[1] - b.y) * q; b.vx += ((b.x - x0) / h - b.vx) * Math.min(1, 20 * h); b.vz = b.vy = 0; b.ph += h * 16; b.bracoE = 0.35 + 0.25 * Math.sin(b.ph); b.bracoD = 0.35 - 0.25 * Math.sin(b.ph); b.ry += -b.ry * Math.min(1, 7 * h); molas(b, h, ovx, ovz); if ((b.solta -= h) < 0) acao(b.id, ['l', 0, 0, 0, 0]); continue;
+      }
+      if (modo === 'sala') { b.irAte = (b.irAte || 0) - h; const ir = b.irAte > 0, [x, z] = ir ? b.ir : vaga(b.lugar), m = ir ? 1 : 0.5, k = (v) => Math.max(-m, Math.min(m, v * (ir ? 2.2 : 0.8))); ax = k(x - b.x); az = k(z - b.z); if (Math.hypot(ax, az) < 0.06) ax = az = 0; }
       else if (eu || b.auto) { ax = b.dx; az = b.dz; }
       if (b.stun > 0) { b.stun -= h; ax = az = 0; if (b.stun <= 0) { evento('recover_pop', { b }); pular(b, 4.2); } }
       if (b.alvo && modo === 'jogo' && !eu) { // remote: follow the last report, moved ahead by its own speed
         const a = b.alvo; a.x += a.vx * h; a.z += a.vz * h; const d = Math.exp(-2.5 * h); a.vx *= d; a.vz *= d; b.vx = a.vx + (a.x - b.x) * 7; b.vz = a.vz + (a.z - b.z) * 7;
       } else { const gr = b.y > 0.01 ? 3 : b.stun > 0 ? 2.2 : 9, q = Math.min(1, gr * h); b.vx += (ax * 4.6 - b.vx) * q; b.vz += (az * 4.6 - b.vz) * q; }
       b.x += b.vx * h; b.z += b.vz * h; b.vy -= 19 * h; b.y += b.vy * h;
-      if (b.y < 0) { if (b.vy < -1.5) { b.vs += b.vy * 1.15 * P.squash; evento('land_squish', { b, v: -b.vy }); } b.y = 0; b.vy = 0; }
+      if (b.y < 0) { if (b.vy < -1.5) { b.vs += b.vy * 1.15 * P.squash; if (!b.mudo) evento('land_squish', { b, v: -b.vy }); if (modo === 'sala' && b.vy < -8.6 && b.lancado) { b.stun = 0.75; evento('stumble_wobble', { b }); } } b.mudo = b.lancado = false; b.y = 0; b.vy = 0; }
       const d = Math.hypot(b.x, b.z); if (d > raio - 0.28) { const nx = b.x / d, nz = b.z / d, v = b.vx * nx + b.vz * nz; b.x = nx * (raio - 0.28); b.z = nz * (raio - 0.28); if (v > 0.5) { b.vx -= nx * v; b.vz -= nz * v; const f = 1.8 + v * 0.7; bater(b, -nx, -nz, f, !b.alvo || eu); evento('bumper_bounce', { b, v: f }); } }
       molas(b, h, ovx, ovz);
       const sp = Math.hypot(b.vx, b.vz), ph0 = b.ph; b.ph += h * (5 + sp * 3.2); if (sp > 0.5 && b.y < 0.02 && b.stun <= 0 && Math.floor(b.ph / Math.PI) !== Math.floor(ph0 / Math.PI)) evento('footstep_bean', { b, v: sp });
@@ -127,11 +143,15 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {}, adapta
   }
   // Compile without freezing the page: nothing is drawn until the shaders are ready.
   for (const w of Object.keys(WHO)) { const c = corpo(w); scene.add(c.g, c.blob); } ajusta(); cv.style.opacity = 0; await r.compileAsync(scene, cam); for (const w of Object.keys(WHO)) scene.remove(prontos[w].g, prontos[w].blob);
-  cv.style.opacity = 1; requestAnimationFrame(quadro); const v3 = V(0, 0, 0);
+  cv.style.opacity = 1; requestAnimationFrame(quadro); const v3 = V(0, 0, 0), rc = new THREE.Raycaster(), plano = new THREE.Plane(), dedo = new THREE.Vector2();
   return {
     turma(n) { n = Math.min(4, Math.max(1, n)); if (n === turma) return; turma = n; raio = PALCO[n].raio; const e = (raio + 0.95) / (RAIO + 0.95); piso.scale.set(e, 1, e); ajusta(); }, get raio() { return raio; }, get dpr() { return Math.min(tetoDpr, devicePixelRatio || 1); },
     palcoDeJogo, THREE, cena: scene, por, tirar, bolas, quadros, ajusta, pular: (id) => { const b = bolas.get(id); if (b) pular(b); },
-    ids: () => [...bolas.keys()], modo(m, faixa = [0, 1]) { modo = m; area = faixa; for (const b of bolas.values()) { b.alvo = null; b.dx = b.dz = 0; } ajusta(); }, dono(id) { meu = id; }, pausar(p) { pausa = p; }, cadaQuadro(f) { extra = f; },
+    acao, // screen -> who is under the finger; where a held mascot goes (upright plane through it); point on the floor
+    quem(x, y) { let m = null, md = 1e9; for (const b of bolas.values()) { v3.set(b.x, b.y + 0.9, b.z).project(cam); const px = (v3.x + 1) / 2 * W, py = (1 - v3.y) / 2 * H; v3.set(b.x + 1.05, b.y + 0.9, b.z).project(cam); const r0 = Math.max(34, Math.abs((v3.x + 1) / 2 * W - px)), d = Math.hypot(x - px, (y - py) * 0.8) / r0; if (d < 1 && d < md) { md = d; m = b.id; } } return m; },
+    noAr(id, x, y) { const b = bolas.get(id); if (!b || modo !== 'sala') return null; rc.setFromCamera(dedo.set(x / W * 2 - 1, 1 - y / H * 2), cam); plano.set(V(0, 0, 1), -b.z); return rc.ray.intersectPlane(plano, v3) ? [v3.x, Math.max(0, v3.y - 0.9)] : null; },
+    noChao(x, y) { rc.setFromCamera(dedo.set(x / W * 2 - 1, 1 - y / H * 2), cam); plano.set(V(0, 1, 0), 0); return rc.ray.intersectPlane(plano, v3) && Math.hypot(v3.x, v3.z) < raio + 2.5 ? [v3.x, v3.z] : null; },
+    ids: () => [...bolas.keys()], modo(m, faixa = [0, 1]) { modo = m; area = faixa; for (const b of bolas.values()) { b.alvo = null; b.dx = b.dz = 0; b.preso = null; b.irAte = b.gira = 0; b.bracoE = b.bracoD = 0; } ajusta(); }, dono(id) { meu = id; }, pausar(p) { pausa = p; }, cadaQuadro(f) { extra = f; },
     nivel(n) { niv = n; ajusta(); }, get nivelAtual() { return niv; }, tela(b, alto = 2.35) { v3.set(b.x, b.y + alto * b.s, b.z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; },
     remoto(id, m, atraso) { const b = bolas.get(id); if (!b) return; const [x, z, vx, vz, j] = m, q = Math.min(0.35, Math.max(0, atraso)); b.alvo = { x: x + vx * q, z: z + vz * q, vx, vz }; if (b.pj != null && j > b.pj) pular(b); b.pj = j; },
     gpu() { try { const g = r.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)).slice(0, 80); } catch { return '?'; } },

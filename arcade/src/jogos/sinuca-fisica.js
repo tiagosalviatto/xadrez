@@ -1,7 +1,7 @@
 // sinuca-fisica.js: table, physics and rules of the pool game. Pure: no three.js, no clock, no network (sinuca-teste.mjs runs it in node).
 // Only + - * / and Math.sqrt touch the motion: IEEE fixes their result, so every phone gets the same numbers from the same shot.
-export const RB = 0.36, CAN = 0.37, PASSO = 1 / 240, GRAVA = 4, VMAX = 25, VMIN = 2.2; // ball, half thickness of a rail, step, steps per recorded frame, speeds
-const ATRITO = 1.9, ARRASTO = 0.5, REST_B = 0.94, REST_T = 0.84;
+export const RB = 0.36, CAN = 0.37, PASSO = 1 / 240, GRAVA = 4, VMAX = 36, VMIN = 3; // ball, half thickness of a rail, step, steps per recorded frame, speeds
+const ATRITO = 1.7, ARRASTO = 0.5, REST_B = 0.94, REST_T = 0.84;
 export const mil = (x) => Math.round(x * 1000), de1000 = (x) => x / 1000;
 
 // One table per group size: a duel plays close, four people need room around the rack.
@@ -82,7 +82,7 @@ export function mirar(M, b, x, z, dx, dz) {
   const T2 = (RB + CAN) ** 2; for (let d = 0.02; d < melhor; d += 0.03) { const u = x + dx * d, v = z + dz * d; let bate = false; for (const f of M.furos) if ((f.x - u) ** 2 + (f.z - v) ** 2 < 0.2) bate = true; for (const a of M.tabelas) { const px = Math.min(a.bx, Math.max(a.ax, u)), pz = Math.min(a.bz, Math.max(a.az, v)); if ((u - px) ** 2 + (v - pz) ** 2 < T2) bate = true; } if (bate) { melhor = d; bola = 0; break; } }
   const g = { d: melhor, bola, x: x + dx * melhor, z: z + dz * melhor }; if (bola) { const nx = b[bola][0] / 1000 - g.x, nz = b[bola][1] / 1000 - g.z, l = Math.sqrt(nx * nx + nz * nz) || 1; g.nx = nx / l; g.nz = nz / l; g.cheio = g.nx * dx + g.nz * dz; } return g;
 }
-export const veloc = (f) => VMIN + (VMAX - VMIN) * f * (0.45 + 0.55 * f);
+export const veloc = (f) => VMIN + (VMAX - VMIN) * f * (0.75 + 0.25 * f);
 // Shots worth trying for player k, best first: [dx, dz, power]. The test robot simulates a few and keeps the best.
 export function ideias(M, dono, est) {
   const L = [], [wx, wz] = est.b[0].map(de1000), k = est.v;

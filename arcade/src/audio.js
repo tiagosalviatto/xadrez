@@ -9,11 +9,11 @@ export function criarAudio({ eu, ligado = true }) {
     await dados; for (const [f, b] of buf) if (b instanceof ArrayBuffer) try { buf.set(f, await ctx.decodeAudioData(b)); } catch { buf.delete(f); }
   }
   const lerp = ([a, b], k) => a + (b - a) * k;
-  // Toy engine: som('motor', { v: 0..1, forca: 0..1 }) on every frame; it fades out by itself when the calls stop.
+  // Engine: som('motor', { v: 0..1, forca: 0..1 }) on every frame; the loop follows the speed and fades out by itself when the calls stop.
   let mot = null; function motor({ v = 0, forca = 1 }) {
-    if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
-    if (!mot) { const a = ctx.createOscillator(), b = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain(); a.type = 'sawtooth'; b.type = 'square'; l.type = 'sine'; f.type = 'lowpass'; f.Q.value = 3; g.gain.value = 0; lg.gain.value = 0; l.connect(lg); lg.connect(g.gain); a.connect(f); b.connect(f); f.connect(g); g.connect(saida); a.start(); b.start(); l.start(); mot = { a, b, l, lg, f, g, em: 0, ver: setInterval(() => { if (performance.now() - mot.em > 180) { const m = mot; mot = null; clearInterval(m.ver); m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.06); m.lg.gain.setTargetAtTime(0, ctx.currentTime, 0.06); setTimeout(() => { m.a.stop(); m.b.stop(); m.l.stop(); m.g.disconnect(); }, 500); } }, 120) }; }
-    mot.em = performance.now(); const hz = 46 + 118 * Math.max(0, Math.min(1.2, v)), k = 0.06; mot.a.frequency.setTargetAtTime(hz, t, k); mot.b.frequency.setTargetAtTime(hz * 1.505, t, k); mot.l.frequency.setTargetAtTime(9 + 22 * v, t, k); mot.f.frequency.setTargetAtTime(260 + 1100 * v * (0.5 + 0.5 * forca), t, k); const q = 0.035 + 0.05 * v * (0.6 + 0.4 * forca); mot.g.gain.setTargetAtTime(q, t, k); mot.lg.gain.setTargetAtTime(q * 0.35, t, k);
+    if (!ctx || !man || ctx.state !== 'running') return; const s = man.motor, b = buf.get(s.files[0]), t = ctx.currentTime; if (!(b instanceof AudioBuffer)) return;
+    if (!mot) { const f = ctx.createBufferSource(), g = ctx.createGain(); f.buffer = b; f.loop = true; g.gain.value = 0; f.connect(g); g.connect(saida); f.start(); mot = { f, g, em: 0, ver: setInterval(() => { if (performance.now() - mot.em > 180) { const m = mot; mot = null; clearInterval(m.ver); m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.06); setTimeout(() => { m.f.stop(); m.g.disconnect(); }, 500); } }, 120) }; }
+    mot.em = performance.now(); v = Math.max(0, Math.min(1.2, v)); mot.f.playbackRate.setTargetAtTime(0.8 + 1.5 * v, t, 0.08); mot.g.gain.setTargetAtTime(s.volume * (0.55 + 0.3 * v + 0.15 * forca), t, 0.06); contagem.motor = 1;
   }
   function tocar(nome, d = {}) {
     if (nome === 'motor') return motor(d);

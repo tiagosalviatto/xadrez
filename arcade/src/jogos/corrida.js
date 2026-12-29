@@ -39,7 +39,7 @@ export async function criar(ctx) {
   function bate(j, t) { const k = P.curva(j.S), s = P.mod(j.S); j.bat = { t, s, lado: Math.sign(k) || 1, bola: false }; j.v = 0; j.calor = 0; j.ar = false; j.y = P.alt(s); som('stumble_wobble', { b: { id: j.i } }); som('bumper_bounce', { b: { id: j.i }, v: 5 }); if (j === eue) vibra([50, 30, 80]); j.m.empurra(j.bat.lado, 0.4, 9); j.m.estica(6); const p = j.lug; for (let i = 0; i < 6; i++) festim.sopro(p.x, p.y + 0.3, p.z, 0.32, Math.random() * 3 - 1.5, 1 + Math.random(), Math.random() * 3 - 1.5); }
   function eventos(j, t) {
     const meu = j === eue, b = { id: j.i }; for (const e of j.ev) {
-      if (e === 'turbo') { som('dive_whoosh', { b }); j.sopra = t + 500; if (meu) vibra(20); j.ve -= 3; } else if (e === 'pulo') { som('jump_boing', { b }); j.m.estica(7); j.ve += 4; if (meu) vibra(12); }
+      if (e === 'turbo') { som('turbo_boost', { b }); j.sopra = t + 500; if (meu) vibra(20); j.ve -= 3; } else if (e === 'pulo') { som('jump_boing', { b }); j.m.estica(7); j.ve += 4; if (meu) vibra(12); }
       else if (e === 'pouso') { som('land_squish', { b, v: 3 + (j.queda || 0) * 0.6 }); j.m.aperta(6); j.ve -= 6; if (meu) vibra(22); const p = j.lug; for (const l of [-1, 1]) festim.sopro(p.x + l * Math.cos(p.a) * 0.6, p.y + 0.15, p.z - l * Math.sin(p.a) * 0.6, 0.26, l * Math.cos(p.a) * 1.6, 0.5, -l * Math.sin(p.a) * 1.6); }
       else if (e === 'volta' && meu && Math.floor(j.S / P.L) === VOLTAS - 1) { aviso.style.opacity = 1; aviso.style.animation = 'none'; void aviso.offsetWidth; aviso.style.animation = ''; depois(() => { aviso.style.opacity = 0; }, 1700); som('ui_pop'); vibra([30, 30, 30]); }
     } j.ev.length = 0;

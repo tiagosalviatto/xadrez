@@ -39,10 +39,9 @@
     },
     "dive_whoosh": {
       "moment": "Dive input while airborne, frame the upright spring locks",
-      "where": null,
-      "status": "ready, waiting: the game has no dive action yet",
+      "where": "arena.js acao() air flip; games",
       "pitch": [
-        1.0,
+        1,
         1.1
       ],
       "pitchMode": "random"
@@ -108,15 +107,14 @@
       "moment": "Stumble ends: frame of the upward recovery hop",
       "where": "arena.js passo()",
       "pitch": [
-        1.0,
+        1,
         1.12
       ],
       "pitchMode": "random"
     },
     "grab_squeak": {
-      "moment": "Hands attach to a ledge or another mascot; on release play with data.release = true (0.8x pitch)",
-      "where": null,
-      "status": "ready, waiting: the game has no grab action yet",
+      "moment": "A finger picks up the mascot in the lobby; on release plays with data.release = true (0.8x pitch)",
+      "where": "arena.js acao()",
       "pitch": [
         0.95,
         1.1
@@ -231,7 +229,7 @@
       "noRepeat": true
     },
     "motor": {
-      "moment": "Every frame of the race; live synth, not a file",
+      "moment": "Every frame of the race; seamless loop, speed drives the playback rate",
       "where": "audio.js motor()",
       "input": "speed 0..1"
     },
@@ -254,6 +252,32 @@
       ],
       "pitchMode": "random",
       "noRepeat": true
+    },
+    "count_tick": {
+      "moment": "Each 3, 2, 1 before a match",
+      "where": "partida.js quadro()"
+    },
+    "count_go": {
+      "moment": "JÁ!, frame 0 of the match",
+      "where": "partida.js quadro()"
+    },
+    "throw_toss": {
+      "moment": "The finger lets go of a mascot with speed (lobby)",
+      "where": "arena.js acao()",
+      "pitch": [
+        0.96,
+        1.08
+      ],
+      "pitchMode": "random"
+    },
+    "turbo_boost": {
+      "moment": "Kart crosses the boost pad",
+      "where": "jogos/corrida.js",
+      "pitch": [
+        0.97,
+        1.05
+      ],
+      "pitchMode": "random"
     }
   }
 }

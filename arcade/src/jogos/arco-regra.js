@@ -21,10 +21,10 @@ export function apura(o, tiros) {
   const r = new Map(); let menor = Infinity; for (const [i, t] of tiros) { const d = Math.round(Math.hypot(t[0], t[1])), b = furou(o, t); r.set(i, { d, base: anel(d), balao: b, perto: false, p: 0 }); if (d <= 1000) menor = Math.min(menor, d); }
   for (const e of r.values()) { e.perto = e.d === menor; e.p = (e.base + (e.balao >= 0 ? BALAO : 0) + (e.perto ? 1 : 0)) * (o.ouro ? 2 : 1); } return r;
 }
-// Clock. A round: aim for up to MIRA, everybody's arrows fly at `rev` (all have shot, or time up, plus a grace for messages in the air),
+// Clock. A round: aim for up to MIRA, the close-up starts at `rev` (all have shot, or time up, plus a grace for messages in the air),
 // show for REV. Once rev has passed it is locked; the host's word about it wins, so nobody is left on another timetable.
 export function relogio(duracao) {
-  const REV = Math.min(5000, Math.max(3800, duracao / 15)), MIRA = (duracao - 600) / N - REV - GRACA, dito = [], trava = [];
+  const REV = Math.min(4000, Math.max(3400, duracao / 18)), MIRA = (duracao - 600) / N - REV - GRACA, dito = [], trava = [];
   const rev = (n, ini, c) => dito[n] ?? trava[n] ?? (c != null ? Math.min(Math.max(c, ini) + GRACA, ini + MIRA + GRACA) : ini + MIRA + GRACA);
   return { REV, MIRA, trava, dito,
     ouve(l) { l.slice(0, N).forEach((v, n) => { if (Number.isFinite(v) && v >= 0 && v <= duracao) dito[n] = v; }); },

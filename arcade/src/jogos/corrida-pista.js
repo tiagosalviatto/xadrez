@@ -1,7 +1,7 @@
 // corrida-pista.js: the circuits and the driving, numbers only (no three.js), so node can test them.
 // Every circuit is a figure eight: it turns as much to one side as to the other, so parallel lanes have the same length.
 // The race itself runs on the centre line (distance `S`), the lane is only a sideways shift: nobody is favoured, not even in one curve.
-export const VOLTAS = 3, LARGADA = -3.2, FIS = { vm: 17, ac: 15, freio: 17, ader: 12.6, g: 20, turbo: 20, volta: 1400 };
+export const VOLTAS = 3, LARGADA = -3.2, FIS = { vm: 17, ac: 15, freio: 22, ader: 15, perde: 4, g: 20, turbo: 20, volta: 1400 };
 // Corners [x, z, radius]. `pulo`: the straight (corner index -> next) that jumps over the other one. `reta`: straight with the gate.
 export const CIRCUITOS = [
   { nome: 'oito', p: [[15, -12, 15], [15, -33, 6.2], [-14, -33, 9.5], [-14, -12, 13], [14, 12, 15], [14, 32, 9.5], [-15, 32, 6.2], [-15, 12, 13]], pulo: 3, reta: 7 },
@@ -55,7 +55,7 @@ export function anda(o, segura, h, P, solto = false) {
   if (!o.ar && P.passou(s0, s, P.pad) && o.v > 0) { o.v = Math.max(o.v, F.turbo * (ult ? 1.05 : 1)); o.ev.push('turbo'); }
   if (o.ar) { if (o.v > vm) o.v = Math.max(vm, o.v - 5 * h); o.vy -= F.g * h; o.y += o.vy * h; if (!P.noVao(s) && o.y <= chao && o.vy < 0) { o.ar = false; o.y = chao; o.ev.push('pouso'); o.queda = -o.vy; } else if (P.noVao(s)) o.y = Math.max(o.y, P.ALT * 0.8 + 0.05); }
   else if (P.passou(s0, s, P.lipe)) { o.ar = true; o.y = P.ALT; o.vy = Math.max(o.v * 0.36, F.g * (P.pouso - P.lipe + 1.2) / Math.max(4, o.v) / 2); if (o.v < 6) o.v = 6; o.ev.push('pulo'); } else o.y = chao;
-  const r = o.ar ? 0 : (o.v / P.limite(s)) ** 2; o.r = r; o.calor = Math.max(0, o.calor + (r > 1 ? (r - 1) * 4.5 : -2.4) * h); if (o.calor >= 1 && !solto) { o.ev.push('fora'); } else if (o.calor > 0.95) o.calor = 0.95;
+  const r = o.ar ? 0 : (o.v / P.limite(s)) ** 2; o.r = r; o.calor = Math.max(0, o.calor + (r > 1 ? (r - 1) * F.perde : -2.4) * h); if (o.calor >= 1 && !solto) { o.ev.push('fora'); } else if (o.calor > 0.95) o.calor = 0.95;
 }
 // Fastest safe speed right now so that every curve ahead can still be taken (margin 1 = the exact limit).
 export function podeIr(o, P, margem = 1, reacao = 0) { let v = 99, d = -reacao * o.v; for (let e = 0; e < 26; e += 0.7) { const l = P.limite(o.S + e) * margem; v = Math.min(v, Math.sqrt(l * l + 2 * FIS.freio * Math.max(0, d))); if (!P.noVao(o.S + e)) d += 0.7; } return v; }
