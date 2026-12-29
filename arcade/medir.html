@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Medir este celular</title><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="stylesheet" href="tema.css?v=01"><link rel="stylesheet" href="app.css?v=01">
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Medir este celular</title><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="stylesheet" href="tema.css?v=02"><link rel="stylesheet" href="app.css?v=02">
 <style>body{overflow:auto;-webkit-user-select:auto;user-select:auto}#r{white-space:pre-wrap;background:#fff;border-radius:18px;padding:12px;font:700 13px/1.45 Nunito,sans-serif;max-height:34vh;overflow:auto}</style>
 <script type="importmap">{"imports":{"three":"../vendor/three-r185/three.module.min.js","three/addons/":"../vendor/three-r185/addons/"}}</script></head><body>
 <canvas id="arena"></canvas><div class="painel" style="position:fixed"><h1 class="t-titulo" id="t">Medir este celular</h1><p id="d">São três acabamentos, 9 segundos cada. Deixe a tela acesa e não toque.</p><div id="r" hidden></div><button class="t-botao" id="b">Começar</button><a class="link" href="./" style="text-align:center;padding-top:10px;text-decoration:none">Voltar ao jogo</a></div>
 <script type="module">
-import { criarArena, NIVEIS } from './src/arena.js?v=01'; import { VERSAO } from './src/config.js';
+import { criarArena, NIVEIS } from './src/arena.js'; import { VERSAO } from './src/config.js';
 const $ = (i) => document.getElementById(i), espera = (ms) => new Promise(r => setTimeout(r, ms)), rapido = Number(new URLSearchParams(location.search).get('s')) || 7;
 $('b').disabled = true; const t0 = performance.now(), a = await criarArena($('arena')); $('b').disabled = false; a.modo('jogo', [0.04, 0.66]); ['bolota', 'faisca', 'onda', 'broto'].forEach((w, i) => { const b = a.por('d' + i, w, i); b.auto = true; }); const montar = Math.round(performance.now() - t0); let mede = false;
 setInterval(() => { for (const b of a.bolas.values()) { const q = Math.random() * 6.283; b.dx = Math.cos(q) * 0.8 - b.x * 0.15; b.dz = Math.sin(q) * 0.8 - b.z * 0.15; if (Math.random() < 0.4) a.pular(b.id); } }, 900);

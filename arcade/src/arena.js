@@ -1,7 +1,8 @@
-// arena.js: the bouncy stage, used by the lobby (mascots of whoever is in the room), by the match and by medir.html.
+// arena.js: the stage: renderer, sky, light, camera, mascots. Used by the lobby, by Trombada, by medir.html and, through
+// palcoDeJogo(), by every other game (docs: src/jogos/CONTRATO.md).
 // Two layers per mascot: the DRIVER (circle on the floor: what the network carries) and the VISUAL springs (local, never sent).
 import * as THREE from 'three';
-import { V, PAL, WHO, rng, soft, gloss, puff, tube, mesh, mascot, sky, studio, Post, lerMalha } from './kit.js';
+import { V, PAL, WHO, rng, soft, tube, mesh, mascot, sky, studio, Post, lerMalha } from './kit.js';
 export const AJUSTE = { kp: 70, kd: 5, lean: 1, squash: 1, recover: 5.2 }, RAIO = 4.1;
 // The stage fits the group: a duel on a 4-player floor would feel empty.
 export const PALCO = { 1: { raio: 3.2, larg: 6.1 }, 2: { raio: 3.2, larg: 6.1 }, 3: { raio: 3.7, larg: 6.6 }, 4: { raio: 4.1, larg: 7.4 } };
@@ -45,11 +46,20 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {} } = {})
   const pular = (b, v = 6.4) => { if (b.y > 0.02) return; b.vy = v; b.y = 0.03; b.vs += 7 * P.squash; b.pulos++; evento('jump_boing', { b, v }); };
   const bater = (b, nx, nz, f, fisico = true) => { if (fisico) { b.vx += nx * f; b.vz += nz * f; } b.wx += nx * f * 1.1; b.wz += nz * f * 1.1; b.vs -= f * 0.75 * P.squash; b.stop = 0.045; if (f > P.recover && b.stun <= 0) { b.stun = 0.75; evento('stumble_wobble', { b }); } };
 
-  // ---- stars: position and time come from the match key, so every phone sees the same ones without a message
-  const eg = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + 1.571, q = i & 1 ? 0.17 : 0.36; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelSize: 0.09, bevelThickness: 0.09, bevelSegments: 6 }); g.translate(0, 0, -0.05); return g; })();
-  const em = soft(PAL.sun, { fin: 'goma' }), estrelas = [];
-  function semear(lista) { for (const e of estrelas) scene.remove(e.m); estrelas.length = 0; for (const [x, z, t] of lista) { const m = mesh(eg, em, x, 0.7, z); m.visible = false; scene.add(m); estrelas.push({ m, x, z, t, some: 0 }); } }
-
+  // Springs of one mascot: read only its driver (x, y, z, vx, vz, vy). ovx/ovz = speed one step before.
+  function molas(b, h, ovx, ovz) {
+    if (b.stop > 0) { b.stop -= h; return; } // hitstop: visual only, the driver never stops
+    const kp = P.kp * (b.stun > 0 ? 0.18 : 1), kd = P.kd * (b.stun > 0 ? 0.6 : 1), dax = Math.max(-60, Math.min(60, (b.vx - ovx) / h)), daz = Math.max(-60, Math.min(60, (b.vz - ovz) / h)), gx = b.vx * 0.028 * P.lean, gz = b.vz * 0.028 * P.lean;
+    b.wx += (kp * (gx - b.lx) - kd * b.wx - dax * 0.1 * P.lean) * h; b.wz += (kp * (gz - b.lz) - kd * b.wz - daz * 0.1 * P.lean) * h; b.lx += b.wx * h; b.lz += b.wz * h;
+    const m = Math.hypot(b.lx, b.lz); if (m > 0.6) { b.lx *= 0.6 / m; b.lz *= 0.6 / m; b.wx *= 0.6; b.wz *= 0.6; }
+    b.qx += (90 * (-b.wx * 0.09 - b.ex) - 5 * b.qx) * h; b.qz += (90 * (-b.wz * 0.09 - b.ez) - 5 * b.qz) * h; b.ex += b.qx * h; b.ez += b.qz * h;
+    const st = b.y > (b.chao || 0) + 0.02 ? 1 + Math.min(0.16, Math.abs(b.vy) * 0.02) * P.squash : 1; b.vs += (260 * (st - b.s) - 13 * b.vs) * h; b.s = Math.min(1.5, Math.max(0.55, b.s + b.vs * h));
+  }
+  function posar(b) {
+    const k = b.tam || 1, w = k / Math.sqrt(b.s), sp = Math.min(1, Math.hypot(b.vx, b.vz) / 4), c = Math.cos(-b.ry), s = Math.sin(-b.ry), sw = Math.sin(b.ph * 2), fl = b.stun > 0 ? 0.45 : 0.08 + sp * 0.3, alt = b.y - (b.chao || 0);
+    b.g.position.set(b.x, b.y + Math.abs(Math.sin(b.ph)) * 0.09 * sp * k * (alt < 0.02 ? 1 : 0), b.z); b.g.rotation.y = b.ry; b.g.scale.set(w, b.s * k, w); b.u.uL.value.set(b.lx * c + b.lz * s, -b.lx * s + b.lz * c); b.u.uE.value.set(b.ex * c + b.ez * s, -b.ex * s + b.ez * c); b.u.uA.value.set(sw * fl + Math.min(1, alt) * 0.4 + (b.bracoE || 0), -sw * fl + Math.min(1, alt) * 0.4 + (b.bracoD || 0));
+    b.blob.position.set(b.x, (b.chao || 0) + 0.02, b.z); b.blob.scale.setScalar(k); b.blob.material.uniforms.o.value = 0.75 / (1 + alt * 2);
+  }
   function passo(h) {
     const L = [...bolas.values()];
     for (const b of L) {
@@ -63,12 +73,7 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {} } = {})
       b.x += b.vx * h; b.z += b.vz * h; b.vy -= 19 * h; b.y += b.vy * h;
       if (b.y < 0) { if (b.vy < -1.5) { b.vs += b.vy * 1.15 * P.squash; evento('land_squish', { b, v: -b.vy }); } b.y = 0; b.vy = 0; }
       const d = Math.hypot(b.x, b.z); if (d > raio - 0.28) { const nx = b.x / d, nz = b.z / d, v = b.vx * nx + b.vz * nz; b.x = nx * (raio - 0.28); b.z = nz * (raio - 0.28); if (v > 0.5) { b.vx -= nx * v; b.vz -= nz * v; const f = 1.8 + v * 0.7; bater(b, -nx, -nz, f, !b.alvo || eu); evento('bumper_bounce', { b, v: f }); } }
-      if (b.stop > 0) { b.stop -= h; continue; } // hitstop: visual only, the driver never stops
-      const kp = P.kp * (b.stun > 0 ? 0.18 : 1), kd = P.kd * (b.stun > 0 ? 0.6 : 1), dax = Math.max(-60, Math.min(60, (b.vx - ovx) / h)), daz = Math.max(-60, Math.min(60, (b.vz - ovz) / h)), gx = b.vx * 0.028 * P.lean, gz = b.vz * 0.028 * P.lean;
-      b.wx += (kp * (gx - b.lx) - kd * b.wx - dax * 0.1 * P.lean) * h; b.wz += (kp * (gz - b.lz) - kd * b.wz - daz * 0.1 * P.lean) * h; b.lx += b.wx * h; b.lz += b.wz * h;
-      const m = Math.hypot(b.lx, b.lz); if (m > 0.6) { b.lx *= 0.6 / m; b.lz *= 0.6 / m; b.wx *= 0.6; b.wz *= 0.6; }
-      b.qx += (90 * (-b.wx * 0.09 - b.ex) - 5 * b.qx) * h; b.qz += (90 * (-b.wz * 0.09 - b.ez) - 5 * b.qz) * h; b.ex += b.qx * h; b.ez += b.qz * h;
-      const st = b.y > 0.02 ? 1 + Math.min(0.16, Math.abs(b.vy) * 0.02) * P.squash : 1; b.vs += (260 * (st - b.s) - 13 * b.vs) * h; b.s = Math.min(1.5, Math.max(0.55, b.s + b.vs * h));
+      molas(b, h, ovx, ovz);
       const sp = Math.hypot(b.vx, b.vz), ph0 = b.ph; b.ph += h * (5 + sp * 3.2); if (sp > 0.5 && b.y < 0.02 && b.stun <= 0 && Math.floor(b.ph / Math.PI) !== Math.floor(ph0 / Math.PI)) evento('footstep_bean', { b, v: sp });
       const quer = modo === 'sala' && sp < 0.5 ? 0 : sp > 0.4 && b.stun <= 0 ? Math.atan2(b.vx, b.vz) : null; if (quer != null) { const a = Math.atan2(Math.sin(quer - b.ry), Math.cos(quer - b.ry)); b.ry += a * Math.min(1, 7 * h); }
     }
@@ -81,22 +86,41 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {} } = {})
   }
 
   // ---- drawing
-  let W = 0, H = 0, vivo = true, pausa = false, acc = 0, ult = 0, pos = null, niv = nivel, area = [0, 1], extra = null; const quadros = [];
+  let W = 0, H = 0, vivo = true, pausa = false, acc = 0, ult = 0, pos = null, niv = nivel, area = [0, 1], extra = null, jogoAtual = null, quadroFixo = null; const quadros = [];
   function ajusta() {
     W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return; const dpr = Math.min(2, devicePixelRatio || 1); r.setPixelRatio(dpr); r.setSize(W, H, false); if (pos) { pos.solta(); pos = null; }
     r.toneMapping = NIVEIS[niv] ? THREE.NoToneMapping : THREE.NeutralToneMapping; if (NIVEIS[niv]) pos = new Post(r, Math.round(W * dpr), Math.round(H * dpr), NIVEIS[niv]);
-    cam.aspect = W / H; const el = modo === 'sala' ? 0.3 : 0.98, larg = modo === 'sala' ? PALCO[turma].larg : raio * 2 + 2.2, t = Math.tan(14 * Math.PI / 180), d = Math.max(modo === 'sala' ? 11 : 17, larg / 2 / t / cam.aspect); cam.position.set(0, Math.sin(el) * d + 0.8, Math.cos(el) * d); cam.lookAt(0, modo === 'sala' ? 0.9 : 0.2, 0); cam.updateProjectionMatrix();
+    cam.aspect = W / H; if (quadroFixo) return enquadrar(); const el = modo === 'sala' ? 0.3 : 0.98, larg = modo === 'sala' ? PALCO[turma].larg : raio * 2 + 2.2, t = Math.tan(14 * Math.PI / 180), d = Math.max(modo === 'sala' ? 11 : 17, larg / 2 / t / cam.aspect); cam.position.set(0, Math.sin(el) * d + 0.8, Math.cos(el) * d); cam.lookAt(0, modo === 'sala' ? 0.9 : 0.2, 0); cam.updateProjectionMatrix();
     cam.projectionMatrix.elements[9] = (area[0] + area[1]) - 1; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); // area = visible band (fractions from the top)
+  }
+  // Camera for a game: backs off until every point fits inside the band, then shifts the lens (no distortion).
+  function enquadrar() {
+    const { pts, el, az, faixa, margem, fov } = quadroFixo, e = el * Math.PI / 180, a = az * Math.PI / 180, dir = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)), c = new THREE.Box3().setFromPoints(pts).getCenter(V(0, 0, 0)), p = V(0, 0, 0), top = 1 - 2 * faixa[0], bot = 1 - 2 * faixa[1]; cam.fov = fov;
+    for (let d = 3; d < 300; d *= 1.012) {
+      cam.position.copy(c).addScaledVector(dir, d); cam.lookAt(c); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); let lo = 9, hi = -9, m = 0;
+      for (const t of pts) { p.copy(t).project(cam); if (p.z > 1) m = 9; m = Math.max(m, Math.abs(p.x)); lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
+      if (m <= margem && hi - lo <= top - bot) { cam.projectionMatrix.elements[9] = (hi + lo) / 2 - (top + bot) / 2; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); return; }
+    }
+  }
+  // A clean stage for one game: hides the lobby floor and mascots, keeps sky, clouds and light.
+  function palcoDeJogo() {
+    const grupo = new THREE.Group(), masc = [], raio = new THREE.Raycaster(), pl = new THREE.Plane(), v = V(0, 0, 0); piso.visible = false; for (const id of [...bolas.keys()]) tirar(id); scene.add(grupo); jogoAtual = { masc };
+    const px = (x, y) => { const q = cv.getBoundingClientRect(); return new THREE.Vector2((x - q.left) / q.width * 2 - 1, 1 - (y - q.top) / q.height * 2); };
+    return { grupo, luz: scene.children.find(o => o.isDirectionalLight),
+      camera({ pontos, el = 54, az = 0, faixa = [0.14, 0.94], margem = 0.96, fov = 28 }) { quadroFixo = { pts: pontos, el, az, faixa, margem, fov }; enquadrar(); },
+      // One body per mascot kind. Move x, y, z, vx, vz, ry yourself; the springs follow. tam = size, chao = floor height.
+      mascote(w, tam = 1) { const c = corpo(w), b = { w, ...c, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ry: 0, lx: 0, lz: 0, wx: 0, wz: 0, ex: 0, ez: 0, qx: 0, qz: 0, s: 1, vs: 0, ph: R() * 6, stop: 0, stun: 0, tam, chao: 0, pai(o) { o.add(c.g); c.blob.visible = false; }, empurra(ix, iz, f = 3) { b.wx += ix * f; b.wz += iz * f; }, aperta(f = 4) { b.vs -= f; }, estica(f = 6) { b.vs += f; } }; c.g.visible = c.blob.visible = true; grupo.add(c.g, c.blob); masc.push(b); return b; },
+      chaoEm(x, y, alt = 0) { raio.setFromCamera(px(x, y), cam); pl.set(V(0, 1, 0), -alt); return raio.ray.intersectPlane(pl, v) ? { x: v.x, z: v.z } : null; },
+      acerta(x, y, objs) { raio.setFromCamera(px(x, y), cam); return raio.intersectObjects(objs, true)[0] || null; },
+      naTela(x, y, z) { v.set(x, y, z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; },
+      preparar() { return r.compileAsync(scene, cam); },
+      fechar() { scene.remove(grupo); const meus = new Set(Object.values(prontos).flatMap(c => [c.g, c.blob])); for (const m of masc) { m.g.removeFromParent(); m.blob.removeFromParent(); m.g.rotation.set(0, 0, 0); m.blob.visible = true; m.blob.scale.setScalar(1); } grupo.traverse(o => { if (!meus.has(o) && o.isMesh) { o.geometry.dispose(); for (const q of [].concat(o.material)) { q.map?.dispose(); q.bumpMap?.dispose(); q.dispose(); } o.dispose?.(); } }); jogoAtual = null; quadroFixo = null; cam.fov = 28; piso.visible = true; ajusta(); } };
   }
   const ro = new ResizeObserver(ajusta); ro.observe(cv);
   function quadro(t) {
     if (!vivo) return; requestAnimationFrame(quadro); if (pausa || document.hidden || !W) { ult = t; return; }
-    const bruto = t - ult, dt = Math.min(0.1, bruto / 1000 || 0); ult = t; if (bruto > 0 && bruto < 1000) { quadros.push(bruto); if (quadros.length > 1200) quadros.shift(); } acc += dt; while (acc > 1 / 120) { passo(1 / 120); acc -= 1 / 120; } if (extra) extra(t);
-    for (const b of bolas.values()) {
-      const w = 1 / Math.sqrt(b.s), sp = Math.min(1, Math.hypot(b.vx, b.vz) / 4), c = Math.cos(-b.ry), s = Math.sin(-b.ry), sw = Math.sin(b.ph * 2), fl = b.stun > 0 ? 0.45 : 0.08 + sp * 0.3;
-      b.g.position.set(b.x, b.y + Math.abs(Math.sin(b.ph)) * 0.09 * sp * (b.y < 0.02 ? 1 : 0), b.z); b.g.rotation.y = b.ry; b.g.scale.set(w, b.s, w); b.u.uL.value.set(b.lx * c + b.lz * s, -b.lx * s + b.lz * c); b.u.uE.value.set(b.ex * c + b.ez * s, -b.ex * s + b.ez * c); b.u.uA.value.set(sw * fl + Math.min(1, b.y) * 0.4, -sw * fl + Math.min(1, b.y) * 0.4);
-      b.blob.position.x = b.x; b.blob.position.z = b.z; b.blob.material.uniforms.o.value = 0.75 / (1 + b.y * 2);
-    }
+    const bruto = t - ult, dt = Math.min(0.1, bruto / 1000 || 0); ult = t; if (bruto > 0 && bruto < 1000) { quadros.push(bruto); if (quadros.length > 1200) quadros.shift(); } acc += dt; while (acc > 1 / 120) { if (jogoAtual) for (const b of jogoAtual.masc) { b.ovx ??= b.vx; b.ovz ??= b.vz; molas(b, 1 / 120, b.ovx, b.ovz); b.ovx = b.vx; b.ovz = b.vz; } else passo(1 / 120); acc -= 1 / 120; } if (extra) extra(t, dt); if (jogoAtual) for (const b of jogoAtual.masc) posar(b);
+    for (const b of bolas.values()) posar(b);
     if (pos) pos.render(scene, cam, { tilt: niv === 'completo' ? 0.6 : 0, rad: 0.45 }); else { r.setRenderTarget(null); r.render(scene, cam); }
   }
   // Compile without freezing the page: nothing is drawn until the shaders are ready.
@@ -104,7 +128,7 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {} } = {})
   cv.style.opacity = 1; requestAnimationFrame(quadro); const v3 = V(0, 0, 0);
   return {
     turma(n) { n = Math.min(4, Math.max(1, n)); if (n === turma) return; turma = n; raio = PALCO[n].raio; const e = (raio + 0.95) / (RAIO + 0.95); piso.scale.set(e, 1, e); ajusta(); }, get raio() { return raio; },
-    por, tirar, semear, estrelas, bolas, quadros, ajusta, pular: (id) => { const b = bolas.get(id); if (b) pular(b); },
+    palcoDeJogo, THREE, cena: scene, por, tirar, bolas, quadros, ajusta, pular: (id) => { const b = bolas.get(id); if (b) pular(b); },
     ids: () => [...bolas.keys()], modo(m, faixa = [0, 1]) { modo = m; area = faixa; for (const b of bolas.values()) { b.alvo = null; b.dx = b.dz = 0; } ajusta(); }, dono(id) { meu = id; }, pausar(p) { pausa = p; }, cadaQuadro(f) { extra = f; },
     nivel(n) { niv = n; ajusta(); }, get nivelAtual() { return niv; }, tela(b, alto = 2.35) { v3.set(b.x, b.y + alto * b.s, b.z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; },
     remoto(id, m, atraso) { const b = bolas.get(id); if (!b) return; const [x, z, vx, vz, j] = m, q = Math.min(0.35, Math.max(0, atraso)); b.alvo = { x: x + vx * q, z: z + vz * q, vx, vz }; if (b.pj != null && j > b.pj) pular(b); b.pj = j; },

@@ -1,7 +1,7 @@
 // node arcade/testes/e2e.mjs [outdir] [2|3|4]   2 to 4 real pages in Chrome, each its own person, on the real Supabase (~75 s).
 import { spawn } from 'node:child_process'; import { writeFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { servir } from './servidor.mjs'; const porta = 8200 + Math.floor(Math.random() * 90); await servir(porta);
-const Q = Number(process.argv[3]) || 4, out = process.argv[2] || tmpdir(), base = `http://127.0.0.1:${porta}/arcade/`, port = 9900 + Math.floor(Math.random() * 90), W = (ms) => new Promise(r => setTimeout(r, ms));
+const Q = Number(process.argv[3]) || 4, out = process.argv[2] || tmpdir(), base = process.env.BASE || `http://127.0.0.1:${porta}/arcade/`, port = 9900 + Math.floor(Math.random() * 90), W = (ms) => new Promise(r => setTimeout(r, ms));
 const ch = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'e2e-')), '--use-angle=d3d11', '--ignore-gpu-blocklist', '--no-first-run', '--disable-extensions', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: 'ignore' });
 let v; for (let i = 0; i < 60 && !v; i++) { await W(250); try { v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { /* starting */ } }
 const ws = new WebSocket(v.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pend = {}, erros = [];
@@ -12,6 +12,7 @@ async function pagina(url, ctx) { const browserContextId = ctx || (await cdp('Ta
   const p = { browserContextId, targetId, ev: async (x) => { const r = await cdp('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true, userGesture: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; }, foto: async (n) => writeFileSync(join(out, n + '-' + Q + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64')), fecha: () => cdp('Target.closeTarget', { targetId }), ate: async (x, ms, t) => { const i = Date.now(); while (Date.now() - i < ms) { if (await p.ev(x)) { ok(true, `${t} (${Date.now() - i} ms)`); return true; } await W(100); } ok(false, t); return false; } };
   await cdp('Page.navigate', { url }, sessionId); const t0 = Date.now(); while (Date.now() - t0 < 30000) { await W(100); if (await p.ev("!!window.__arcade").catch(() => 0)) break; } console.log("       página pronta em", Date.now() - t0, "ms"); return p; }
 const digita = (n) => `document.querySelector('#nome').value='${n}'`, toca = (a) => `document.querySelector('[data-a="${a}"]').click()`, N = `__arcade.sala.estado.s.filter(c=>c.on).length`;
+console.log('       endereço:', base);
 try {
   const a = await pagina(base); await a.foto('e1-inicio');
   await a.ev(digita('Bia')); await a.ev(toca('criar')); await a.ate(`__arcade.rede&&__arcade.rede.estado==='dentro'`, 9000, 'anfitriã criou a sala'); const url = await a.ev('location.href');

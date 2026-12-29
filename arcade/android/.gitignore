@@ -1,0 +1,4 @@
+build/
+# The signing key stays in the main checkout (android/keystore), never here.
+*.keystore
+__pycache__/

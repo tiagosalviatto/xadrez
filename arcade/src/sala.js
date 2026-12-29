@@ -11,7 +11,7 @@
 // State (short keys, it travels a lot):
 //   t term · r revision · h host id · s seats [{i id, n name, w mascot, p page nonce, on}]
 //   p proposal {k key, g game, b by, s accepted ids, x refused ids, f start deadline | null, e expiry} | null
-//   m match {k key, g game, j player ids, t0 start, d duration} | null
+//   m match {k key, g game, j player ids, t0 start, d duration, ok ids that tapped "pronto"} | null
 export const PROTO = 1, LUGARES = 4;
 export const MASCOTES = ['bolota', 'faisca', 'onda', 'broto'];
 export const TEMPO = {
@@ -22,13 +22,14 @@ export const TEMPO = {
   SEM_ANFITRIAO: 10000, FILA: 3000, // silent host: next in line waits this, the one after FILA more...
   RETOMA: 3000,        // the previous host itself, coming back to a room nobody runs
   DESPEJO: 30000,      // a full room gives an away seat to a newcomer after this
-  JANELA: 5000, PROPOSTA: 30000, CONTAGEM: 3500, CONGELOU: 3000,
+  JANELA: 5000, PROPOSTA: 30000, CONTAGEM: 11000, PRONTOS: 3200, // instructions + 3, 2, 1; shorter once everybody tapped "pronto"
+  CONGELOU: 3000,
 };
 const limpo = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12) || 'Jogador';
 const copia = (o) => JSON.parse(JSON.stringify(o));
 
 export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mudou = () => {}, log = () => {} }) {
-  const dur = (g) => jogos[g];
+  const dur = (g, n = 2) => (typeof jogos[g] === 'function' ? jogos[g](n) : jogos[g]);
   let st = null, off = 0, amostras = [], visto = {}, saiu = {}, ultimoAnf = 0, ultimaBatida = 0, ultimoOi = -1e9, ultimoTick = null, sincAte = 0, ultimoRel = 0;
   let entrando = false, sentei = false, aviso = null, naRede = false, ausente = false, ecos = {}, respondi = -1e9, conectouEm = 0, entreiEm = 0;
   const S = {};
@@ -74,13 +75,14 @@ export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mud
   // Start rule: 2 accepted opens a 5 s window; nobody left to decide starts at once.
   function avaliar() {
     const p = st.p; if (!p) return; const n = sala(), on = st.s.filter(c => c.on).map(c => c.i), sim = p.s.filter(i => on.includes(i)), falta = on.filter(i => !p.s.includes(i) && !p.x.includes(i));
-    if (sim.length >= 2 && (!falta.length || (p.f != null && n >= p.f))) { st.m = { k: p.k, g: p.g, j: sim.slice(0, LUGARES), t0: Math.round(n + TEMPO.CONTAGEM), d: dur(p.g) }; st.p = null; }
+    if (sim.length >= 2 && (!falta.length || (p.f != null && n >= p.f))) { st.m = { k: p.k, g: p.g, j: sim.slice(0, LUGARES), t0: Math.round(n + TEMPO.CONTAGEM), d: dur(p.g, Math.min(LUGARES, sim.length)), ok: [] }; st.p = null; }
     else if (sim.length < 2) { p.f = null; if (n > p.e || (on.length > 1 && !falta.length) || !on.includes(p.b)) st.p = null; }
     else if (p.f == null) p.f = Math.round(n + TEMPO.JANELA);
   }
   function pedido(id, ev, m) { // a wish from a seated player (or from the host itself)
     const c = cadeira(id); if (!c || !souAnf()) return; const p = st.p;
     if (ev === 'quero' && !p && !st.m && dur(m.g)) oficial(() => { st.p = { k: String(m.k).slice(0, 12), g: m.g, b: id, s: [id], x: [], f: null, e: Math.round(sala() + TEMPO.PROPOSTA) }; });
+    if (ev === 'pronto' && st.m && st.m.k === m.k && st.m.j.includes(id) && !st.m.ok.includes(id)) oficial(() => { const q = st.m; q.ok.push(id); if (q.j.every(i => q.ok.includes(i) || !cadeira(i)?.on)) q.t0 = Math.min(q.t0, Math.round(sala() + TEMPO.PRONTOS)); });
     if (ev === 'topo' && p && p.k === m.k && !p.s.includes(id)) oficial(() => { p.x = p.x.filter(i => i !== id); p.s.push(id); avaliar(); });
     if (ev === 'nao' && p && p.k === m.k && !p.x.includes(id)) oficial(() => { if (p.b === id) st.p = null; else { p.s = p.s.filter(i => i !== id); p.x.push(id); avaliar(); } });
   }
@@ -156,6 +158,8 @@ export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mud
   S.sair = () => { if (naRede && st) enviar('tchau', {}); entrando = sentei = false; st = null; aviso = null; mudou(); };
   S.propor = (g) => querer('quero', { g, k: Math.random().toString(36).slice(2, 8) });
   S.topar = () => st && st.p && querer('topo', { k: st.p.k }); S.recusar = () => st && st.p && querer('nao', { k: st.p.k });
+  S.pronto = () => st && st.m && querer('pronto', { k: st.m.k });
+  S.encerrar = (k) => { if (souAnf() && st.m && st.m.k === k) oficial(() => { st.m = null; }); }; // a game that ends before its time
   S.guardar = () => (st ? { st, dif: off - (Date.now() - agora()) } : null); // room clock relative to the wall clock
   Object.defineProperties(S, { estado: { get: () => st }, anfitriao: { get: souAnf }, sentado: { get: () => sentei }, aviso: { get: () => aviso }, relogio: { get: sala }, mascote: { get: () => mascote }, online: { get: () => naRede } });
   return S;

@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>carregando</title>
+<style>@font-face{font-family:Titan;src:url(../assets/fonts/TitanOne-Regular.woff2)}html,body{margin:0;background:#8fd3ff}canvas{display:block;max-width:100vw}#e{color:#a00;font:14px monospace;white-space:pre-wrap}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three-r185/three.module.min.js","three/addons/":"../../vendor/three-r185/addons/"}}</script></head>
+<body><canvas id="c"></canvas><div id="e"></div>
+<script>const E=document.getElementById('e');const ce=console.error;console.error=(...a)=>{E.textContent+=a.join(' ').slice(0,1500)+'\n';ce(...a)};onerror=(m,s,l)=>{E.textContent+=m+' '+s+':'+l+'\n';document.title='erro'};onunhandledrejection=x=>{E.textContent+=(x.reason&&x.reason.stack||x.reason)+'\n';document.title='erro'}</script>
+<script type="module" src="marca.js"></script></body></html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<style>
+@font-face{font-family:Titan;src:url(data:font/woff2;base64,{{TITAN}}) format('woff2')}
+@font-face{font-family:Fredoka;src:url(data:font/woff2;base64,{{FREDOKA}}) format('woff2')}
+:root{color-scheme:light}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{height:100%;overflow:hidden;background:#58c4ff}
+body{display:grid;place-content:center;justify-items:center;gap:44px;padding:24px;text-align:center}
+h1{font:400 clamp(44px,14vw,72px)/1 Titan,sans-serif;color:#fff;-webkit-text-stroke:6px #2b1255;paint-order:stroke fill;text-shadow:0 5px 0 #2b1255;rotate:-2deg;animation:pop .35s both}
+a{display:grid;place-items:center;min-height:64px;padding:0 34px;border-radius:999px;background:#ffd04c;color:#2b1255;font:700 24px/1 Fredoka,sans-serif;text-decoration:none;box-shadow:inset 0 3px 0 #fff8,inset 0 -6px 0 #d99a1c,0 8px 18px #2b125533;transition:scale .12s}
+a:active{scale:1.08 .88}
+@keyframes pop{0%{scale:0}55%{scale:1.18}80%{scale:.94}to{scale:1}}
+@media(prefers-reduced-motion:reduce){h1{animation:none}}
+</style></head>
+<body><h1>Sem internet</h1><a href="{{URL}}">Tentar de novo</a></body></html>
