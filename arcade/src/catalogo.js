@@ -8,6 +8,7 @@ export const TODOS = [
   { g: 'sinuca', n: 'Sinuca', cor: '#12b586', dur: 300000, objetivo: 'Encaçape as suas bolas', como: [['puxar', 'Mirar e dar força']] },
   { g: 'arco', n: 'Arco e flecha', cor: '#ff7452', dur: 75000, objetivo: 'Chegue mais perto do centro', como: [['puxar', 'Mirar e soltar']] },
   { g: 'corrida', n: 'Corrida', cor: '#ffb700', dur: 75000, objetivo: 'Cruze a chegada primeiro', como: [['segurar', 'Acelerar'], ['soltar', 'Frear na curva']] },
+  { g: 'naval', n: 'Batalha naval', cor: '#2456e6', dur: 300000, objetivo: 'Afunde a frota dos outros', como: [['arrastar', 'Esconder'], ['tocar', 'Girar e atirar']] },
 ];
 export const CATALOGO = TODOS.filter(j => !j.falta); // falta: not ready, hidden from the lobby
 export const jogoDe = (g) => TODOS.find(j => j.g === g) || TODOS[0];
