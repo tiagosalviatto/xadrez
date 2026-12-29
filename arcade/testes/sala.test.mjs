@@ -13,7 +13,7 @@ function mundo({ lat = 80, jitter = 60, perda = 0, semente = 1 } = {}) {
   return w;
 }
 function cheia(n = 4, o) { const w = mundo(o), f = ['ana', 'bia', 'caio', 'davi'].slice(0, n).map(i => w.fone(i)); f[0].s.criar(); f.slice(1).forEach(x => { x.s.entrar(); w.anda(500); }); w.anda(6000); return [w, ...f]; }
-const iguais = (...f) => { const s = f.map(x => JSON.stringify(x.s.estado)); s.forEach(x => assert.equal(x, s[0])); };
+const iguais = (...f) => f.forEach(x => assert.deepEqual(x.s.estado, f[0].s.estado));
 const umAnf = (...f) => assert.equal(f.filter(x => x.s.anfitriao).length, 1);
 
 test('quatro entram, cada um com um mascote, e o quinto vê sala cheia', () => {
@@ -56,6 +56,12 @@ test('todos prontos: a contagem encurta e fica igual para todos', () => { const 
 test('com 25% de perda, quem topou e quem deu pronto não fica de fora', () => {
   let ok = 0; for (let k = 1; k <= 40; k++) { const w = mundo({ perda: 0.25, semente: k * 104729 }), f = ['ana', 'bia', 'caio', 'davi'].map(i => w.fone(i)); f[0].s.criar(); f.slice(1).forEach(x => x.s.entrar()); w.anda(15000); f[1].s.propor('arena'); const quis = new Set(); for (let i = 0; i < 30 && !f[0].s.estado.m; i++) { w.anda(250); f.forEach(x => { if (x !== f[1] && x.s.estado.p && !quis.has(x)) { quis.add(x); x.s.topar(); } }); } if (f[0].s.estado.m && f[0].s.estado.m.j.length === 4) ok++; } assert.ok(ok >= 38, ok + ' de 40');
 });
+test('estado malformado ou malicioso não trava nem injeta nada', () => {
+  const [w, a, b] = cheia(2), bom = b.s.estado, manda = (st) => { b.s.receber('sala', { v: 1, st, c: 1, e: {} }, st && st.h, 'p1'); w.anda(300); };
+  for (const st of [null, {}, { ...bom, t: 9, s: [null] }, { ...bom, t: 9, s: 'x' }, { ...bom, t: 1e300 }, { ...bom, t: 9, s: [...bom.s, ...bom.s, ...bom.s] }]) manda(st);
+  iguais(a, b); manda({ ...bom, t: 9, s: bom.s.map(c => ({ ...c, w: '"><img src=x onerror=1>', n: '<b>oi</b>' })), m: { k: 'zz', g: 'constructor', j: ['ana', 'bia'], t0: 0, d: 1e12, ok: [] } }); assert.ok(b.s.estado.s.every(c => /^\w+$/.test(c.w) && !/[<>]/.test(c.n))); assert.equal(b.s.estado.m, null);
+});
+test('proposta recusada não volta por um pedido repetido', () => { const [w, a, b] = cheia(2); a.s.receber('quero', { g: 'arena', k: 'abc' }, 'bia', 'p1'); a.s.recusar(); assert.equal(a.s.estado.p, null); a.s.receber('quero', { g: 'arena', k: 'abc' }, 'bia', 'p1'); assert.equal(a.s.estado.p, null); w.anda(500); iguais(a, b); });
 test('sala parada gasta no máximo 1,1 mensagem por segundo', () => { const [w] = cheia(); const n = w.msgs; w.anda(60000); assert.ok((w.msgs - n) / 60 <= 1.1, String((w.msgs - n) / 60)); });
 test('tortura: 60 salas com perda de 10% e quedas aleatórias sempre convergem', () => {
   for (let k = 1; k <= 60; k++) { const w = mundo({ perda: 0.1, jitter: 200, semente: k * 7919 }), f = ['ana', 'bia', 'caio', 'davi'].map(i => w.fone(i)); let a = k * 31; const R = () => ((a = (a * 16807) % 2147483647) / 2147483647); f[0].s.criar(); f.slice(1).forEach(x => x.s.entrar()); w.anda(8000);

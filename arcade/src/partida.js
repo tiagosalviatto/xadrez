@@ -2,7 +2,7 @@
 // The game itself is src/jogos/<g>.js (contract: src/jogos/CONTRATO.md).
 import { jogoDe } from './catalogo.js';
 const FINAL = 4200; // ms of banner before the result card
-export const carregar = (g) => import(`./jogos/${g}.js`);
+export async function carregar(g) { for (let i = 0; ; i++) try { return await import(`./jogos/${g}.js${i ? '?t=' + i : ''}`); } catch (e) { if (i > 3) throw e; await new Promise(k => setTimeout(k, 300 * 2 ** i)); } } // a browser may remember a failed import: change the address
 
 export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela, rosto, esc, robo, aoFim }) {
   const info = jogoDe(m.g), gente = m.j.map((i, k) => { const c = sala.estado.s.find(x => x.i === i) || { i, n: 'Saiu', w: 'bolota' }; return { i, n: c.n, w: c.w, k }; }), joga = m.j.includes(eu), hz = Math.min(20, Math.max(2, Number(new URLSearchParams(location.search).get('hz')) || 8));
@@ -18,7 +18,7 @@ export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela
   }
   const ctx = {
     THREE: arena.THREE, arena, eu, joga, jogadores: gente, q: gente.length, duracao: m.d, chave: m.k, hz, semente, fase, toque, som, vibra, faixa, esc,
-    get hud() { return tela.hud; }, anfitriao: () => sala.anfitriao, online: (i) => !!sala.estado.s.find(c => c.i === i && c.on), relogio: () => sala.relogio,
+    get hud() { return tela.hud; }, anfitriao: () => sala.anfitriao, get idAnfitriao() { return sala.estado && sala.estado.h; }, online: (i) => !!sala.estado.s.find(c => c.i === i && c.on), relogio: () => sala.relogio,
     enviar(d) { return joga && rede().enviar('jg', { k: m.k, c: Math.round(sala.relogio), d }); },
     // At most `hz` per second and only when it changed (or once a second). `canal` separates streams.
     enviarFluxo(d, canal = 'a', taxa = hz) { const n = performance.now(), u = ultimoEnvio[canal] || { em: -1e9, s: '' }; if (n - u.em < 1000 / taxa) return false; const s = JSON.stringify(d); if (s === u.s && n - u.em < 1000) return false; ultimoEnvio[canal] = { em: n, s }; return ctx.enviar(d); },
@@ -26,7 +26,7 @@ export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela
     acabar() { if (!acabou) terminar(); },
   };
   function terminar() {
-    acabou = true; if (jogo && jogo.aoAcabar) jogo.aoAcabar(); setTimeout(() => { if (sala.anfitriao && jogo) { oficial = Object.fromEntries(gente.map(c => [c.i, Math.round(jogo.pontos(c.i))])); rede().enviar('placar', { k: m.k, p: oficial }); } }, 350); setTimeout(final, 900); // time for the last messages to land
+    acabou = true; if (jogo && jogo.aoAcabar) jogo.aoAcabar(); setTimeout(() => { if (sala.anfitriao && jogo) { oficial = Object.fromEntries(gente.map(c => [c.i, Math.round(jogo.pontos(c.i))])); rede().enviar('placar', { k: m.k, p: oficial }); } }, 650); setTimeout(final, 1100); // time for the last messages to land
   }
   function final() {
     if (morta) return; const p = (i) => (oficial && Number.isFinite(oficial[i]) ? oficial[i] : Math.round(jogo ? jogo.pontos(i) : 0)), r = gente.map(c => ({ ...c, p: p(c.i), t: jogo && jogo.texto ? jogo.texto(c.i) : String(p(c.i)) })).sort((a, b) => b.p - a.p), topo = r[0].p, emp = r.filter(x => x.p === topo).length > 1, venci = joga && p(eu) === topo;
@@ -41,18 +41,18 @@ export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela
     if (f < 0) { tela.instrucao(f < -3050, sala.estado.m); const n = Math.ceil(-f / 1000); if (n !== conta && n <= 3) { conta = n; faixa(String(n)); som('ui_pop', {}); vibra(10); } }
     else if (conta !== 0) { conta = 0; tela.instrucao(false); if (f < 2500) { faixa('Já!', '', true, 700); som('ui_pop', {}); vibra(40); } ctx.placar(); if (f > 2500) pedir(); }
     if (falta && pediu && performance.now() - pediu > 1600 && !acabou && pedidos++ < 6) pedir();
-    tela.relogio(Math.max(0, m.d - Math.max(0, f))); if (f > m.d && !acabou) terminar();
+    tela.relogio(Math.max(0, m.d - Math.max(0, f))); if (f > m.d && !acabou) { if (f > m.d + 3500 && !oficial) return P.fim(true); terminar(); } // back from the background after the end: no made-up result
   }
-  const pedir = () => { falta = true; if (performance.now() - pediu > 1500 && !sala.anfitriao) { pediu = performance.now(); rede().enviar('pede', { k: m.k }); } }; // came in late (page reloaded): ask for the state
+  const pedir = () => { falta = true; if (performance.now() - pediu > 1500 && sala.estado.s.filter(c => c.on).length > 1) { pediu = performance.now(); rede().enviar('pede', { k: m.k }); } }; // came in late (page reloaded): ask for the state
   const P = {
     k: m.k, g: m.g, cedo: () => !acabou && fase() < m.d - 800, get jogo() { return jogo; }, get resultado() { return resultado; }, get atrasos() { return atrasos; }, fase, robo: () => jogo && jogo.robo && jogo.robo(fase()),
     receber(ev, x, de) {
-      if (morta || x.k !== m.k) return; if (ev === 'placar') { if (sala.estado && de === sala.estado.h && x.p) { oficial = x.p; } return; }
-      if (ev === 'pede') { if (sala.anfitriao && jogo && jogo.resumo) rede().enviar('resumo', { k: m.k, c: Math.round(sala.relogio), to: de, d: jogo.resumo() }); return; }
+      if (morta || x.k !== m.k) return; if (ev === 'placar') { if (sala.estado && de === sala.estado.h && x.p && typeof x.p === 'object') { oficial = x.p; if (!acabou) terminar(); } return; }
+      if (ev === 'pede') { const outro = sala.estado && de === sala.estado.h && (sala.estado.s.find(c => c.on && c.i !== de && m.j.includes(c.i)) || {}).i === eu; if ((sala.anfitriao || outro) && jogo && jogo.resumo) rede().enviar('resumo', { k: m.k, c: Math.round(sala.relogio), to: de, d: jogo.resumo() }); return; }
       if (ev === 'resumo') { if (x.to === eu && jogo && jogo.restaurar) { falta = false; try { jogo.restaurar(x.d, sala.relogio - x.c); } catch (e) { console.error(e); } ctx.placar(); } return; }
-      if (de === eu || !m.j.includes(de)) return; const a = Math.max(0, sala.relogio - x.c); atrasos.push(a); if (atrasos.length > 900) atrasos.shift(); if (!jogo) { if (fila.length < 200) fila.push([de, x]); return; } try { jogo.receber(de, x.d, a); } catch (e) { console.error(e); } // a broken message never stops the match
+      if (de === eu || !m.j.includes(de) || !Number.isFinite(x.c)) return; const a = Math.max(0, sala.relogio - x.c); atrasos.push(a); if (atrasos.length > 900) atrasos.shift(); if (!jogo) { if (fila.length < 200) fila.push([de, x]); return; } try { jogo.receber(de, x.d, a); } catch (e) { console.error(e); } // a broken message never stops the match
     },
-    fim(seco) { if (morta) return; morta = true; limpar.forEach(f => f()); arena.cadaQuadro(null); try { jogo && jogo.fim(); } catch (e) { console.error(e); } faixa(''); tela.instrucao(false); sala.encerrar(m.k); aoFim(P, seco); },
+    fim(seco) { if (morta) return; morta = true; limpar.forEach(f => f()); arena.cadaQuadro(null); try { jogo && jogo.fim(); } catch (e) { console.error(e); } faixa(''); tela.instrucao(false); if (!seco) sala.encerrar(m.k); aoFim(P, seco); },
   };
   tela.montar(info, gente, joga); tela.instrucao(fase() < -3050, m); arena.cadaQuadro(quadro);
   (async () => { try { mod = await carregar(m.g); if (morta) return; const j = await mod.criar(ctx); if (morta) return j.fim(); jogo = j; for (const [de, x] of fila) try { jogo.receber(de, x.d, sala.relogio - x.c); } catch (e) { console.error(e); } fila = []; ctx.placar(); if (fase() > 1500) pedir(); } catch (e) { console.error(e); if (!morta) { P.erro = true; P.fim(true); } } })();

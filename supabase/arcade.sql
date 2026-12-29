@@ -2,6 +2,7 @@
 --
 -- Rodar uma vez no Supabase: SQL Editor > New query > colar > Run. Pode rodar de novo sem problema (não apaga nada).
 --
+-- É um placar entre amigos, não uma competição: sem login, quem está na sala conseguiria mandar um resultado falso.
 -- A tabela é fechada: a chave pública não lê nem escreve nela. Só existem duas portas, as funções abaixo.
 -- arcade_placar só responde sobre quem já se conhece: é preciso saber os ids (aleatórios) das pessoas.
 

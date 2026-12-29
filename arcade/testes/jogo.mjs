@@ -1,5 +1,6 @@
 // node arcade/testes/jogo.mjs <jogo> <2|3|4> <outdir> [dur ms] [perda 0..1]
 // Whole match between tabs of one Chrome, played by the game's own robo(), on the fake local network (no Supabase use).
+// CONVIDADO=1: a guest proposes. SAIR=1: the host leaves through the app's own exit halfway.
 // REAL=1: real Supabase instead of the fake network. QUEDA=1: closes the host's page halfway. BASE=https://...: test the public site.
 // Checks: every page opens the game, no console error, same result everywhere, result card shows. Saves photos and prints frame times.
 import { spawn } from 'node:child_process'; import { writeFileSync, mkdtempSync, mkdirSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { servir } from './servidor.mjs';
@@ -18,11 +19,11 @@ async function pagina(k) {
 }
 let T = []; for (let k = 1; k <= Q; k++) T.push(await pagina(k)); let [a] = T;
 await a.ev(`__arcade.ligar('${SALA}',true,'Bia')`); await W(300); for (let k = 1; k < Q; k++) await T[k].ev(`__arcade.ligar('${SALA}',false,'${['Tiago', 'Ana', 'Léo'][k - 1]}')`);
-await a.ate(`__arcade.sala.estado.s.filter(c=>c.on).length===${Q}`, 9000, 'todos na sala'); await W(400); await a.ev(`__arcade.sala.propor('${g}')`); await W(500); for (let k = 1; k < Q; k++) { for (let i = 0; i < 30 && !(await T[k].ev('!!(__arcade.sala.estado&&__arcade.sala.estado.p)')); i++) await W(100); await T[k].ev('__arcade.sala.topar()'); }
+await a.ate(`__arcade.sala.estado.s.filter(c=>c.on).length===${Q}`, 9000, 'todos na sala'); await W(400); const quem = process.env.CONVIDADO === '1' ? 1 : 0; await T[quem].ev(`__arcade.sala.propor('${g}')`); await W(500); for (let k = 0; k < Q; k++) if (k !== quem) { for (let i = 0; i < 30 && !(await T[k].ev('!!(__arcade.sala.estado&&__arcade.sala.estado.p)')); i++) await W(100); await T[k].ev('__arcade.sala.topar()'); }
 await Promise.all(T.map((p, i) => p.ate('!!(__arcade.part&&__arcade.part.jogo)', 9000, 'jogo aberto na página ' + (i + 1)))); if (falhas.length) { console.log([...erros].join('\n')); ch.kill(); process.exit(1); }
 ok(await a.ev(`__arcade.sala.estado.m.j.length`) === Q, 'todos jogando'); await W(900); await a.foto('0-instrucao'); await Promise.all(T.map(p => p.ev('__arcade.sala.pronto()'))); await a.ate('__arcade.part&&__arcade.part.fase()>-900', 9000, 'contagem'); await a.foto('1-contagem');
 await a.ate('__arcade.part&&__arcade.part.fase()>0', 5000, 'começou'); const d = Number(durs); await W(Math.min(4000, d * 0.2)); await a.foto('2-jogo'); await W(Math.min(9000, d * 0.35)); await Promise.all(T.map((p, i) => p.foto('3-jogo-p' + (i + 1))));
-if (QUEDA) { await a.fecha(); T = T.slice(1); [a] = T; console.log('       (fechei a página da anfitriã)'); await a.ate('__arcade.sala.estado.h!==undefined&&__arcade.sala.estado.s.find(c=>c.i===__arcade.sala.estado.h).on&&__arcade.sala.estado.t>1', 16000, 'outro assumiu a sala'); }
+const SAIR = process.env.SAIR === '1'; if (QUEDA || SAIR) { if (SAIR) await a.ev('Arcade.back();Arcade.back();1'); else await a.fecha(); T = T.slice(1); [a] = T; console.log('       (fechei a página da anfitriã)'); await a.ate('__arcade.sala.estado.h!==undefined&&__arcade.sala.estado.s.find(c=>c.i===__arcade.sala.estado.h).on&&__arcade.sala.estado.t>1', 16000, 'outro assumiu a sala'); }
 await a.ate('!!(__arcade.part&&__arcade.part.resultado)||!!__arcade.ultimo', d + 9000, 'terminou'); await W(500); await a.foto('4-fim'); await Promise.all(T.map((p, i) => p.ate('!!__arcade.ultimo', 9000, 'resultado na página ' + (i + 1)))); await W(1000); await a.foto('5-resultado');
 const r = await Promise.all(T.map(p => p.ev(`JSON.stringify(__arcade.ultimo.r.map(x=>[x.i,x.p]).sort())`))); console.log('       resultado:', await a.ev(`__arcade.ultimo.r.map(x=>x.n+' '+x.t).join(' · ')`)); ok(new Set(r).size === 1, 'mesmo resultado em todas as páginas');
 console.log('       ' + await a.ev(`localStorage.getItem('arcade-ultima-'+new URLSearchParams(location.search).get('eu'))`), await a.ev('__arcade.rede.enviadas'), 'mensagens enviadas pela página 1 no total'); ok(!erros.size, 'sem erros no console\n' + [...erros].slice(0, 6).join('\n'));

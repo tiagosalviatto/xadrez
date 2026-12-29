@@ -18,9 +18,9 @@ export async function criar(ctx) {
   let est = { ...est0, o: 0, w: -1 }, jog = null, fechado = false, avisado = -1, foiFim = false; // jog = shot being shown
   const caiu = new Set(), conta = (b, k) => feitas(dono, b, k);
   const pontos = (id) => { const k = gente.findIndex(c => c.i === id); if (k < 0) return 0; if (fechado) return conta(jog ? jog.fim.b : est.b, k); let n = 0; for (const i of caiu) if (dono[i] === k) n++; return n; };
-  const int = Number.isFinite, bolasOk = (b) => Array.isArray(b) && b.length === dono.length && Array.isArray(b[0]) && b.every(p => p === null || (Array.isArray(p) && int(p[0]) && int(p[1]) && Math.abs(p[0]) < 9000 && Math.abs(p[1]) < 9000));
-  const tacadaOk = (t) => t && int(t.n) && t.n > 0 && t.n < 5000 && int(t.j) && t.j >= 0 && t.j < q && int(t.x) && int(t.z) && Math.hypot(t.x, t.z) < 27000 && int(t.c) && bolasOk(t.b);
-  const estadoOk = (e) => e && int(e.n) && e.n >= 0 && int(e.v) && e.v >= 0 && e.v < q && int(e.c) && int(e.o) && int(e.w) && bolasOk(e.b);
+  const int = Number.isFinite, inteiro = Number.isInteger, hora = (c) => int(c) && c > -30000 && c <= ctx.duracao + 20000, bolasOk = (b) => Array.isArray(b) && b.length === dono.length && Array.isArray(b[0]) && b.every(p => p === null || (Array.isArray(p) && int(p[0]) && int(p[1]) && Math.abs(p[0]) < 9000 && Math.abs(p[1]) < 9000));
+  const tacadaOk = (t) => t && inteiro(t.n) && t.n > 0 && t.n < 5000 && inteiro(t.j) && t.j >= 0 && t.j < q && int(t.x) && int(t.z) && Math.hypot(t.x, t.z) < 27000 && hora(t.c) && bolasOk(t.b);
+  const estadoOk = (e) => e && inteiro(e.n) && e.n >= 0 && e.n < 5000 && inteiro(e.v) && e.v >= 0 && e.v < q && hora(e.c) && hora(e.o) && inteiro(e.w) && bolasOk(e.b);
   // Display time <-> simulation time: when somebody clears the table the last half second before the pocket runs slow.
   function prepara(t) {
     const passou = !t.x && !t.z, S = simular(M, t.b, t.x / 1000, t.z / 1000), r = regra(M, dono, { n: t.n - 1, b: t.b, v: t.j, m: t.m ? 1 : 0 }, S, passou), quedas = S.ev.filter(e => e.k === 'c'), ult = quedas.length ? quedas[quedas.length - 1].t : 0;

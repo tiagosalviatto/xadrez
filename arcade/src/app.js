@@ -47,7 +47,7 @@ const ui = (k, h) => { if (k !== chaveUi) { const foco = document.activeElement 
 function pintar() {
   const st = sala && sala.estado, av = sala && sala.aviso; let t = !sala ? 'inicio' : av ? 'aviso' : !st || !sala.sentado ? 'entrando' : 'sala';
   if (arena && st && sala.sentado && st.m && st.m.k !== terminada && (!part || part.k !== st.m.k) && sala.relogio < st.m.t0 + st.m.d) { if (part) part.fim(true); comecar(st.m); }
-  if (part && st && !st.m && part.cedo()) { terminada = part.k; part.fim(true); toast('Só sobrou você'); }
+  if (part && st && !st.m && part.cedo()) { terminada = part.k; part.fim(true); if (st.s.filter(c => c.on).length < 2) toast('Só sobrou você'); }
   if (st && st.p) carregar(st.p.g).catch(() => {}); // fetch the game while people decide
   if (part) t = 'jogo'; if (t !== tela) { tela = t; document.body.dataset.tela = t; if (t !== 'jogo' && arena) arena.modo('sala', t === 'inicio' ? [0.24, 0.66] : [0.06, 0.52]); }
   if (t !== 'jogo' && arena) palco(st); if (t === 'jogo') return; if (t === 'inicio') return inicio(); if (t === 'aviso') return aviso(av);
@@ -88,8 +88,8 @@ function folhaResultado(st, on) {
 }
 function folhaPlacar(st) {
   const g = folhaPlacar.g || 'total', s = placar.resumo(st.s.map(c => c.i)), linhas = st.s.map(c => { const q = g === 'total' ? { v: s.total[c.i] || 0 } : (s.jogos[g] || {})[c.i] || { v: 0, r: null }; return { ...c, ...q }; }).sort((a, b) => b.v - a.v || (b.r ?? -1e9) - (a.r ?? -1e9)), max = Math.max(1, ...linhas.map(l => l.v));
-  sobre('placar~' + g + JSON.stringify(linhas), `<div class="veu" data-a="fechar"></div><div class="cartao"><h2 class="t-titulo grande">Vitórias</h2><div class="abas"><button data-a="aba" data-g="total" aria-pressed="${g === 'total'}">Tudo</button>${CATALOGO.map(j => `<button data-a="aba" data-g="${j.g}" aria-pressed="${g === j.g}">${j.n}</button>`).join('')}</div><div class="podio">${linhas.map(l => `<div><span class="t-hud">${l.v}</span><i style="height:${20 + 90 * l.v / max}px;--cor:var(--${l.w})"><img src="${rosto(l.w)}" alt=""></i><b>${l.i === eu ? 'Você' : esc(l.n)}</b></div>`).join('')}</div><button class="t-botao claro" data-a="fechar">Fechar</button></div>`);
-  $('.abas [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  sobre('placar~' + g + JSON.stringify(linhas), `<div class="veu" data-a="fechar"></div><div class="cartao"><h2 class="t-titulo grande">Vitórias</h2><div class="abas"><button data-a="aba" data-g="total" aria-pressed="${g === 'total'}">Tudo</button>${CATALOGO.map(j => `<button data-a="aba" data-g="${j.g}" aria-pressed="${g === j.g}">${j.n}</button>`).join('')}</div><div class="podio">${linhas.map(l => `<div><span class="t-hud">${l.v}</span><i style="height:${20 + 90 * l.v / max}px;--cor:var(--${MASCOTES.includes(l.w) ? l.w : 'bolota'})"><img src="${rosto(l.w)}" alt=""></i><b>${l.i === eu ? 'Você' : esc(l.n)}</b></div>`).join('')}</div><button class="t-botao claro" data-a="fechar">Fechar</button></div>`);
+  const ab = $('.abas'), at = $('.abas [aria-pressed=true]'); if (ab && at) ab.scrollLeft = at.offsetLeft - (ab.clientWidth - at.offsetWidth) / 2;
 }
 function desenhaQr() { const c = $('#qr'); if (!c) return; const q = qrcode(0, 'M'); q.addData(link(), 'Byte'); q.make(); const n = q.getModuleCount(), m = 8; c.width = c.height = (n + 8) * m; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * m, (y + 4) * m, m, m); }
 
@@ -111,7 +111,7 @@ function comecar(m) {
   part = criarPartida({ m, eu, sala, rede: () => rede || { enviar() {} }, arena, som, vibra, faixa, tela: telaJogo, rosto, esc, robo: url.has('robo'), aoFim(p, seco) {
     if (part !== p) return; part = null; terminada = p.k; const q = a0.quadros.slice().sort((a, b) => a - b), at = p.atrasos.slice().sort((a, b) => a - b), pc = (l, k) => +(l[Math.floor(l.length * k)] ?? -1).toFixed(1);
     gravar('ultima', { em: new Date().toISOString(), jogo: p.g, jogadores: m.j.length, atrasoP50: pc(at, 0.5), atrasoP95: pc(at, 0.95), quadroP50: pc(q, 0.5), quadroP95: pc(q, 0.95), quedas: rede ? rede.quedas : 0, dpr: +a0.dpr.toFixed(2) });
-    if (p.erro) toast('Esse jogo não abriu'); if (p.resultado && !seco) { ultimo = p.resultado; folha = 'resultado'; placar.registrar({ k: codigo + '-' + p.k, g: p.g, sala: codigo, v: VERSAO, j: ultimo.r.map(x => ({ i: x.i, n: x.n, w: x.w, p: x.p })) }, sala && sala.anfitriao); placar.esquecer(); if (sala && sala.estado) setTimeout(() => sala && placar.atualizar(sala.estado.s.map(c => c.i)).then(() => pintar()), 900); }
+    if (p.erro) toast('Esse jogo não abriu'); if (p.resultado && !seco) { ultimo = p.resultado; folha = 'resultado'; placar.registrar({ k: codigo + '-' + p.k, g: p.g, sala: codigo, v: VERSAO, j: ultimo.r.map(x => ({ i: x.i, n: x.n, w: x.w, p: x.p })) }, ultimo.joga); placar.esquecer(); if (sala && sala.estado) setTimeout(() => sala && placar.atualizar(sala.estado.s.map(c => c.i)).then(() => pintar()), 900); }
     tela = ''; if (!seco) pintar();
   } });
 }

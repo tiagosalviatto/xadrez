@@ -1,5 +1,5 @@
 // placar.js: scoreboard. Every phone keeps its own matches (works offline and before the Supabase part exists);
-// the host also sends each result to Supabase, where the score of these people is read back. SQL: supabase/arcade.sql.
+// every player also sends the result to Supabase (the first one counts, so nobody leaving loses it), where the score of these people is read back. SQL: supabase/arcade.sql.
 import { URL_BASE, CHAVE } from './config.js';
 const MAX = 400, cab = { apikey: CHAVE, 'content-type': 'application/json' };
 export function criarPlacar({ ler, gravar, local = false }) {
@@ -7,7 +7,7 @@ export function criarPlacar({ ler, gravar, local = false }) {
   const rpc = async (f, corpo) => { const r = await fetch(`${URL_BASE}/rest/v1/rpc/${f}`, { method: 'POST', headers: cab, body: JSON.stringify(corpo) }); if (!r.ok) throw new Error(r.status === 404 ? 'sem-tabela' : 'erro ' + r.status); const t = await r.text(); return t ? JSON.parse(t) : null; };
   async function enviarFila() { if (local) return; const f = ler('fila') || []; while (f.length) { try { await rpc('arcade_gravar', { p: f[0] }); motivo = ''; } catch (e) { motivo = e.message; if (/erro 4(00|22)/.test(motivo)) { f.shift(); gravar('fila', f); continue; } return; } f.shift(); gravar('fila', f); } }
   // p = { k, g, sala, v, j: [{ i, n, w, p }] } (p = points)
-  function registrar(p, anfitriao) { const l = meus(); if (!l.some(x => x.k === p.k)) { l.push({ ...p, em: Date.now() }); gravar('partidas', l.slice(-MAX)); } if (anfitriao) { const f = ler('fila') || []; f.push(p); gravar('fila', f.slice(-50)); enviarFila(); } }
+  function registrar(p, enviar) { const l = meus(); if (!l.some(x => x.k === p.k)) { l.push({ ...p, em: Date.now() }); gravar('partidas', l.slice(-MAX)); } if (enviar) { const f = ler('fila') || []; f.push(p); gravar('fila', f.slice(-50)); enviarFila(); } }
   const vence = (p) => { const m = Math.max(...p.j.map(x => x.p)); return p.j.filter(x => x.p === m).map(x => x.i); };
   // Wins of these people in matches among them: { total: {id: n}, jogos: { g: { id: { v, r, n } } } }  (v wins, r record, n matches)
   function resumo(ids) {

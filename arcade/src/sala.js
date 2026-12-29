@@ -29,7 +29,16 @@ const limpo = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, ''
 const copia = (o) => JSON.parse(JSON.stringify(o));
 
 export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mudou = () => {}, log = () => {} }) {
-  const dur = (g, n = 2) => (typeof jogos[g] === 'function' ? jogos[g](n) : jogos[g]);
+  const dur = (g, n = 2) => (!Object.hasOwn(jogos, g) ? 0 : typeof jogos[g] === 'function' ? jogos[g](n) : jogos[g]);
+  // A state from the network is rebuilt field by field: nothing strange gets in (null = refuse it).
+  const ehId = (x) => typeof x === 'string' && /^[\w-]{2,20}$/.test(x), ids = (l) => (Array.isArray(l) ? l.filter(ehId).slice(0, LUGARES) : []), num = Number.isFinite;
+  function valida(o) {
+    if (!o || !Array.isArray(o.s) || !o.s.length || o.s.length > LUGARES || !ehId(o.h) || !Number.isInteger(o.t) || o.t < 1 || o.t > 1e6 || !Number.isInteger(o.r)) return null;
+    const s = []; for (const c of o.s) { if (!c || !ehId(c.i) || s.some(x => x.i === c.i)) return null; s.push({ i: c.i, n: limpo(c.n), w: MASCOTES.includes(c.w) ? c.w : MASCOTES[0], p: String(c.p).slice(0, 12), on: c.on ? 1 : 0 }); }
+    const p = o.p && ehId(String(o.p.k)) && dur(o.p.g) && ehId(o.p.b) && num(o.p.e) && (o.p.f === null || num(o.p.f)) ? { k: o.p.k, g: o.p.g, b: o.p.b, s: ids(o.p.s), x: ids(o.p.x), f: o.p.f, e: o.p.e } : null;
+    const j = o.m && ids(o.m.j), m = o.m && ehId(String(o.m.k)) && dur(o.m.g) && j.length > 1 && num(o.m.t0) && o.m.d > 0 && o.m.d <= dur(o.m.g, 4) ? { k: o.m.k, g: o.m.g, j, t0: o.m.t0, d: o.m.d, ok: ids(o.m.ok) } : null;
+    return { t: o.t, r: o.r, h: o.h, s, p, m };
+  }
   let st = null, off = 0, amostras = [], visto = {}, saiu = {}, ultimoAnf = 0, ultimaBatida = 0, ultimoOi = -1e9, ultimoTick = null, sincAte = 0, ultimoRel = 0;
   let entrando = false, sentei = false, aviso = null, naRede = false, ausente = false, ecos = {}, respondi = -1e9, conectouEm = 0, entreiEm = 0;
   const S = {};
@@ -42,7 +51,7 @@ export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mud
     const n = agora(), e = {}; for (const [i, [a, em]] of Object.entries(ecos)) e[i] = [a, Math.round(n - em)]; ecos = {};
     enviar('sala', { v: PROTO, st, c: sala(), e, ...extra }); ultimaBatida = n;
   }
-  function oficial(fn) { if (!souAnf()) return; fn(); st.r++; mudou(); batida(); } // every change by the host goes out at once
+  function oficial(fn) { if (!souAnf()) return; const k = st.p && st.p.k; fn(); if (k && (!st.p || st.p.k !== k)) fechadas = [k, ...fechadas].slice(0, 8); st.r++; mudou(); batida(); } // every change by the host goes out at once
   const oi = () => { enviar('oi', { v: PROTO, n: nome, w: mascote }); ultimoOi = agora(); };
 
   // ---- clock: keep the offset of the fastest of the last samples
@@ -81,13 +90,13 @@ export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mud
   }
   function pedido(id, ev, m) { // a wish from a seated player (or from the host itself)
     const c = cadeira(id); if (!c || !souAnf()) return; const p = st.p;
-    if (ev === 'quero' && !p && !st.m && dur(m.g)) oficial(() => { st.p = { k: String(m.k).slice(0, 12), g: m.g, b: id, s: [id], x: [], f: null, e: Math.round(sala() + TEMPO.PROPOSTA) }; });
+    if (ev === 'quero' && !p && !st.m && dur(m.g) && ehId(String(m.k)) && !fechadas.includes(m.k)) oficial(() => { st.p = { k: String(m.k).slice(0, 12), g: m.g, b: id, s: [id], x: [], f: null, e: Math.round(sala() + TEMPO.PROPOSTA) }; });
     if (ev === 'pronto' && st.m && st.m.k === m.k && st.m.j.includes(id) && !st.m.ok.includes(id)) oficial(() => { const q = st.m; q.ok.push(id); if (q.j.every(i => q.ok.includes(i) || !cadeira(i)?.on)) q.t0 = Math.min(q.t0, Math.round(sala() + TEMPO.PRONTOS)); });
     if (ev === 'topo' && p && p.k === m.k && !p.s.includes(id)) oficial(() => { p.x = p.x.filter(i => i !== id); p.s.push(id); avaliar(); });
     if (ev === 'nao' && p && p.k === m.k && !p.x.includes(id)) oficial(() => { if (p.b === id) st.p = null; else { p.s = p.s.filter(i => i !== id); p.x.push(id); avaliar(); } });
   }
   // A wish can get lost on the way: repeat it until the room's state shows it (or it no longer makes sense).
-  let desejos = [];
+  let desejos = [], fechadas = []; // keys of proposals already over: a repeated wish must not bring one back
   const querer = (ev, m) => { if (souAnf()) return pedido(eu, ev, m); enviar(ev, m); desejos = desejos.filter(d => d.ev !== ev && !(d.ev === 'topo' && ev === 'nao') && !(d.ev === 'nao' && ev === 'topo')); desejos.push({ ev, m, em: agora(), ate: agora() + 5000 }); };
   const atendido = ({ ev, m }) => { const p = st.p, q = st.m; return ev === 'quero' ? !!p || !!q : ev === 'pronto' ? !q || q.k !== m.k || q.ok.includes(eu) : !p || p.k !== m.k || (ev === 'topo' ? p.s : p.x).includes(eu); };
   function repetir(n) { if (!desejos.length || !st) return; desejos = desejos.filter(d => n < d.ate && !atendido(d)); for (const d of desejos) if (n - d.em > 500) { d.em = n; if (souAnf()) pedido(eu, d.ev, d.m); else enviar(d.ev, d.m); } }
@@ -101,7 +110,7 @@ export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mud
     }
     if (ev === 'sala') {
       if (m.v !== PROTO) return avisar('versao');
-      const o = m.st; if (!o || !Array.isArray(o.s) || de !== o.h) return;
+      const o = valida(m.st); if (!o || de !== o.h || !num(m.c)) return;
       const melhor = !st || o.t > st.t || (o.t === st.t && (o.h === st.h ? o.r >= st.r : o.h < st.h));
       if (!melhor) { if (souAnf() && n - respondi > 500) { respondi = n; batida(); } return; }
       const mudouAnf = !st || st.h !== o.h, igual = st && st.t === o.t && st.r === o.r; if (mudouAnf) { amostras = []; sincAte = n + 2500; } if ((o.p && !(st && st.p)) || (o.m && !(st && st.m))) sincAte = n + 3000; // a busy phone answers late: sample again right before it matters
@@ -156,7 +165,7 @@ export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mud
 
   // ---- actions
   S.criar = () => { const n = agora(); off = Date.now() - n; entrando = sentei = true; entreiEm = n; st = { t: 1, r: 1, h: eu, s: [{ i: eu, n: limpo(nome), w: MASCOTES.includes(mascote) ? mascote : MASCOTES[0], p: pagina, on: 1 }], p: null, m: null }; mudou(); batida(); };
-  S.entrar = (guardado) => { const n = agora(); entrando = true; entreiEm = ultimoAnf = n; if (guardado && guardado.st && guardado.st.s.some(c => c.i === eu)) { st = guardado.st; off = Date.now() - n + (guardado.dif || 0); } sentei = false; if (naRede) oi(); };
+  S.entrar = (guardado) => { const n = agora(); entrando = true; entreiEm = ultimoAnf = n; const antes = guardado && valida(guardado.st); if (antes && antes.s.some(c => c.i === eu)) { st = antes; off = Date.now() - n + (guardado.dif || 0); } sentei = false; if (naRede) oi(); };
   S.rede = (ok) => { if (ok === naRede) return; naRede = ok; const n = agora(); if (ok) { conectouEm = ultimoAnf = n; for (const i in visto) visto[i] = n; if (entrando) { if (souAnf()) batida(); else oi(); } } mudou(); };
   S.esconder = () => { if (ausente || !entrando) return; if (naRede && sentei) enviar('passo', {}); ausente = true; }; // send BEFORE the phone freezes us
   S.mostrar = () => { if (!ausente) return; ausente = false; const n = agora(); ultimoTick = n; ultimoAnf = n; for (const i in visto) visto[i] = n; if (naRede && entrando) { if (souAnf() && st.s.filter(c => c.on).length < 2) batida(); else oi(); } };
