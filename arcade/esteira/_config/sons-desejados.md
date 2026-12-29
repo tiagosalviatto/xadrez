@@ -10,3 +10,6 @@
 | Piões | dois piões de plástico batendo (toc seco com chiado curto) | `bean_bump` + `bumper_bounce` + `ball_clack` |
 | Piões | bacia inflável murchando (ar saindo, 1 s) | `stumble_wobble` + `dive_whoosh` |
 | Piões | queda na nuvem (plof fofo) | `pocket_gulp` + `land_squish` |
+| Basquete | rede de cesta: "chuá" seco, meio segundo | `suction_thwop` + `collect_chime` |
+| Basquete | bola no aro inflável (toim curto e oco) | `bumper_bounce` |
+| Basquete | bola pegando fogo (fuuush curto) | `turbo_boost` |

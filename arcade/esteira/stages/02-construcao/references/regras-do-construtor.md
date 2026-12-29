@@ -25,4 +25,7 @@
 - Quem abandonou não pode ganhar. Celular a 20 quadros não pode ter vantagem.
 - No fim, deixe ver o último lance por 1,5 s antes de `ctx.acabar()`.
 - Robô: `h` 1 ganha de 0,45 uns 70%; 0,45 ganha de 0 uns 70%.
+- O gesto vale de qualquer ponto da tela e de qualquer ritmo: nada de degrau, nada de punição escondida. Dificuldade tem que ser vista.
+- Bom ganha de mediano uns 75 a 80%, não 97%. O lance do recém-recarregado não pode apagar o que ele já tinha (`testes/recarrega.mjs`).
+- Cena com 4 pessoas: até 250 mil triângulos e 60 chamadas de desenho. A capa mostra a ação de perto, sem céu vazio.
 - `restaurar` e `receber` limitam tamanho, número e tempo do que chega.

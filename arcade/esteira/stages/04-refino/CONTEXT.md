@@ -9,7 +9,7 @@
 ## Processo
 1. O orquestrador corta os achados que não valem e acrescenta os dele.
 2. O construtor corrige (ele tem o contexto). Causa, não sintoma.
-3. Repita a bateria da etapa 02 e as provas dos achados.
+3. Repita a bateria da etapa 02, `testes/recarrega.mjs <jogo>` e as provas dos achados.
 
 ## Saídas
 | Artefato | Onde |

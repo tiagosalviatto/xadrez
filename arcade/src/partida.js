@@ -6,7 +6,7 @@ export async function carregar(g) { for (let i = 0; ; i++) try { return await im
 
 export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela, rosto, esc, robo, habil = 1, cego = false, aoFim }) { // habil: 0..1, how well robo() plays; cego: the computer player, no fingers
   const info = jogoDe(m.g), gente = m.j.map((i, k) => { const c = sala.estado.s.find(x => x.i === i) || { i, n: 'Saiu', w: 'bolota' }; return { i, n: c.n, w: c.w, k }; }), joga = m.j.includes(eu), hz = Math.min(20, Math.max(2, Number(new URLSearchParams(location.search).get('hz')) || 8));
-  let mod = null, jogo = null, t0 = m.t0, acabou = false, morta = false, conta = null, oficial = null, falta = false, pedidos = 0, falhas = 0, ultimoEnvio = {}, fila = [], pediu = 0; const atrasos = [], limpar = [];
+  let mod = null, jogo = null, t0 = m.t0, acabou = false, morta = false, conta = null, oficial = null, falta = false, pedidos = 0, falhas = 0, ultimoEnvio = {}, fila = [], pediu = -1e9; const atrasos = [], limpar = [];
   const fase = () => { const q = sala.estado && sala.estado.m; if (q && q.k === m.k) t0 = q.t0; return sala.relogio - t0; };
   const semente = (sal = '') => { let h = 2166136261; for (const c of m.k + sal) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return () => { h = (h + 0x6D2B79F5) >>> 0; let t = Math.imul(h ^ (h >>> 15), h | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const cv = document.getElementById('arena');
@@ -41,10 +41,10 @@ export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela
       if (robo && f > 0 && !acabou && jogo.robo && t - (quadro.r || 0) > 120) { quadro.r = t; jogo.robo(f, habil); } }
     if (f < 0) { tela.instrucao(f < -3050, sala.estado.m); const n = Math.ceil(-f / 1000); if (n !== conta && n <= 3) { conta = n; faixa(String(n)); som('count_tick', {}); vibra(10); } }
     else if (conta !== 0) { conta = 0; tela.instrucao(false); if (f < 2500) { faixa('Já!', '', true, 700); som('count_go', {}); vibra(40); } ctx.placar(); if (f > 2500) pedir(); }
-    if (falta && pediu && performance.now() - pediu > 1600 && !acabou && pedidos++ < 6) pedir();
+    if (falta && performance.now() - pediu > 1600 && !acabou && pedidos < 6) pedir();
     tela.relogio(Math.max(0, m.d - Math.max(0, f))); if (f > m.d && !acabou) { if (f > m.d + 3500 && !oficial) return P.fim(true); terminar(); } // back from the background after the end: no made-up result
   }
-  const pedir = () => { falta = true; if (performance.now() - pediu > 1500 && sala.estado.s.filter(c => c.on).length > 1) { pediu = performance.now(); rede().enviar('pede', { k: m.k }); } }; // came in late (page reloaded): ask for the state
+  const pedir = () => { falta = true; if (performance.now() - pediu > 1500 && sala.estado.s.filter(c => c.on).length > 1) { pediu = performance.now(); pedidos++; rede().enviar('pede', { k: m.k }); } }; // came in late (page reloaded): ask for the state
   const P = {
     k: m.k, g: m.g, cedo: () => !acabou && fase() < m.d - 800, get jogo() { return jogo; }, get resultado() { return resultado; }, get atrasos() { return atrasos; }, fase, robo: () => jogo && jogo.robo && jogo.robo(fase()),
     receber(ev, x, de) {
