@@ -35,3 +35,4 @@ input{width:100%;min-height:56px;border:3px solid #d9ccff;border-radius:20px;bac
 .encosta{width:220px;margin:0 auto;fill:#fff;stroke:#5426bd;stroke-width:5}.encosta circle{fill:#5426bd;stroke:none}.encosta .e1{animation:enc1 1.8s infinite}.encosta .e2{animation:enc2 1.8s infinite}.encosta .ondas{fill:none;stroke:var(--rosa);stroke-linecap:round;animation:onda 1.8s infinite}@keyframes enc1{40%,70%{transform:translateX(11px)}}@keyframes enc2{40%,70%{transform:translateX(-11px)}}@keyframes onda{0%,35%{opacity:0}50%,70%{opacity:1}85%,100%{opacity:0}}details canvas{margin-top:10px!important}summary{list-style:none;color:var(--suave);cursor:pointer;min-height:36px}
 @media(prefers-reduced-motion:reduce){.gestos *,.encosta *,.lugares li,.pt,.relogio.fim{animation:none!important}.gestos .dd{offset-distance:100%}}
 [hidden]{display:none!important}
+.baixar{text-align:center;padding-top:11px;text-decoration:none;color:#5426bd}
