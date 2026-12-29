@@ -348,6 +348,29 @@ Se algo falhar, abra com `?dev&diag`, vá em ⋯ → DIAGNÓSTICO → **COPIAR L
 
 ---
 
+## Bloco C1: visão Clássica (versão `0.8-c1`)
+
+**O que mudou:** o **⋯ → Visão** ganhou uma 4ª opção, **Clássica**: tabuleiro plano no estilo do chess.com. O celular lembra a escolha, e cada jogador escolhe a sua. O lobby e a cerimônia continuam em 3D.
+- **Medido no site do chess.com (28/12/2026):** casas `#EBECD0` e `#739552`, destaque amarelo `#FFFF33` a 50 %, bolinhas e anéis em preto a 14 %, coordenadas dentro das casas, seta laranja (em "L" no cavalo).
+- **Aproximado:** o deslize da peça, de uns 160 ms (medido quadro a quadro).
+- **Peças:** desenhos nossos, no mesmo estilo. As do chess.com são deles e não foram copiadas.
+- **Arrastar:** nesta visão dá para arrastar a peça, além de tocar e tocar.
+
+**Teste (≈5 min, Poco + iPhone):**
+1. Numa partida, **⋯ → Visão** até **Clássica**. Jogue alguns lances tocando e outros **arrastando**.
+2. Arraste uma peça para uma casa proibida: ela volta e continua selecionada.
+3. Faça um roque, uma captura e uma promoção.
+4. Troque de visão no meio da partida: as peças têm que estar nas mesmas casas.
+5. Termine com mate: o título e o placar não podem cobrir o tabuleiro.
+
+**Decisões que tomei sem você (revise):**
+- O padrão continua sendo o 3D.
+- O rei em xeque fica com a casa **vermelha** (no chess.com ela só pisca).
+- Os sons continuam sendo os do set de cada um.
+- Não há a onda de luz de "sua vez" no tabuleiro: o aviso fica no texto e na borda.
+
+---
+
 ## Já feito (F0)
 
 - ✅ Supabase: projeto `xadrez` criado, chave publishable no código, tabela `keepalive` criada, secrets do GitHub criados.

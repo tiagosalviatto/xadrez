@@ -32,13 +32,13 @@
     <p>motor do professor (src/professor.js): leitor UCI, fila, vigia, contador · resultado também em window.__professorMotorTest</p>
     <ul id="list"></ul>
   </main>
-  <script src="professor-uci-gravado.js?v=p1"></script>
-  <script src="professor-motor-test.js?v=p1"></script>
+  <script src="professor-uci-gravado.js?v=c1"></script>
+  <script src="professor-motor-test.js?v=c1"></script>
   <script>
     (async function () {
       const list = document.getElementById('list');
       try {
-        const r = await fetch('../src/professor.js?v=p1', { cache: 'no-store' });
+        const r = await fetch('../src/professor.js?v=c1', { cache: 'no-store' });
         if (!r.ok) throw new Error('src/professor.js ' + r.status);
         const professorSrc = await r.text();
         const res = await window.ProfessorMotorTest.run({ professorSrc, gravado: window.ProfessorUciGravado });

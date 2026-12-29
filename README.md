@@ -202,7 +202,7 @@ Parâmetros na URL do jogo:
 
 ## Versões, PROTO e `?v=`
 
-- **`VERSION`** (em `src/config.js`, hoje `0.7-p1`): aparece no rodapé do menu e no
+- **`VERSION`** (em `src/config.js`, hoje `0.8-c1`): aparece no rodapé do menu e no
   diagnóstico. No app, o rodapé mostra também a versão do APK (`· app 0.5`).
 - **`PROTO`** (hoje `4`): versão do protocolo de rede. Sobe a cada mudança de mensagem, de
   versão do chess.js ou de formato dos sets. Celulares com `PROTO` diferente não se

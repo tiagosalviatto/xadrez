@@ -15,7 +15,7 @@
 // this file itself never runs (old browser without import maps, network).
 //
 // Specifiers must match the ones inside src/view/*.js and src/sets/*.js
-// exactly (same ?v=p1 everywhere), or the browser loads a second copy of
+// exactly (same ?v=c1 everywhere), or the browser loads a second copy of
 // the module (two boards.js = two sets of square helpers, two Brinquedo caches).
 
 const ns = (window.Xadrez = window.Xadrez || {});
@@ -26,11 +26,11 @@ Promise.all([
   import('three'),
   import('three/addons/environments/RoomEnvironment.js'),
   import('../vendor/chess-1.4.0.js'),
-  import('./sets/brinquedo.js?v=p1'),
-  import('./sets/registry.js?v=p1'),
-  import('./view/view3d.js?v=p1'),
+  import('./sets/brinquedo.js?v=c1'),
+  import('./sets/registry.js?v=c1'),
+  import('./view/vistas.js?v=c1'),
 ]).then(([THREE, envMod, chessMod, setMod, regMod, viewMod]) => {
-  const view3d = viewMod.view3d || viewMod.default;
+  const view3d = viewMod.vistas || viewMod.default; // view3d.js + the flat board (vistas.js)
   if (typeof chessMod.Chess !== 'function') throw new Error('chess.js sem export Chess');
   if (!view3d || typeof view3d.mount !== 'function') throw new Error('view3d sem mount()');
   if (!regMod.sets || !regMod.boards) throw new Error('registry sem sets/boards');

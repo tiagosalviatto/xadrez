@@ -22,7 +22,7 @@
     //                    professor Oscar); the partner shows a toast + a mark in
     //                    the HUD. Courtesy, not a rule: no resend, no ack.
     PROTO: 4,
-    VERSION: '0.7-p1', // shown on the menu footer and in the diagnostics panel
+    VERSION: '0.8-c1', // shown on the menu footer and in the diagnostics panel
     DICAS_POR_PARTIDA: 3 // P1: hints of the professor (Oscar) per player per game (src/professor.js; ?dev = no limit)
   };
 })();

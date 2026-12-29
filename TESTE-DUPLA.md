@@ -2,7 +2,7 @@
 
 **Para que serve:** conferir o jogo inteiro com dois celulares reais: o **Poco X8 Pro**
 (anfitrião, no app Android) e o **iPhone 16** (convidado, no Safari). Leva uns 45 min.
-Versão deste roteiro: **0.7-p1** (visual "Palco" + as dicas do Oscar; o app continua o 0.5).
+Versão deste roteiro: **0.8-c1** (visual "Palco" + as dicas do Oscar + a visão Clássica; o app continua o 0.5).
 
 Site: **https://tiagosalviatto.github.io/xadrez/**. Se algo falhar, veja
 [Como mandar o diagnóstico](#como-mandar-o-diagnóstico) no fim.
@@ -18,7 +18,7 @@ Cores que valem em todas as telas, nos dois celulares: **âmbar = você**, **azu
    assim** → abrir → **Instalar** (instala por cima, sem perder nada).
 2. Poco: **NFC ligado**. iPhone: desbloqueado, fora da Câmera e da Wallet.
 3. Feche o app do Poco nos recentes e abra de novo; recarregue o Safari do iPhone.
-4. No rodapé do menu, os **dois** mostram **v0.7-p1** (o Poco mostra também **· app 0.5**).
+4. No rodapé do menu, os **dois** mostram **v0.8-c1** (o Poco mostra também **· app 0.5**).
    Se um ainda mostrar a versão antiga, espere uns minutos e repita o passo 3: o site guarda
    cache por até 10 min.
 5. O menu não pode mostrar **Teste 3D** nem **Set Brinquedo** (só aparecem com `?dev`).

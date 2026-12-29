@@ -5,7 +5,7 @@
 // animation goes through ONE function (rebuildPieces): setPosition, setSets,
 // the WebGL context restore and dispose/mount all use it.
 //
-//   import { view3d } from './view/view3d.js?v=p1';   // also default export
+//   import { view3d } from './view/view3d.js?v=c1';   // also default export
 //   await view3d.mount(canvas);
 //   view3d.setSets({ w: setObj, b: setObj });           // ns.sets.load(...) results
 //   view3d.setBoard(boardDef);                          // ns.boards.load(...) result
@@ -76,16 +76,16 @@
 // last-move tint goes down to 0.2 while a hint is up.
 
 import * as THREE from 'three';
-import { createBrinquedoSet } from '../sets/brinquedo.js?v=p1';
-import { createStage, CAMERA } from './scene.js?v=p1';
-import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=p1';
-import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=p1';
-import { createAnimator, ease } from './anim.js?v=p1';
-import { createTilt } from './tilt.js?v=p1';
-import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=p1';
-import { createGestures } from './gestures.js?v=p1';
-import { profileOf, setTip } from './motion.js?v=p1';
-import { createFx } from './fx.js?v=p1';
+import { createBrinquedoSet } from '../sets/brinquedo.js?v=c1';
+import { createStage, CAMERA } from './scene.js?v=c1';
+import { createBoard, createHighlights, squareToXZ, xzToSquare, isSquare, FILES } from './board.js?v=c1';
+import { createPicker, TARGET_MIN_PX, TARGET_K } from './pick.js?v=c1';
+import { createAnimator, ease } from './anim.js?v=c1';
+import { createTilt } from './tilt.js?v=c1';
+import { PRESETS, PRESET_ORDER, LIMITS, presetState, loadState, saveState, normAz } from './camera.js?v=c1';
+import { createGestures } from './gestures.js?v=c1';
+import { profileOf, setTip } from './motion.js?v=c1';
+import { createFx } from './fx.js?v=c1';
 
 const LIFT = 0.12;             // selected piece rises this much
 const LIFT_MS = 120;

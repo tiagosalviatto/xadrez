@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><title>Peças da visão Clássica</title>
+<style>body{margin:0;background:#302e2b}.f{display:flex}.f div{width:180px;height:180px;background-size:100%}.f div:nth-child(odd){background-color:#ebecd0}.f div:nth-child(even){background-color:#739552}.f+.f div:nth-child(odd){background-color:#739552}.f+.f div:nth-child(even){background-color:#ebecd0}.p div{width:47px;height:47px}</style></head>
+<body><!-- Dev: every piece of the Clássica view, large and at phone size. -->
+<script type="module">
+import { pieceUrl } from '../src/view/classica-pecas.js?v=c1';
+for (const cls of ['f', 'f p']) for (const c of 'wb') {
+  const r = document.createElement('div'); r.className = cls;
+  for (const t of 'krbqnp') { const d = document.createElement('div'); d.style.backgroundImage = pieceUrl(c, t); r.append(d); }
+  document.body.append(r);
+}
+</script></body></html>

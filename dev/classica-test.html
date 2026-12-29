@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><title>Teste da visão Clássica</title>
+<link rel="stylesheet" href="../css/classica.css">
+<style>html,body{margin:0;height:100%;background:#302e2b}#r{position:fixed;z-index:9;left:0;top:0;color:#fff;font:12px monospace;white-space:pre;background:#000a;padding:4px}</style></head>
+<body class="in-game vista-classica"><canvas id="board"></canvas><div id="r">…</div>
+<!-- Dev: checks src/view/classica.js alone (no three.js, no network). Result on
+     the page and in window.RESULT. Exact positions after each kind of move. -->
+<script type="module">
+import * as v from '../src/view/classica.js?v=c1';
+import { pieceUrl } from '../src/view/classica-pecas.js?v=c1';
+const out = []; const ok = (n, c) => out.push((c ? 'ok   ' : 'FALHA ') + n);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const P = (s) => s.split(' ').map((x) => ({ color: x[0], type: x[1], square: x.slice(2) }));
+const e0 = document.createElement('i');
+function shown() {
+  return [...document.querySelectorAll('.b2d-p')].map((el) => {
+    const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    for (const c of 'wb') for (const t of 'pnbrqk') { e0.style.backgroundImage = pieceUrl(c, t); if (e0.style.backgroundImage === el.style.backgroundImage)
+      for (const f of 'abcdefgh') for (let r = 1; r < 9; r++) { const p = v.projectSquare(f + r); if (Math.hypot(p.x - x, p.y - y) < 1) return c + t + f + r; } }
+    return '?';
+  }).sort().join(' ');
+}
+const is = (n, s) => { const g = shown(); ok(n + (g === s.split(' ').sort().join(' ') ? '' : ' → ' + g), g === s.split(' ').sort().join(' ')); };
+v.mount(document.getElementById('board')); v.setVisible(true);
+const fx = []; v.onFx((e) => fx.push(e.type)); const taps = []; v.onTap((t) => taps.push(t.square));
+for (const o of ['w', 'b']) {
+  v.setOrientation(o);
+  v.setPosition(P('wke1 wrh1 wpe5 wpb7 bke8 bpd5 brc8'));
+  ok(o + ' sem peça na origem = false', (await v.animateMove({ from: 'a4', to: 'a5' })) === false);
+  await v.animateMove({ from: 'e1', to: 'g1', castle: { rookFrom: 'h1', rookTo: 'f1' } }); is(o + ' roque', 'wkg1 wrf1 wpe5 wpb7 bke8 bpd5 brc8');
+  await v.animateMove({ from: 'e5', to: 'd6', captured: { square: 'd5' } }); is(o + ' en passant', 'wkg1 wrf1 wpd6 wpb7 bke8 brc8');
+  await v.animateMove({ from: 'b7', to: 'c8', captured: { square: 'c8' }, promotion: 'q' }); is(o + ' promoção com captura', 'wkg1 wrf1 wpd6 wqc8 bke8');
+  const a = v.animateMove({ from: 'c8', to: 'c1' }), b = v.animateMove({ from: 'e8', to: 'd7' });
+  await Promise.all([a, b]); is(o + ' dois lances seguidos', 'wkg1 wrf1 wpd6 wqc1 bkd7');
+}
+ok('um som por lance: ' + fx.slice(0, 5), fx.slice(0, 5).join() === 'land,capture,capture,land,land');
+v.setPosition(P('wke1 bke8')); await v.playMate('e8', 'w'); v.setPosition(P('bke8 wke1'));
+ok('mesma posição mantém a marca do mate', document.querySelectorAll('.b2d-mate').length === 1);
+v.setPosition(P('wke1 bke7')); ok('posição nova tira a marca', !document.querySelector('.b2d-mate'));
+v.setReducedMotion(true); const t0 = performance.now(); await v.animateMove({ from: 'e1', to: 'e2' }); ok('movimento reduzido é imediato', performance.now() - t0 < 30); v.setReducedMotion(false);
+v.setVisible(false); const t1 = performance.now(); await v.animateMove({ from: 'e2', to: 'e3' }); ok('escondida não anima', performance.now() - t1 < 30); v.setVisible(true);
+// Arrow heads land on the target square's centre, knight included.
+for (const [de, para] of [['a1', 'h8'], ['g1', 'f3'], ['b8', 'd7'], ['e2', 'e4']]) { v.setHighlights({ dica: { de, para } }); ok('seta ' + de + para, !/NaN/.test(document.querySelector('.b2d-seta').innerHTML)); }
+v.setOrientation('w'); v.setPosition(P('wra1 wnb1 wbc1 wqd1 wke1 wbf1 wng1 wrh1 bpe5 bpf4 bke8'));
+v.setHighlights({ selected: 'd1', targets: [{ sq: 'd2' }, { sq: 'd3' }, { sq: 'f4', capture: true }], lastMove: { from: 'e7', to: 'e5' }, check: 'e8', dica: { de: 'g1', para: 'f3' } });
+window.RESULT = { fails: out.filter((l) => l.startsWith('FALHA')).length, out };
+document.getElementById('r').textContent = (window.RESULT.fails ? window.RESULT.fails + ' FALHA(S)' : 'TUDO OK') + '\n' + out.join('\n');
+</script></body></html>

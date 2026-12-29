@@ -20,12 +20,12 @@
 /* -- Tela de jogo -------------------------------------------------------------- */
 
 body.in-game { overflow: hidden; touch-action: none; }
-body.in-game #board {
+body.in-game :is(#board, #board2d) {
   visibility: visible;
   transform-origin: 50% 50%;
   transition: opacity 300ms ease, transform var(--t-luz) var(--assenta);
 }
-body.g-lost #board { opacity: .6; }
+body.g-lost :is(#board, #board2d) { opacity: .6; }
 /* the connection's actions take the last move's place (never over the board) */
 body.g-lost #g-last, body.g-lost #g-hint { visibility: hidden; }
 /* The screen lets taps through to the canvas; only real controls take them. */
@@ -322,7 +322,7 @@ body.fim-ver #g-bottom { bottom: calc(env(safe-area-inset-bottom) + 72px); }
 .m-rodape { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 0; padding: 10px 0 0; }
 .m-rodape .m-sair { margin-left: auto; }
 /* With the sheet open the board steps back and up. */
-body.g-menu-on #board { transform: translateY(-120px) scale(.94); }
+body.g-menu-on :is(#board, #board2d) { transform: translateY(-120px) scale(.94); }
 
 /* -- Promotion ------------------------------------------------------------------ */
 
@@ -623,17 +623,17 @@ body.fim-f4.fim-quer .f-quer { opacity: 1; visibility: visible; transform: trans
 
 /* O tabuleiro do fim = o próprio canvas (só transform). */
 /* vitória: cresce um pouco no impacto e volta no resultado */
-body.fim.fim-k-win.fim-f1 #board { transform: scale(1.04); transition: transform var(--t-pico) var(--assenta); }
-body.fim.fim-k-win.fim-f2 #board { transform: translateY(var(--fim-dy, 0px)); transition: transform 1100ms var(--assenta); }
+body.fim.fim-k-win.fim-f1 :is(#board, #board2d) { transform: scale(1.04); transition: transform var(--t-pico) var(--assenta); }
+body.fim.fim-k-win.fim-f2 :is(#board, #board2d) { transform: translateY(var(--fim-dy, 0px)) scale(var(--fim-esc, 1)); transition: transform 1100ms var(--assenta); }
 /* derrota / empate: o tabuleiro sobe e cresce um pouco, depois assenta no alto (devagar) */
-body.fim.fim-up.fim-f1 #board { transform: translateY(var(--fim-dy, 0px)) scale(1.06); transition: transform 1200ms var(--assenta); }
-body.fim.fim-up.fim-f2 #board { transform: translateY(var(--fim-dy, 0px)); transition: transform var(--t-frio) var(--assenta); }
+body.fim.fim-up.fim-f1 :is(#board, #board2d) { transform: translateY(var(--fim-dy, 0px)) scale(calc(1.06 * var(--fim-esc, 1))); transition: transform 1200ms var(--assenta); }
+body.fim.fim-up.fim-f2 :is(#board, #board2d) { transform: translateY(var(--fim-dy, 0px)) scale(var(--fim-esc, 1)); transition: transform var(--t-frio) var(--assenta); }
 
 /* Pular: direto ao estado final, sem transição. */
-body.fim-ff .gfim *, body.fim-ff .gfim *::before, body.fim-ff .gfim *::after, body.fim-ff #board { transition: none !important; animation: none !important; }
+body.fim-ff .gfim *, body.fim-ff .gfim *::before, body.fim-ff .gfim *::after, body.fim-ff :is(#board, #board2d) { transition: none !important; animation: none !important; }
 
 /* "Ver o tabuleiro": a camada some, o canvas volta ao lugar, o HUD volta em modo fim. */
-body.fim-ver #board { transform: none !important; opacity: 1 !important; }
+body.fim-ver :is(#board, #board2d) { transform: none !important; opacity: 1 !important; }
 
 /* -- Telas baixas (360 × 640) ----------------------------------------------------- */
 @media (max-height: 700px) {
@@ -730,12 +730,12 @@ html.rm .g-beams .g-beam, html.rm .g-tap { animation: none !important; opacity: 
 html.rm .g-xfaixa { display: none !important; }
 html.rm .ghint, html.rm .ghint.on { transform: translateX(-50%); }
 html.rm .ghint.on { animation: turn-fade 200ms ease-out forwards; }
-html.rm body.g-menu-on #board { transform: none; }
+html.rm body.g-menu-on :is(#board, #board2d) { transform: none; }
 html.rm .l-pill { animation: fade-in 200ms ease-out both; }
 html.rm .glost.decide .l-pill { animation: fade-in 200ms ease-out both; }
-html.rm #board { transition: opacity 200ms linear !important; }
+html.rm :is(#board, #board2d) { transition: opacity 200ms linear !important; }
 /* the end's board: no growing, no sliding; it is simply where the text leaves room for it */
-html.rm body.fim:not(.fim-ver) #board { transform: translateY(var(--fim-dy, 0px)) !important; }
+html.rm body.fim:not(.fim-ver) :is(#board, #board2d) { transform: translateY(var(--fim-dy, 0px)) scale(var(--fim-esc, 1)) !important; }
 html.rm .f-impacto, html.rm .f-faisca, html.rm .f-flash { display: none !important; }
 html.rm .f-titulo, html.rm #e-again, html.rm .f-links { transform: none !important; }
 html.rm .f-quer { transform: translateX(-50%) !important; }

@@ -7,9 +7,10 @@
   <!-- ?v= forces browsers to fetch matching versions of every file after a
        release (GitHub Pages lets them cache each file for 10 minutes, which
        otherwise mixes old and new files). Bump it on every release. -->
-  <link rel="stylesheet" href="styles.css?v=p1">
-  <link rel="stylesheet" href="css/sala.css?v=p1">
-  <link rel="stylesheet" href="css/partida.css?v=p1">
+  <link rel="stylesheet" href="styles.css?v=c1">
+  <link rel="stylesheet" href="css/sala.css?v=c1">
+  <link rel="stylesheet" href="css/partida.css?v=c1">
+  <link rel="stylesheet" href="css/classica.css?v=c1">
   <link rel="icon" href="data:,">
   <meta name="theme-color" content="#0c0c0f">
   <!-- F5c: fontes OFL auto-hospedadas (assets/fonts/, créditos em creditos.html). -->
@@ -417,7 +418,7 @@
           <p class="t13 m-grupo">Na tela</p>
           <button id="m-tilt" class="linha-m" type="button" aria-pressed="false"><span class="ico34" aria-hidden="true"><svg><use href="#i-cubo"/></svg></span><span class="tx"><b>Efeito 3D</b><span id="m-tilt-sub"></span></span><span class="chave" aria-hidden="true"></span></button>
           <button id="m-recal" class="linha-m hidden" type="button"><span class="ico34" aria-hidden="true"><svg><use href="#i-cubo"/></svg></span><span class="tx"><b>Recentralizar</b><span>o efeito 3D volta ao centro</span></span></button>
-          <!-- VISÃO: cycles the camera presets (Padrão / De cima / Baixa) -->
+          <!-- VISÃO: cycles the camera presets (Padrão / De cima / Baixa / Clássica) -->
           <button id="g-view" class="linha-m hidden" type="button" aria-label="trocar a visão do tabuleiro"><span class="ico34" aria-hidden="true"><svg><use href="#i-olho"/></svg></span><span class="tx"><b>Visão</b></span><span class="m-val"><span id="g-view-name">Padrão</span> ›</span></button>
           <button id="m-som" class="linha-m" type="button" aria-pressed="true"><span class="ico34" aria-hidden="true"><svg><use href="#i-som"/></svg></span><span class="tx"><b>Som</b></span><span class="chave" aria-hidden="true"></span></button>
           <div class="m-rodape">
@@ -599,34 +600,34 @@
     <p class="t15">O jogo é feito pro celular em pé.</p>
   </div>
 
-  <script src="src/config.js?v=p1"></script>
-  <script src="src/store.js?v=p1"></script>
+  <script src="src/config.js?v=c1"></script>
+  <script src="src/store.js?v=c1"></script>
   <!-- P1: the professor Oscar (ns.professor). Only short messages here: the
        engine (Stockfish 19 lite) and the analyst are Workers created on the
        first tap on "Dica", never before (nothing in the room / lobby). -->
-  <script src="src/professor.js?v=p1"></script>
+  <script src="src/professor.js?v=c1"></script>
   <!-- F2: match history / scoreboard (Supabase table public.partidas, with a
        localStorage queue while the table or the network is missing). -->
-  <script src="src/history.js?v=p1"></script>
-  <script src="src/net.js?v=p1"></script>
-  <script src="src/room.js?v=p1"></script>
-  <script src="src/rules.js?v=p1"></script>
-  <script src="src/match.js?v=p1"></script>
-  <script src="src/native.js?v=p1"></script>
-  <script src="vendor/qrcode.js?v=p1"></script>
-  <script src="src/qr.js?v=p1"></script>
+  <script src="src/history.js?v=c1"></script>
+  <script src="src/net.js?v=c1"></script>
+  <script src="src/room.js?v=c1"></script>
+  <script src="src/rules.js?v=c1"></script>
+  <script src="src/match.js?v=c1"></script>
+  <script src="src/native.js?v=c1"></script>
+  <script src="vendor/qrcode.js?v=c1"></script>
+  <script src="src/qr.js?v=c1"></script>
   <!-- F3: sound effects (ZzFX synth, MIT; ns.audio) -->
-  <script src="src/vendor/zzfx.js?v=p1"></script>
-  <script src="src/audio.js?v=p1"></script>
-  <script src="src/tick.js?v=p1"></script>
-  <script src="src/ui.js?v=p1"></script>
-  <script src="src/main.js?v=p1"></script>
-  <script src="src/immersive.js?v=p1"></script>
+  <script src="src/vendor/zzfx.js?v=c1"></script>
+  <script src="src/audio.js?v=c1"></script>
+  <script src="src/tick.js?v=c1"></script>
+  <script src="src/ui.js?v=c1"></script>
+  <script src="src/main.js?v=c1"></script>
+  <script src="src/immersive.js?v=c1"></script>
   <!-- three.js + chess.js + the 3D view: publishes ns.THREE/Chess/view3d and
        fires 'xadrez-ready' (src/bridge.js). Modules run after the classic
        scripts above. -->
   <!-- onerror: bridge.js itself failed to download (seen on a flaky server):
        say so now instead of after ui.js's 12 s timeout. -->
-  <script type="module" src="src/bridge.js?v=p1" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
+  <script type="module" src="src/bridge.js?v=c1" onerror="var n=window.Xadrez||{};if(!n.ready){n.loadError='src/bridge.js não baixou';window.dispatchEvent(new Event('xadrez-load-error'));}"></script>
 </body>
 </html>

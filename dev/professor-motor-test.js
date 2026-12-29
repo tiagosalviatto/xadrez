@@ -156,7 +156,7 @@
     // eslint-disable-next-line no-new-func
     new Function('window', env.professorSrc)(win);
     const P = win.Xadrez.professor._criar({
-      base: 'http://teste/xadrez/src/professor.js?v=p1', v: 'p1', dev: !!o.dev, doc,
+      base: 'http://teste/xadrez/src/professor.js?v=c1', v: 'p1', dev: !!o.dev, doc,
       criarWorker: (url, opts) => {
         if (/analista/.test(url)) {
           if (o.analista && o.analista.lancaNaCriacao) throw new Error('falso: module worker não suportado');
@@ -342,7 +342,7 @@
     eq(W.estados, ['pronta', 'abrindo', 'pensando', 'mostrando'], 'sequência de estados');
     eq(W.cmds, ['uci', 'setoption name MultiPV value 3', 'isready', 'ucinewgame', 'isready', posCmd(2), GO], 'comandos');
     eq(W.motores[0].url, 'http://teste/xadrez/vendor/stockfish-19.0.2/stockfish-19-lite-single.js', 'URL do motor');
-    eq(W.analistas[0].url, 'http://teste/xadrez/src/professor/analista.js?v=p1', 'URL do analista');
+    eq(W.analistas[0].url, 'http://teste/xadrez/src/professor/analista.js?v=c1', 'URL do analista');
     eq(W.analistas[0].opts, { type: 'module' }, 'module worker');
     eq(W.gastas, [{ gid: 'g1', n: 1, limite: 3, semLimite: false }], 'evento gasta');
     eq(r.dica.titulo, 'Dica do Oscar · 1 de 3', 'título');
@@ -615,7 +615,7 @@
     new Function('window', env.professorSrc)(win);
     const R = relogio();
     const P = win.Xadrez.professor._criar({
-      base: 'http://teste/xadrez/src/professor.js?v=p1', v: 'p1', dev: false, doc,
+      base: 'http://teste/xadrez/src/professor.js?v=c1', v: 'p1', dev: false, doc,
       criarWorker: () => { throw new Error('Worker criado antes do 1º uso'); },
       setTimeout: R.setTimeout, clearTimeout: R.clearTimeout, agora: R.agora,
       simd: () => { simdN++; return true; }, store: lojaFalsa(), limite: 3, Chess: () => null, log: null

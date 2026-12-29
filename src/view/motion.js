@@ -70,7 +70,7 @@
 // (dev/asset-test.js, pipeline-sets/_config/orcamento-tecnico.md section 7).
 
 import * as THREE from 'three';
-import { ease } from './anim.js?v=p1';
+import { ease } from './anim.js?v=c1';
 
 const DEG = Math.PI / 180;
 const _ax = new THREE.Vector3();

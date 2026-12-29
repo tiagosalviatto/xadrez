@@ -1,0 +1,40 @@
+/* Visão "Clássica" (src/view/classica.js): tabuleiro plano por cima do canvas 3D.
+   As cores vêm de PARAMS (variáveis --b2d-*). Os movimentos do #board na
+   partida e no fim (folha ⋯, vitória, derrota) valem também para o #board2d:
+   em css/partida.css os seletores são :is(#board, #board2d). */
+#board2d {
+  position: fixed; inset: 0; z-index: 0; display: none;
+  background: #302e2b; touch-action: none;
+  box-shadow: 0 0 0 100vmax #302e2b;   /* the same ground when the end screen or the menu shrinks it */
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+body.vista-classica #board2d { display: block; }
+body.in-game.vista-classica #board { visibility: hidden; }
+/* as cores do tabuleiro plano são exatas: sem a vinheta do palco por cima */
+body.vista-classica .g-vig { display: none; }
+
+.b2d {
+  position: absolute; border-radius: 3px;
+  background: repeating-conic-gradient(var(--b2d-dark) 0 25%, var(--b2d-light) 0 50%) 0 0 / 25% 25%;
+}
+/* o dedo é sempre do #board2d: nada aqui dentro recebe toque */
+.b2d, .b2d * { pointer-events: none; }
+.b2d-camada, .b2d-coord, .b2d-seta { position: absolute; inset: 0; width: 100%; height: 100%; }
+.b2d-coord { font: 600 2.8px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.b2d-m, .b2d-p { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; box-sizing: border-box; }
+.b2d-p { background-size: 100% 100%; }
+.b2d-anda { z-index: 2; will-change: transform; }
+.b2d-hl { background: var(--b2d-highlight); }
+.b2d-xeque { background: var(--b2d-check); }
+.b2d-dot::after, .b2d-cap::after { content: ""; position: absolute; border-radius: 50%; }
+.b2d-dot::after { inset: 33.6%; background: var(--b2d-hint); }                 /* padding 4.2% do tabuleiro */
+.b2d-cap::after { inset: 0; background: radial-gradient(closest-side, transparent 0 85%, var(--b2d-hint) 86%); }
+.b2d-hover::after { content: ""; position: absolute; inset: 0; border: calc(100vmin / 160) solid rgba(255, 255, 255, .65); }
+.b2d-seta { overflow: visible; }
+.b2d-haste { fill: none; stroke: var(--b2d-arrow); stroke-width: 2.75; }
+.b2d-ponta { fill: var(--b2d-arrow); }
+.b2d-mate {
+  position: absolute; right: -4%; top: -4%; width: 40%; height: 40%; border-radius: 50%;
+  display: grid; place-items: center; background: #e02828; color: #fff;
+  font: 700 min(2vmin, 16px)/1 system-ui, sans-serif; box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}

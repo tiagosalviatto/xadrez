@@ -29,11 +29,11 @@
     <p>analisador de fatos do professor (src/professor/analista-core.js) · resultado também em window.__professorTest</p>
     <ul id="list"></ul>
   </main>
-  <script src="professor-test.js?v=p1"></script>
+  <script src="professor-test.js?v=c1"></script>
   <script type="module">
     const list = document.getElementById('list');
     try {
-      const core = await import('../src/professor/analista-core.js?v=p1');
+      const core = await import('../src/professor/analista-core.js?v=c1');
       const { Chess } = await import('../vendor/chess-1.4.0.js');
       const aberturas = await (await fetch('../assets/professor/aberturas-v1.json')).json();
       const res = await window.ProfessorTest.run({ core, Chess, aberturas });

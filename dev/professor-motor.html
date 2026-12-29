@@ -33,9 +33,9 @@
     <table id="tab"><thead><tr><th>#</th><th>posição</th><th>ms</th><th>lance</th><th>parou</th><th>nós</th><th>prof</th><th>analista</th><th>frase</th></tr></thead><tbody></tbody></table>
     <p id="tick"></p>
   </main>
-  <script src="../src/config.js?v=p1"></script>
-  <script src="../src/store.js?v=p1"></script>
-  <script src="../src/professor.js?v=p1"></script>
+  <script src="../src/config.js?v=c1"></script>
+  <script src="../src/store.js?v=c1"></script>
+  <script src="../src/professor.js?v=c1"></script>
   <script type="module">
     import { Chess } from '../vendor/chess-1.4.0.js';
     const ns = window.Xadrez;
@@ -54,7 +54,7 @@
     // In-memory store: this page never writes the game's counter.
     const mem = new Map();
     const store = { getJSON: (k, d) => (mem.has(k) ? JSON.parse(mem.get(k)) : d), setJSON: (k, v) => { mem.set(k, JSON.stringify(v)); return true; } };
-    const base = new URL('../src/professor.js?v=p1', location.href).href;
+    const base = new URL('../src/professor.js?v=c1', location.href).href;
     const P = ns.professor._criar({ base, v: 'p1', store, dev: true });
 
     // The 250 ms tick of the game, measured: lateness = real interval - 250.

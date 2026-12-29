@@ -151,7 +151,10 @@
         startPulseGid = null;
         hideGestureHint();
       }
-      if (ns.ready && ns.view3d) ns.view3d.setVisible(inGame || inLobby);
+      if (ns.ready && ns.view3d) {
+        if (typeof ns.view3d.setGame === 'function') ns.view3d.setGame(inGame); // Clássica: only over a game
+        ns.view3d.setVisible(inGame || inLobby);
+      }
       if (inLobby) {
         lobbyShown = false; // the lobby scene (start position, sets) is set again
         notePairing('conectado');
@@ -1848,6 +1851,7 @@
     runPendingResume();
     if (viewState !== 'loading' || !ns.view3d) return;
     const v = ns.view3d;
+    if (typeof v.setGame === 'function') v.setGame(screen === 'jogo');
     v.setVisible((screen === 'jogo' || screen === 'conectado') && !(chegada && !chegada.out)); // F5c: not under the 2D arrival
     v.onTap(onBoardTap);
     // F3: sounds/vibration at the instant of each animation event.
@@ -2033,7 +2037,7 @@
     const F = ps(far), N = ps(near);
     if (F.length < 2 || N.length < 2) return null;
     return {
-      top: Math.min(...F.map(p => p.y - p.h / 2 - 1.15 * p.w)),
+      top: Math.min(...F.map(p => p.y - p.h / 2 - (p.plano ? 0 : 1.15 * p.w))),
       bottom: Math.max(...N.map(p => p.y + p.h / 2 + 8)),
       cy: (Math.min(...F.map(p => p.y)) + Math.max(...N.map(p => p.y))) / 2
     };
@@ -2041,7 +2045,7 @@
   function hugHud() {
     let top = 0, bottom = 0;
     const ok = screen === 'jogo' && viewState === 'ok' && !sheetOpen && !document.body.classList.contains('g-ended') &&
-      viewPreset === 'padrao' && viewZoom === 1 && !viewCustom && !(V() && V().isGesturing && V().isGesturing());
+      (viewPreset === 'padrao' || viewPreset === 'classica') && viewZoom === 1 && !viewCustom && !(V() && V().isGesturing && V().isGesturing());
     const box = ok ? boardBox() : null;
     if (box) {
       const t = $('g-top'), b = $('g-bottom');
@@ -2214,8 +2218,8 @@
   // (localStorage 'xadrez-view'); this button only cycles the presets and
   // shows the current one (view3d.onViewChange).
 
-  const PRESETS = ['padrao', 'cima', 'baixa'];
-  const PRESET_NAME = { padrao: 'Padrão', cima: 'De cima', baixa: 'Baixa' };
+  const PRESETS = ['padrao', 'cima', 'baixa', 'classica'];
+  const PRESET_NAME = { padrao: 'Padrão', cima: 'De cima', baixa: 'Baixa', classica: 'Clássica' };
 
   function hasPresets() {
     const v = V();
@@ -2260,7 +2264,7 @@
   }
 
   function maybeGestureHint(force) {
-    if (hintOn || (!force && hintDone) || !hasPresets()) return;
+    if (hintOn || (!force && hintDone) || !hasPresets() || viewPreset === 'classica') return; // no camera to move there
     if (!force) {
       if (!isTouch()) return;
       let seen = null;
@@ -2599,7 +2603,7 @@
 
   function onGhostClick(e) {
     if (!ghost || performance.now() - ghost.t > GHOST_MS) return;
-    if (e.target === $('board')) return;
+    if (e.target === $('board') || e.target.id === 'board2d') return;
     if (Math.hypot(e.clientX - ghost.x, e.clientY - ghost.y) > GHOST_PX) return;
     ghost = null;
     e.preventDefault();
@@ -3706,7 +3710,9 @@
   function fimLayout(kind) {
     const end = $('g-end');
     const H = window.innerHeight || document.documentElement.clientHeight;
-    const box = boardBox();
+    // Clássica: the board's own layout box (this screen may already be moving it)
+    const plana = V() && typeof V().caixa === 'function' ? V().caixa() : null;
+    const box = plana || boardBox();
     const acts = $('e-acoes');
     const actsTop = acts.offsetTop || H * 0.78;
     const below = $('e-baixo');
@@ -3715,7 +3721,7 @@
     // room the text below the board needs (title for loss/draw, the score,
     // even before it arrives: ~100 px with its legend)
     const needBelow = (up ? tit.offsetHeight + 14 : 0) + (kind === 'none' ? 0 : Math.max(below.offsetHeight, 100)) + 14;
-    let dy = 0, boardBottom = box ? box.bottom : H * 0.62;
+    let dy = 0, esc = 1, boardBottom = box ? box.bottom : H * 0.62;
     if (box) {
       // loss/draw: the board's centre up to 33 % of the height (the Mesa's
       // "board first"), more if the text needs room, never past the top.
@@ -3727,11 +3733,21 @@
       const maxUp = Math.max(0, box.top - top);
       dy = Math.min(Math.max(want, need), maxUp);
       boardBottom = box.bottom - dy;
+      // The flat board is a full square, taller than the 3D one in perspective:
+      // when it does not fit between the title and the score, it shrinks into
+      // that band (the CSS scales from the middle of the screen).
+      const free = actsTop - needBelow - top, h = box.bottom - box.top;
+      if (plana && h > free && free > 0) {
+        esc = Math.max(0.5, free / h);
+        dy = H / 2 + (box.cy - H / 2) * esc - (top + h * esc / 2);
+        boardBottom = top + h * esc;
+      }
     }
     let y = Math.round(Math.min(boardBottom + 10, actsTop - needBelow));
     y = Math.max(y, Math.round(H * 0.3));
     end.style.setProperty('--fim-below', y + 'px');
     document.body.style.setProperty('--fim-dy', (-Math.round(dy)) + 'px');
+    document.body.style.setProperty('--fim-esc', esc.toFixed(3));
     // the score: right after the title (loss/draw) or right below the board (win)
     const py = up ? y + tit.offsetHeight + 14 : Math.max(y, Math.round(tit.offsetTop + tit.offsetHeight + 16));
     const placar = Math.round(Math.min(py, actsTop - Math.max(below.offsetHeight, 100) - 12));
