@@ -19,7 +19,7 @@
 - `aoAcabar()` optional: last full state goes out here (0.35 s before the host closes the score).
 - `festa(ids)` optional celebration of the winners, 4 s. `fim()` remove everything you added, dispose, stop timers.
 - `resumo()` / `restaurar(x, ageMs)`: full state for a page that reloaded mid match.
-- `robo(fase)` called ~8x per second in tests: plays reasonably through the same functions a finger uses.
+- `robo(fase, h)` called ~8x per second: the computer opponent of the training mode (`src/treino.js`) and the player of the tests. `h` 0..1 = how well. Plays reasonably through the same functions a finger uses.
 
 ## Stage: `const palco = arena.palcoDeJogo()`
 Empty group over the sky with light, shadow and clouds. `palco.grupo.add(...)`; `palco.camera({ pontos: [Vector3...], el, az, faixa: [0.14, 0.94] })` frames those points inside that band of the screen (top is the score, 0 to 0.13); `palco.mascote(w, size)` a mascot with springs (set x y z vx vy vz ry; `aperta()` squash, `estica()`, `empurra()`, `stun`, `stop`, `chao`, `tam`, `bracoE/bracoD`, `pai(object)` to mount it on something); `palco.chaoEm(x, y, height)` screen to floor; `palco.acerta(x, y, objects)`; `palco.naTela(x, y, z)`; `await palco.preparar()` at the end of criar (compiles shaders without a freeze); `palco.fechar()` in fim() (disposes the group).

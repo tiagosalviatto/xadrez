@@ -13,6 +13,7 @@ Página estática, sem build: `/arcade/`. Usa `../vendor` e o mesmo Supabase do 
 | `android/`, `apk/` | App Android com convite por NFC |
 | `src/brincar.js` | Tocar, pegar, jogar e cutucar os mascotes no lobby |
 | `src/casa.js` | Acha a sala de um amigo sem link (ícone do iPhone) |
+| `src/treino.js` | Modo Treinar: o computador é um segundo jogador completo, no mesmo aparelho, sem desenhar |
 | `src/audio.js` | Toca os sons pelas regras de `assets/audio/audioAnimationMap.json` |
 | `tema.css`, `assets/fonts/uiTypographyMap.json` | Tipografia por função e animações `bannerPopIn` e `buttonSquish` |
 | `medir.html` | Mede quadros por segundo do celular em 3 acabamentos |
@@ -24,6 +25,7 @@ Página estática, sem build: `/arcade/`. Usa `../vendor` e o mesmo Supabase do 
 - `node --test arcade/testes/sala.test.mjs`: regras, com quedas e perda de mensagens
 - `node arcade/testes/jogo.mjs <jogo> <2|3|4> <pasta> [ms] [perda]`: partida inteira no Chrome, jogada por robôs, com fotos. `REAL=1` usa o Supabase, `QUEDA=1` derruba o anfitrião
 - `node arcade/testes/lobby.mjs <pasta>`: brincar no lobby, placar, achar a sala do amigo, convite no iPhone
+- `node arcade/testes/treino.mjs <pasta> <nivel 0..1> <jogo:ms> ...`: partidas contra o computador. `MAO=1`: a pessoa não faz nada
 - `node arcade/testes/teto.mjs`: taxa de mensagens que o Supabase aguenta
 - `node arcade/testes/servidor.mjs`: abre em http://127.0.0.1:8138/arcade/
 

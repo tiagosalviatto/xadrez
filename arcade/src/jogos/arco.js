@@ -121,8 +121,8 @@ export async function criar(ctx) {
     festa(ids) { festeja = performance.now(); for (const g of gente) g.festa = ids.includes(g.i); let n = 0; const solta = () => { for (const g of gente) if (g.festa) cena.confete(V(g.x, 2.6 * tam, g.z), 22, 1); if (++n < 4) tarefas.push(setTimeout(solta, 800)); }; solta(); },
     resumo: () => ({ t: tiros.map(l => [...l]), r: Array.from({ length: N }, (_, n) => H.trava[n] ?? null) }),
     restaurar(x) { if (!x || !Array.isArray(x.t)) return; x.t.slice(0, N).forEach((l, n) => Array.isArray(l) && l.forEach(e => Array.isArray(e) && marca(n, e[0], e[1]))); if (Array.isArray(x.r)) H.ouve(x.r); },
-    robo(f) {
-      if (!pode()) return; const s = f - est.ini; if (rb.n !== est.n) { rb.n = est.n; rb.em = MIRA * (0.4 + Math.random() * 0.35); rb.ex = (Math.random() - 0.5) * 3.6; rb.ey = (Math.random() - 0.5) * 3.6; rb.b = Math.random() < 0.5 ? Math.floor(Math.random() * 2) : -1; }
+    robo(f, h = 1) {
+      if (!pode()) return; const s = f - est.ini; if (rb.n !== est.n) { rb.n = est.n; rb.em = MIRA * (0.4 + Math.random() * 0.35); const e = 2 + 3.6 * (1 - h); rb.ex = (Math.random() - 0.5) * e; rb.ey = (Math.random() - 0.5) * e; rb.b = Math.random() < 0.5 ? Math.floor(Math.random() * 2) : -1; }
       if (s < MIRA * 0.14) return; if (!m.on) comeca(cv.clientHeight * 0.72); const a = alvoAgora(), b = a.o.baloes[rb.b], r = R * a.o.esc, k = R * 1.45 / m.curso, x = a.x + (b ? b.x * r : 0) + rb.ex * 0.7 - a.o.vento * R * 0.75, y = a.y + (b ? b.y * r : 0) + rb.ey * 0.7, g = suave((s - MIRA * 0.14) / (MIRA * 0.2)); puxa(-x / k / 0.8 * g, (y - CY + R * 1.45) / k * g); if (s > rb.em) solta();
     },
     fim() { tarefas.forEach(clearTimeout); hud.remove(); if (sc) { [sc.left, sc.right, sc.top, sc.bottom] = antes; sc.updateProjectionMatrix(); } cam = null; palco.fechar(); },

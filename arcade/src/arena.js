@@ -9,11 +9,11 @@ export const PALCO = { 1: { raio: 3.2, larg: 6.1 }, 2: { raio: 3.2, larg: 6.1 },
 const VAGAS = { 1: [[0, 0.7]], 2: [[-1.0, 0.6], [1.0, 0.6]], 3: [[0, 0.95], [-1.75, 0], [1.75, 0]], 4: [[-0.95, 0.75], [0.95, 0.75], [-2.55, -0.35], [2.55, -0.35]] }; // lobby spots by group size
 export const NIVEIS = { leve: null, medio: { ao: 8, rep: 2, foco: 1, msaa: 4 }, completo: { ao: 24, rep: 7, foco: 48, msaa: 4 } };
 
-export async function criarArena(cv, { nivel = 'leve', evento = () => {}, adapta = true } = {}) {
+export async function criarArena(cv, { nivel = 'leve', evento = () => {}, adapta = true, cego = false } = {}) { // cego: everything runs, nothing is drawn (the computer player); the owner calls passo(t)
   const pasta = new URL('../assets/malhas/', import.meta.url), [mNuvem, ...mB] = await Promise.all(['nuvem', ...Object.keys(WHO)].map(n => lerMalha(new URL(n + '.bin', pasta)))), malhas = Object.fromEntries(Object.keys(WHO).map((w, i) => [w, mB[i]]));
-  const P = AJUSTE, R = rng(5), r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+  const P = AJUSTE, R = rng(5), nada = () => {}, r = cego ? { shadowMap: {}, setPixelRatio: nada, setSize: nada, setRenderTarget: nada, render: nada, dispose: nada, compileAsync: async () => {}, getContext: nada } : new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
   r.shadowMap.enabled = true; let raio = RAIO, turma = 4; const piso = new THREE.Group(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 0.5, 400);
-  sky(scene, 0x58c4ff, 0xffd3ec); studio(r, scene, { size: 7 }); scene.traverse(o => { if (o.isDirectionalLight) { o.shadow.mapSize.set(1024, 1024); o.shadow.radius = 4; } });
+  sky(scene, 0x58c4ff, 0xffd3ec); studio(cego ? null : r, scene, { size: 7 }); scene.traverse(o => { if (o.isDirectionalLight) { o.shadow.mapSize.set(1024, 1024); o.shadow.radius = 4; } });
   scene.add(piso); const disc = (a, h, y, c, o) => piso.add(mesh(tube(new THREE.LineCurve3(V(0, y, 0), V(0, y + h, 0.0001)), (t) => a * Math.pow(1 - Math.pow(Math.abs(t * 2 - 1), 5), 0.2), 40, 72), soft(c, o)));
   disc(RAIO + 0.95, 1, -1, 0xffffff, { c2: PAL.pink, pat: 'aa(sin(atan(vO.x,vO.z)*20.))' }); disc(RAIO + 2, 1, -1.9, PAL.violet);
   const chao = mesh(new THREE.CircleGeometry(RAIO + 0.55, 72), soft(0xffd3e6), 0, 0.012, 0); chao.rotation.x = -Math.PI / 2; piso.add(chao);
@@ -134,18 +134,18 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {}, adapta
   }
   const ro = new ResizeObserver(ajusta); ro.observe(cv);
   function quadro(t) {
-    if (!vivo) return; requestAnimationFrame(quadro); if (pausa || document.hidden || !W) { ult = t; return; }
+    if (!vivo) return; if (!cego) requestAnimationFrame(quadro); if (pausa || document.hidden || !W) { ult = t; return; }
     const bruto = t - ult, dt = Math.min(0.1, bruto / 1000 || 0); ult = t; if (bruto > 0 && bruto < 1000) { quadros.push(bruto); if (quadros.length > 1200) quadros.shift(); }
     // Slow phone: every 90 frames, if a third took over 22 ms, draw fewer pixels (2 -> 1.6 -> 1.3 -> 1).
-    if (adapta && bruto > 0 && bruto < 250) { vistos++; if (bruto > 22) lentos++; if (vistos >= 90) { if (lentos > 30 && Math.min(tetoDpr, devicePixelRatio || 1) > 1) { tetoDpr = Math.max(1, Math.min(tetoDpr, devicePixelRatio || 1) * 0.8); ajusta(); } vistos = lentos = 0; } } acc += dt; while (acc > 1 / 120) { if (jogoAtual) for (const b of jogoAtual.masc) { b.ovx ??= b.vx; b.ovz ??= b.vz; molas(b, 1 / 120, b.ovx, b.ovz); b.ovx = b.vx; b.ovz = b.vz; } else passo(1 / 120); acc -= 1 / 120; } if (extra) extra(t, dt); if (jogoAtual) for (const b of jogoAtual.masc) posar(b);
+    if (adapta && !cego && bruto > 0 && bruto < 250) { vistos++; if (bruto > 22) lentos++; if (vistos >= 90) { if (lentos > 30 && Math.min(tetoDpr, devicePixelRatio || 1) > 1) { tetoDpr = Math.max(1, Math.min(tetoDpr, devicePixelRatio || 1) * 0.8); ajusta(); } vistos = lentos = 0; } } acc += dt; while (acc > 1 / 120) { if (jogoAtual) for (const b of jogoAtual.masc) { b.ovx ??= b.vx; b.ovz ??= b.vz; molas(b, 1 / 120, b.ovx, b.ovz); b.ovx = b.vx; b.ovz = b.vz; } else passo(1 / 120); acc -= 1 / 120; } if (extra) extra(t, dt); if (jogoAtual) for (const b of jogoAtual.masc) posar(b);
     for (const b of bolas.values()) posar(b);
     if (pos) pos.render(scene, cam, { tilt: niv === 'completo' ? 0.6 : 0, rad: 0.45 }); else { r.setRenderTarget(null); r.render(scene, cam); }
   }
   // Compile without freezing the page: nothing is drawn until the shaders are ready.
-  for (const w of Object.keys(WHO)) { const c = corpo(w); scene.add(c.g, c.blob); } ajusta(); cv.style.opacity = 0; await r.compileAsync(scene, cam); for (const w of Object.keys(WHO)) scene.remove(prontos[w].g, prontos[w].blob);
-  cv.style.opacity = 1; requestAnimationFrame(quadro); const v3 = V(0, 0, 0), rc = new THREE.Raycaster(), plano = new THREE.Plane(), dedo = new THREE.Vector2();
+  for (const w of Object.keys(WHO)) { const c = corpo(w); scene.add(c.g, c.blob); } ajusta(); if (!cego) cv.style.opacity = 0; await r.compileAsync(scene, cam); for (const w of Object.keys(WHO)) scene.remove(prontos[w].g, prontos[w].blob);
+  if (!cego) { cv.style.opacity = 1; requestAnimationFrame(quadro); } const v3 = V(0, 0, 0), rc = new THREE.Raycaster(), plano = new THREE.Plane(), dedo = new THREE.Vector2();
   return {
-    turma(n) { n = Math.min(4, Math.max(1, n)); if (n === turma) return; turma = n; raio = PALCO[n].raio; const e = (raio + 0.95) / (RAIO + 0.95); piso.scale.set(e, 1, e); ajusta(); }, get raio() { return raio; }, get dpr() { return Math.min(tetoDpr, devicePixelRatio || 1); },
+    passo: quadro, turma(n) { n = Math.min(4, Math.max(1, n)); if (n === turma) return; turma = n; raio = PALCO[n].raio; const e = (raio + 0.95) / (RAIO + 0.95); piso.scale.set(e, 1, e); ajusta(); }, get raio() { return raio; }, get dpr() { return Math.min(tetoDpr, devicePixelRatio || 1); },
     palcoDeJogo, THREE, cena: scene, por, tirar, bolas, quadros, ajusta, pular: (id) => { const b = bolas.get(id); if (b) pular(b); },
     acao, // screen -> who is under the finger; where a held mascot goes (upright plane through it); point on the floor
     quem(x, y) { let m = null, md = 1e9; for (const b of bolas.values()) { v3.set(b.x, b.y + 0.9, b.z).project(cam); const px = (v3.x + 1) / 2 * W, py = (1 - v3.y) / 2 * H; v3.set(b.x + 1.05, b.y + 0.9, b.z).project(cam); const r0 = Math.max(34, Math.abs((v3.x + 1) / 2 * W - px)), d = Math.hypot(x - px, (y - py) * 0.8) / r0; if (d < 1 && d < md) { md = d; m = b.id; } } return m; },

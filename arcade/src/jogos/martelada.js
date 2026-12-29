@@ -162,9 +162,9 @@ export async function criar(ctx) {
     festa(ids) { rivais.forEach(r => { r.festa = ids.includes(r.id); }); if (ids.includes(eu)) { euFesta = palco.mascote(minhaCor, 2.1); Object.assign(euFesta, { x: 0, z: 4.3, y: 9, vy: 0, chao: 0.35 }); } },
     resumo: () => [...placar].map(([i, d]) => [i, [d.n, d.p, d.a, d.b, d.c, i === eu ? (meu.s.at(-1) || [0])[0] : d.v || 0]]),
     restaurar(l) { if (!Array.isArray(l)) return; for (const [i, x] of l) { const a = placar.get(i); if (!a || !Array.isArray(x)) continue; const [n, p, ac, b, c, v] = x, d = { n, p, a: ac, b, c }; if (!bom(d) || n <= a.n) continue; if (i === eu) Object.assign(meu, d, { s: v ? [[v, 0]] : [] }); else placar.set(i, { ...d, v: v || 0 }); } },
-    robo(f) { // aims with a finger on the screen: late, sometimes beside the target, sometimes fooled by a bomb
-      if ((plano.livre || 0) > f) return; const c = furos.map(u => ({ u, m: atual(u, f) })).filter(o => o.m && E[o.m.i].vida > 0 && f > o.m.s + 230 && f < fimDe(o.m) + 50 && (!bomba(o.m, f) || ((plano[o.m.i] ??= Math.random()) < 0.13))).sort((a, b) => fimDe(a.m) - fimDe(b.m))[0]; if (!c) return;
-      plano.livre = f + 190 + Math.random() * 170; const u = Math.random() < 0.04 ? furos[(c.u.h + 1) % 12] : c.u, [x, y] = palco.naTela(u.x, 0.7, u.z); golpe(x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 24);
+    robo(f, h = 1) { // aims with a finger on the screen: late, sometimes beside the target, sometimes fooled by a bomb
+      if ((plano.livre || 0) > f) return; const c = furos.map(u => ({ u, m: atual(u, f) })).filter(o => o.m && E[o.m.i].vida > 0 && f > o.m.s + 230 + 300 * (1 - h) && f < fimDe(o.m) + 50 && (!bomba(o.m, f) || ((plano[o.m.i] ??= Math.random()) < 0.13 + 0.2 * (1 - h)))).sort((a, b) => fimDe(a.m) - fimDe(b.m))[0]; if (!c) return;
+      plano.livre = f + 190 + Math.random() * 170 + 320 * (1 - h); const u = Math.random() < 0.04 + 0.14 * (1 - h) ? furos[(c.u.h + 1) % 12] : c.u, [x, y] = palco.naTela(u.x, 0.7, u.z); golpe(x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 24);
     },
     fim() { morto = true; relogios.forEach(clearTimeout); hud.replaceChildren(); if (sc) { [sc.left, sc.right, sc.top, sc.bottom] = antes; sc.updateProjectionMatrix(); } palco.fechar(); P.limpa(); estrelas.m.dispose(); bolhas.m.dispose(); },
   };

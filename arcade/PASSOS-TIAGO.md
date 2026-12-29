@@ -1,6 +1,6 @@
-# Passos do Tiago (versão 0.5)
+# Passos do Tiago (versão 0.6)
 
-Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início mostra **v0.5**; se mostrar outra, feche e abra de novo, **nos dois celulares**). O app do Android não precisa ser reinstalado.
+Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início mostra **v0.6**; se mostrar outra, feche e abra de novo, **nos dois celulares**). O app do Android não precisa ser reinstalado.
 
 ## 1. iPhone em tela cheia (uma vez por iPhone, 1 min)
 
@@ -16,7 +16,13 @@ Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início 
 
 O convite por link ou NFC sempre abre o navegador no iPhone. A Apple não deixa um site fugir disso.
 
-## 2. Jogar de novo
+## 2. Treinar sozinho
+
+No início, toque em **Treinar** e escolha o jogo. É você contra um robô, sem sala. O robô começa mediano e se ajusta: melhora quando você ganha, piora quando você perde, em cada jogo separado. Se você sair do app, a partida pausa. Treino não conta no placar.
+
+O que me dizer: em qual jogo o robô está fácil ou difícil demais depois de 3 partidas.
+
+## 3. Jogar em dupla
 
 | Jogo | O que mudou | O que me dizer |
 |---|---|---|
@@ -24,11 +30,11 @@ O convite por link ou NFC sempre abre o navegador no iPhone. A Apple não deixa 
 | Sinuca | tacada mais forte, principalmente no meio do puxão | ficou forte demais nos toques curtos? |
 | Corrida | mais aderência, freio mais forte, mais tempo para corrigir | ainda sai muito? Ficou fácil? |
 
-## 3. Brincar no lobby
+## 4. Brincar no lobby
 
 Toque no seu personagem: pula. Toque no ar: cambalhota. Arraste: pega na mão; solte rápido: arremessa. Toque no chão: corre até lá. Toque no amigo: cutuca.
 
-## 4. Decisões suas
+## 5. Decisões suas
 
 - **Sons.** Agora são todos gravações reais ([lista e autores](assets/audio/CREDITOS.md)). Diga qual cansa, está alto ou não combina. Escute com atenção o motor da corrida, a flecha e o martelo.
 - **Nome.** "Inflados" continua provisório.

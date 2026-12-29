@@ -24,7 +24,7 @@ export async function criar(ctx) {
     receber(de, d, a) { if (Array.isArray(d.m) && d.m.length === 5 && d.m.every((v, i) => Number.isFinite(v) && Math.abs(v) < (i < 4 ? 60 : 1e5))) arena.remoto(de, d.m, a / 1000); if (Array.isArray(d.g)) for (const [i, c] of d.g.slice(0, 60)) if (Number.isFinite(c)) marca(i, de, c); },
     pontos, aoAcabar() { fim = true; if (joga) ctx.enviar({ g: minhas }); }, festa(ids) { ids.forEach(i => { let n = 0; const t = setInterval(() => { arena.pular(i); if (++n > 4) clearInterval(t); }, 750); }); },
     resumo: () => [...peguei].map(([i, o]) => [i, o.de, o.c]), restaurar(l) { for (const [i, de, c] of l) marca(i, de, c); },
-    robo() { const b = meu(); if (!b) return; const s = E.filter(m => m.visible).sort((p, r) => Math.hypot(p.position.x - b.x, p.position.z - b.z) - Math.hypot(r.position.x - b.x, r.position.z - b.z))[0]; if (s) { const x = s.position.x - b.x, z = s.position.z - b.z, l = Math.hypot(x, z) || 1; b.dx = x / l; b.dz = z / l; } else { b.dx *= 0.8; b.dz *= 0.8; } if (Math.random() < 0.1) arena.pular(eu); },
+    robo(f, h = 1) { const b = meu(), g = 0.55 + 0.45 * h; if (!b) return; const s = E.filter(m => m.visible).sort((p, r) => Math.hypot(p.position.x - b.x, p.position.z - b.z) - Math.hypot(r.position.x - b.x, r.position.z - b.z))[0]; if (s) { const x = s.position.x - b.x, z = s.position.z - b.z, l = Math.hypot(x, z) || 1; b.dx = x / l * g; b.dz = z / l * g; } else { b.dx *= 0.8; b.dz *= 0.8; } if (Math.random() < 0.1) arena.pular(eu); },
     fim() { E.forEach(m => arena.cena.remove(m)); geo.dispose(); mat.dispose(); const b = meu(); if (b) b.dx = b.dz = 0; },
   };
 }

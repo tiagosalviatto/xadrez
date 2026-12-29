@@ -4,7 +4,7 @@ import { jogoDe } from './catalogo.js';
 const FINAL = 4200; // ms of banner before the result card
 export async function carregar(g) { for (let i = 0; ; i++) try { return await import(`./jogos/${g}.js${i ? '?t=' + i : ''}`); } catch (e) { if (i > 3) throw e; await new Promise(k => setTimeout(k, 300 * 2 ** i)); } } // a browser may remember a failed import: change the address
 
-export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela, rosto, esc, robo, aoFim }) {
+export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela, rosto, esc, robo, habil = 1, cego = false, aoFim }) { // habil: 0..1, how well robo() plays; cego: the computer player, no fingers
   const info = jogoDe(m.g), gente = m.j.map((i, k) => { const c = sala.estado.s.find(x => x.i === i) || { i, n: 'Saiu', w: 'bolota' }; return { i, n: c.n, w: c.w, k }; }), joga = m.j.includes(eu), hz = Math.min(20, Math.max(2, Number(new URLSearchParams(location.search).get('hz')) || 8));
   let mod = null, jogo = null, t0 = m.t0, acabou = false, morta = false, conta = null, oficial = null, falta = false, pedidos = 0, falhas = 0, ultimoEnvio = {}, fila = [], pediu = 0; const atrasos = [], limpar = [];
   const fase = () => { const q = sala.estado && sala.estado.m; if (q && q.k === m.k) t0 = q.t0; return sala.relogio - t0; };
@@ -12,6 +12,7 @@ export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela
   const cv = document.getElementById('arena');
   // Touches on the stage. f: { inicio(p), move(p), fim(p) }, p = { x, y, dx, dy, dist, ms, id }, dx/dy from the start of the touch.
   function toque(f) {
+    if (cego) return;
     const D = new Map(), pt = (e) => { const d = D.get(e.pointerId), dx = e.clientX - d.x, dy = e.clientY - d.y; return { id: e.pointerId, x: e.clientX, y: e.clientY, dx, dy, dist: Math.hypot(dx, dy), ms: performance.now() - d.t, d }; };
     const ev = { pointerdown(e) { if (!joga || acabou || fase() < 0) return; try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } D.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); f.inicio && f.inicio(pt(e)); }, pointermove(e) { if (D.has(e.pointerId) && f.move) f.move(pt(e)); }, pointerup(e) { if (D.has(e.pointerId)) { const p = pt(e); D.delete(e.pointerId); f.fim && f.fim(p); } }, pointercancel(e) { if (D.has(e.pointerId)) { const p = pt(e); p.cancelado = true; D.delete(e.pointerId); f.fim && f.fim(p); } } };
     for (const [k, g] of Object.entries(ev)) { cv.addEventListener(k, g); limpar.push(() => cv.removeEventListener(k, g)); }
@@ -37,7 +38,7 @@ export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela
   function quadro(t, dt) {
     if (morta) return; const f = fase();
     if (jogo) { try { jogo.quadro(Math.min(0.05, dt), f, t); } catch (e) { if (falhas++ < 3) console.error(e); } // a bug in one game must not freeze the clock and the result
-      if (robo && f > 0 && !acabou && jogo.robo && t - (quadro.r || 0) > 120) { quadro.r = t; jogo.robo(f); } }
+      if (robo && f > 0 && !acabou && jogo.robo && t - (quadro.r || 0) > 120) { quadro.r = t; jogo.robo(f, habil); } }
     if (f < 0) { tela.instrucao(f < -3050, sala.estado.m); const n = Math.ceil(-f / 1000); if (n !== conta && n <= 3) { conta = n; faixa(String(n)); som('count_tick', {}); vibra(10); } }
     else if (conta !== 0) { conta = 0; tela.instrucao(false); if (f < 2500) { faixa('Já!', '', true, 700); som('count_go', {}); vibra(40); } ctx.placar(); if (f > 2500) pedir(); }
     if (falta && pediu && performance.now() - pediu > 1600 && !acabou && pedidos++ < 6) pedir();

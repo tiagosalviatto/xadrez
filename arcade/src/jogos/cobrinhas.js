@@ -163,9 +163,9 @@ export async function criar(ctx) {
   // Player for the tests: nearest fruit through a cell with room around it.
   const visto = new Int32Array(CEL), fila = new Int16Array(CEL); let volta = 0;
   function espaco(x, z) { volta++; let a = 0, b = 0; fila[b++] = z * W + x; visto[z * W + x] = volta; while (a < b && b < 40) { const c = fila[a++]; for (let d = 0; d < 4; d++) { const nx = xis(c) + DX[d], nz = ze(c) + DZ[d], e = nz * W + nx; if (nx >= 0 && nz >= 0 && nx < W && nz < H && !occ[e] && visto[e] !== volta) { visto[e] = volta; fila[b++] = e; } } } return b; }
-  function robo(f) {
-    if (!me || me.morta || me.fila.length) return; const d0 = me.D[me.n - 1 + O], x = me.X[me.n + O], z = me.Z[me.n + O]; let m = -1e9, v = d0; grade();
-    for (const g of [0, 1, 3]) { const d = (d0 + g) & 3, nx = x + DX[d], nz = z + DZ[d]; if (nx < 0 || nz < 0 || nx >= W || nz >= H || ocupada(nx, nz, me.n + 1, f, false)) continue; let nota = Math.min(espaco(nx, nz), 30) * 2; if (ocupada(nx + DX[d], nz + DZ[d], me.n + 2, f, false)) nota -= 2; let e = 40; for (const o of itens) if (o.on && uAgora > o.desde - 3) e = Math.min(e, Math.abs(xis(o.cel) - nx) + Math.abs(ze(o.cel) - nz)); nota += -e + (g ? 0 : 0.4); if (nota > m) { m = nota; v = d; } }
+  function robo(f, h = 1) {
+    if (!me || me.morta || me.fila.length || Math.random() < (1 - h) * 0.45) return; const d0 = me.D[me.n - 1 + O], x = me.X[me.n + O], z = me.Z[me.n + O]; let m = -1e9, v = d0; grade();
+    for (const g of [0, 1, 3]) { const d = (d0 + g) & 3, nx = x + DX[d], nz = z + DZ[d]; if (nx < 0 || nz < 0 || nx >= W || nz >= H || ocupada(nx, nz, me.n + 1, f, false)) continue; let nota = Math.min(espaco(nx, nz), 30) * 2; if (ocupada(nx + DX[d], nz + DZ[d], me.n + 2, f, false)) nota -= 2; let e = 40; for (const o of itens) if (o.on && uAgora > o.desde - 3) e = Math.min(e, Math.abs(xis(o.cel) - nx) + Math.abs(ze(o.cel) - nz)); nota += -e + (g ? 0 : 0.4) + Math.random() * (1 - h) * 7; if (nota > m) { m = nota; v = d; } }
     if (v !== d0) virar(v);
   }
 

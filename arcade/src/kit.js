@@ -144,7 +144,7 @@ export function studio(renderer, scene, o = {}) {
   const s = new THREE.Scene(); s.background = new THREE.Color(0xa9d8ff);
   const panel = (w, h, x, y, z, col, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
   panel(6, 5, -7, 9, 4, 0xfff4dc, 9); panel(3, 9, 11, 4, 4, 0xffffff, 3); panel(50, 50, 0, -8, 0, 0xffa9d6, 0.75); panel(14, 3, 0, 12, -8, 0xffffff, 3);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(s, 0.02).texture; scene.environmentIntensity = o.env ?? 0.5;
+  if (renderer) scene.environment = new THREE.PMREMGenerator(renderer).fromScene(s, 0.02).texture; scene.environmentIntensity = o.env ?? 0.5;
   const k = new THREE.DirectionalLight(0xfff0d2, o.keyI ?? 2.75), S = o.size ?? 9; k.position.set(...(o.keyPos ?? [-9, 17, 7])); k.castShadow = true; k.shadow.mapSize.set(4096, 4096);
   Object.assign(k.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 60 }); k.shadow.bias = -0.0003; k.shadow.normalBias = 0.03; k.shadow.radius = 6; scene.add(k, k.target);
   scene.add(new THREE.HemisphereLight(0xe6e2ff, 0xff9fd0, o.hemi ?? 0.62));
