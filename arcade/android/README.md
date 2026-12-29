@@ -53,7 +53,6 @@ Copy-Item build\inflados.apk ..\apk\inflados.apk -Force
 - **Chave:** a mesma do xadrez, lida direto de `android\keystore\debug.keystore` na pasta principal do
   projeto (`-Keystore` aponta para outra). Sem ela o script para com erro e não cria chave nova.
 - **Ícone:** `python tools\make-icons.py` lê `arcade/img/marca/icone-frente.png` e `icone-fundo.png`.
-  Se faltar um dos dois, usa `arcade/img/icone-512.png`. Rode, recompile e copie de novo quando a arte mudar.
 - **Versão nova:** suba `versionCode` e `versionName` no `AndroidManifest.xml`. Mudança só no jogo não
   precisa de APK novo.
 

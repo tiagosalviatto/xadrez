@@ -33,7 +33,7 @@ export async function wordmark(L, o = {}) {
   const D = L.map((l, i) => { x += l.k || 0; l.x = x + adv[i] / 2; x += adv[i]; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.translate((l.x + ox) * PPU, (oy - (l.dy || 0)) * PPU); g.rotate(-(l.r || 0)); g.scale((l.s || 1) * (l.sx || 1), l.s || 1); g.font = fs + 'px Titan'; g.textAlign = 'center'; g.fillText(l.t, 0, PPU / 2);
     const d = g.getImageData(0, 0, w, h).data, on = new Uint8Array(w * h); for (let k = 0; k < on.length; k++) on[k] = d[k * 4 + 3] > 127 ? 1 : 0; return blur(tidy(sdf(on, w, h), on, w, h, o), w, h, 1.6); });
   // Contact: where two letters would overlap, both yield to the middle line and keep a small gap for the seam.
-  const gap = o.gap ?? 0.02, A = D.map((a, i) => { const r = new Float32Array(a.length); for (let k = 0; k < r.length; k++) { let v = a[k]; for (const j of [i - 1, i + 1]) if (D[j]) v = Math.max(v, (a[k] - D[j][k]) / 2 + gap); r[k] = v; } return r; });
+  const gap = o.gap ?? 0.02, A = D.map((a, i) => { const r = new Float32Array(a.length); for (let k = 0; k < r.length; k++) { let v = a[k]; for (const j of [i - 1, i + 1]) if (D[j]) v = Math.max(v, (a[k] - D[j][k]) / 2 + gap); r[k] = v < -0.045 ? 1 : 0; } return blur(sdf(r, w, h).map(v => v - 0.045), w, h, 1.6); }); // the last step rounds the corners the contact cut left
   const G = new THREE.Group(), m = 7, H = 1 / PPU; G.userData = { L, total };
   let sd = 5; const wn = new Float32Array(w * h).map(() => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648 - 0.5; }), n1 = blur(wn, w, h, 5.5), n2 = blur(wn, w, h, 14), noise = n1.map((v, k) => Math.max(-1, Math.min(1, (v - n2[k]) * 5.5 * 7)));
   A.forEach((a, i) => {

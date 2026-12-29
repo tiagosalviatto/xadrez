@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>carregando</title>
+<style>html,body{margin:0;height:100%;background:#0b0a0c;overflow:hidden}canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}#e{display:none;color:#f66;font:14px monospace;position:fixed;top:0;white-space:pre-wrap}</style>
+<script type="importmap">{"imports":{"three":"../../../vendor/three-r185/three.module.min.js","three/addons/":"../../../vendor/three-r185/addons/"}}</script></head>
+<body><canvas id="c"></canvas><div id="e"></div>
+<script>for(const k of ['error']){const f=console[k];console[k]=(...a)=>{e.textContent+=a.join(' ').slice(0,1500)+'\n';f(...a)}};onerror=(m,s,l)=>{e.textContent+=m+' '+s+':'+l+'\n'};onunhandledrejection=x=>{e.textContent+=(x.reason&&x.reason.stack||x.reason)+'\n'}</script>
+<script type="module" src="cenas.js"></script></body></html>

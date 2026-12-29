@@ -27,7 +27,7 @@ function bolota() {
   const stick = (m, x, y, out, a, b, c, rz = 0) => { const [p, n] = at(x, y), o = mesh(Sg, m); o.position.copy(p).addScaledVector(n, out); o.lookAt(o.position.clone().add(n)); o.rotateZ(rz); o.scale.set(a, b, c); o.castShadow = false; G.add(o); };
   const ink = gloss(PAL.ink, { envMapIntensity: 0.3, specularIntensity: 0.4, clearcoat: 0.3 }), wh = new THREE.MeshBasicMaterial({ color: 0xffffff });
   for (const s of [-1, 1]) { stick(ink, s * 0.21, 0.055, 0, 0.100, 0.143, 0.045); stick(wh, s * 0.21 + 0.030, 0.114, 0.036, 0.034, 0.041, 0.014); stick(wh, s * 0.21 - 0.030, 0.0, 0.038, 0.016, 0.019, 0.009); stick(soft(0xff1f5e, { sss: 0.35, clearcoat: 0.2 }), s * 0.40, -0.095, -0.012, 0.085, 0.055, 0.024); }
-  const t = mesh(netMesh(blend([[ell(-0.045, my - 0.17, 0.40, 0.085, 0.075, 0.09), 0], [ell(0.045, my - 0.17, 0.40, 0.085, 0.075, 0.09), 0.05]]), [-0.2, my - 0.3, 0.25], [0.2, my, 0.55], 0.01), soft(0xff7fa6, { sss: 0.4 })); G.add(t); G.scale.setScalar(1.1); G.position.y = -0.085; return G;
+  const t = mesh(netMesh(blend([[ell(-0.045, my - 0.17, 0.40, 0.085, 0.075, 0.09), 0], [ell(0.045, my - 0.17, 0.40, 0.085, 0.075, 0.09), 0.05]]), [-0.2, my - 0.3, 0.25], [0.2, my, 0.55], 0.01), soft(0xff7fa6, { sss: 0.4 })); G.add(t); const throat = mesh(new THREE.PlaneGeometry(0.5, 0.4), new THREE.MeshBasicMaterial({ color: 0x3d0626 }), 0, my - 0.05, 0.425); throat.castShadow = false; G.add(throat); G.scale.setScalar(1.1); G.position.y = -0.085; return G;
 }
 // Background: an inflatable sun mattress, ribs radiating from behind the head.
 function colchao(c = 0xfff04e, c2 = 0xffce1f) {

@@ -16,39 +16,17 @@ SIZE = 1024
 LAYER_DP, VISIBLE_DP, SAFE_DP, LEGACY_DP = 108, 72, 66, 48  # Android's adaptive icon geometry
 
 
+# The art bleeds off the edge on purpose; ears and face already sit inside the circle no launcher cuts.
 def load():
     front, back = IMG / "marca/icone-frente.png", IMG / "marca/icone-fundo.png"
     if front.exists() and back.exists():
         print("art: img/marca")
         fg = Image.open(front).convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
         bg = Image.open(back).convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
-        return fit_safe_circle(fg), bg
+        return fg, bg
     print("art: PLACEHOLDER (img/icone-512.png)")
     bg = Image.open(IMG / "icone-512.png").convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
     return Image.new("RGBA", (SIZE, SIZE)), bg
-
-
-def fit_safe_circle(fg):
-    """Shrinks the foreground when it leaves the circle that no launcher mask cuts."""
-    alpha = fg.getchannel("A").point(lambda a: 255 if a > 40 else 0)
-    if alpha.getextrema()[1] == 0:
-        raise SystemExit("icone-frente.png is fully transparent")
-    if alpha.getextrema()[0] == 255:
-        raise SystemExit("icone-frente.png has no transparency")
-    scale = 1.0
-    while scale > 0.5:
-        size = round(SIZE * scale)
-        layer = Image.new("L", (SIZE, SIZE))
-        layer.paste(alpha.resize((size, size)), ((SIZE - size) // 2,) * 2)
-        outside = ImageChops.subtract(layer, mask(SIZE, SAFE_DP / LAYER_DP, 0.5))
-        if outside.point(lambda a: 255 if a > 128 else 0).getbbox() is None:
-            break
-        scale -= 0.01
-    print(f"foreground scale: {scale:.2f}")
-    size = round(SIZE * scale)
-    out = Image.new("RGBA", (SIZE, SIZE))
-    out.paste(fg.resize((size, size), Image.LANCZOS), ((SIZE - size) // 2,) * 2)
-    return out
 
 
 def mask(size, side, radius):
