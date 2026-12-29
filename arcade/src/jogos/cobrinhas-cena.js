@@ -9,7 +9,8 @@ function goma(cor, o) { const m = soft(cor, { fin: 'goma', ...o }), velho = m.on
 
 // ---------------------------------------------------------------- field: pillows that ride a small water surface, striped ring
 export function campo(THREE, grupo, W, H) {
-  const base = mesh(puff(W + 1.25, 1.7, H + 1.25, 0.72, 8), soft(PAL.violet), 0, -0.98, 0), fundo = mesh(puff(W * 0.78, 1.7, H * 0.78, 0.8, 7), soft(0x6f42e0), 0, -2.3, 0); base.castShadow = fundo.castShadow = false; grupo.add(base, fundo);
+  const base = mesh(puff(W + 1.25, 1.7, H + 1.25, 0.72, 8), soft(PAL.violet, { clearcoat: 0, sheen: 0 }), 0, -0.98, 0), fundo = mesh(puff(W * 0.78, 1.7, H * 0.78, 0.8, 7), soft(0x6f42e0, { clearcoat: 0, sheen: 0 }), 0, -2.3, 0); base.renderOrder = 2; fundo.renderOrder = 3; // after the tiles, so the hidden part costs nothing
+  base.castShadow = fundo.castShadow = false; grupo.add(base, fundo);
   const g = puff(0.97, 0.5, 0.97, 0.2, 4, 0.035), ix = g.index.array, py = g.attributes.position, fica = []; for (let i = 0; i < ix.length; i += 3) if (Math.max(py.getY(ix[i]), py.getY(ix[i + 1]), py.getY(ix[i + 2])) > 0) fica.push(ix[i], ix[i + 1], ix[i + 2]); g.setIndex(fica); // nobody sees the underside
   const N = W * H, T = new THREE.InstancedMesh(g, soft(0xffffff, { roughness: 0.36, clearcoat: 0, sheen: 0, sss: 0.26, rim: 0.1 }), N), M = new THREE.Matrix4(), ca = new THREE.Color(0xf4eeff), cb = new THREE.Color(0xcfbcff), h = new Float32Array(N), v = new Float32Array(N), peso = new Float32Array(N);
   for (let i = 0; i < N; i++) { const x = i % W, z = (i / W) | 0; T.setMatrixAt(i, M.makeTranslation(x - W / 2 + 0.5, -0.25, z - H / 2 + 0.5)); T.setColorAt(i, (x + z) & 1 ? cb : ca); } T.castShadow = false; T.receiveShadow = true; T.frustumCulled = false; T.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grupo.add(T);
@@ -70,15 +71,15 @@ export function frutas(THREE, grupo, max) {
 
 // ---------------------------------------------------------------- jelly beads
 export function contas(THREE, grupo, W, H, max = 220) {
-  const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 18, 12), goma(0xffffff, { sss: 0.55 }), max), X = new Float32Array(max * 8), a = m.instanceMatrix.array, c = new THREE.Color(); a.fill(0); for (let i = 0; i < max; i++) { a[i * 16 + 15] = 1; m.setColorAt(i, c); } let prox = 0; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grupo.add(m);
+  const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), goma(0xffffff, { sss: 0.55 }), max), X = new Float32Array(max * 8), a = m.instanceMatrix.array, c = new THREE.Color(); a.fill(0); for (let i = 0; i < max; i++) { a[i * 16 + 15] = 1; m.setColorAt(i, c); } let prox = 0; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grupo.add(m);
   return {
-    solta(x, y, z, vx, vy, vz, r, cor, vida) { const i = prox; prox = (prox + 1) % max; X.set([x, y, z, vx, vy, vz, r, vida], i * 8); m.setColorAt(i, c.set(cor)); m.instanceColor.needsUpdate = true; },
+    solta(x, y, z, vx, vy, vz, r, cor, vida) { let i = 0; while (i < max && X[i * 8 + 7] > 0) i++; if (i === max) { i = prox; prox = (prox + 1) % max; } if (i >= m.count) m.count = i + 1; X.set([x, y, z, vx, vy, vz, r, vida], i * 8); m.setColorAt(i, c.set(cor)); m.instanceColor.needsUpdate = true; },
     quadro(dt) {
-      for (let i = 0; i < max; i++) { const o = i * 8, b = i * 16; if (X[o + 7] <= 0) { a[b] = a[b + 5] = a[b + 10] = 0; continue; } X[o + 7] -= dt; let sq = 1; const r = X[o + 6] * Math.min(1, Math.max(0, X[o + 7]) * 3.5);
+      let vivas = 0; for (let i = 0; i < m.count; i++) { const o = i * 8, b = i * 16; if (X[o + 7] <= 0) { a[b] = a[b + 5] = a[b + 10] = 0; continue; } vivas = i + 1; X[o + 7] -= dt; let sq = 1; const r = X[o + 6] * Math.min(1, Math.max(0, X[o + 7]) * 3.5);
         X[o + 4] -= 21 * dt; X[o] += X[o + 3] * dt; X[o + 1] += X[o + 4] * dt; X[o + 2] += X[o + 5] * dt; const lx = W / 2 - r, lz = H / 2 - r; if (Math.abs(X[o]) > lx && Math.abs(X[o]) < lx + 0.5 && X[o + 1] < 0.7) { X[o] = Math.sign(X[o]) * lx; X[o + 3] *= -0.6; } if (Math.abs(X[o + 2]) > lz && Math.abs(X[o + 2]) < lz + 0.5 && X[o + 1] < 0.7) { X[o + 2] = Math.sign(X[o + 2]) * lz; X[o + 5] *= -0.6; }
         if (X[o + 1] < r && X[o + 4] < 0 && Math.abs(X[o]) < W / 2 + 0.8 && Math.abs(X[o + 2]) < H / 2 + 0.8) { X[o + 1] = r; X[o + 4] *= -0.58; X[o + 3] *= 0.8; X[o + 5] *= 0.8; } sq = 1 + Math.max(-0.28, Math.min(0.3, (Math.abs(X[o + 4]) - 2.2) * 0.05)) * (X[o + 1] < r * 2.5 ? 1 : 0.4);
         a[b] = a[b + 10] = r / Math.sqrt(sq); a[b + 5] = r * sq; a[b + 12] = X[o]; a[b + 13] = X[o + 1]; a[b + 14] = X[o + 2]; }
-      m.instanceMatrix.needsUpdate = true;
+      m.count = vivas; m.visible = vivas > 0; m.instanceMatrix.needsUpdate = true;
     },
   };
 }

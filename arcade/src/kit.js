@@ -65,6 +65,7 @@ export function soft(color, o = {}) {
       { float k = float(${pat}); diffuseColor.rgb = mix(diffuseColor.rgb, c2, clamp(k,0.,1.)); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       ${f.fuzz ? 'normal = normalize(normal + (vec3(hh(floor(vO*110.)),hh(floor(vO*110.)+3.),hh(floor(vO*110.)+7.))-.5)*.30);' : ''}`)
+      .replace('#include <opaque_fragment>', 'if (!(dot(outgoingLight, vec3(1.)) < 1e3)) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>') // no black pixels on glossy silhouettes
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float fr = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 2.6); vec3 b = diffuseColor.rgb; vec3 w = pow(b, vec3(.75));
         float pale = min(b.r,min(b.g,b.b)); totalEmissiveRadiance += b*(1.-.75*pale)*${f.sss.toFixed(3)}*.62 + mix(w, vec3(1.), .25)*fr*(1.-.6*pale)*${f.rim.toFixed(3)}; }`);

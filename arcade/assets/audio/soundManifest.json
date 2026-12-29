@@ -197,6 +197,35 @@
       "cooldownMs": 40,
       "durationMs": 320
     },
+    "munch": {
+      "files": [
+        "sfx/munch_01.wav",
+        "sfx/munch_02.wav",
+        "sfx/munch_03.wav",
+        "sfx/munch_04.wav"
+      ],
+      "volume": 0.7,
+      "pitch": [
+        0.94,
+        1.1
+      ],
+      "cooldownMs": 50,
+      "durationMs": 220
+    },
+    "bead_burst": {
+      "files": [
+        "sfx/bead_burst_01.wav",
+        "sfx/bead_burst_02.wav",
+        "sfx/bead_burst_03.wav"
+      ],
+      "volume": 0.85,
+      "pitch": [
+        0.95,
+        1.06
+      ],
+      "cooldownMs": 200,
+      "durationMs": 600
+    },
     "ball_clack": {
       "files": [
         "sfx/ball_clack_01.wav",

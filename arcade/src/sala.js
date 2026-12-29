@@ -86,7 +86,11 @@ export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mud
     if (ev === 'topo' && p && p.k === m.k && !p.s.includes(id)) oficial(() => { p.x = p.x.filter(i => i !== id); p.s.push(id); avaliar(); });
     if (ev === 'nao' && p && p.k === m.k && !p.x.includes(id)) oficial(() => { if (p.b === id) st.p = null; else { p.s = p.s.filter(i => i !== id); p.x.push(id); avaliar(); } });
   }
-  const querer = (ev, m) => { if (souAnf()) pedido(eu, ev, m); else enviar(ev, m); };
+  // A wish can get lost on the way: repeat it until the room's state shows it (or it no longer makes sense).
+  let desejos = [];
+  const querer = (ev, m) => { if (souAnf()) return pedido(eu, ev, m); enviar(ev, m); desejos = desejos.filter(d => d.ev !== ev && !(d.ev === 'topo' && ev === 'nao') && !(d.ev === 'nao' && ev === 'topo')); desejos.push({ ev, m, em: agora(), ate: agora() + 5000 }); };
+  const atendido = ({ ev, m }) => { const p = st.p, q = st.m; return ev === 'quero' ? !!p || !!q : ev === 'pronto' ? !q || q.k !== m.k || q.ok.includes(eu) : !p || p.k !== m.k || (ev === 'topo' ? p.s : p.x).includes(eu); };
+  function repetir(n) { if (!desejos.length || !st) return; desejos = desejos.filter(d => n < d.ate && !atendido(d)); for (const d of desejos) if (n - d.em > 500) { d.em = n; if (souAnf()) pedido(eu, d.ev, d.m); else enviar(d.ev, d.m); } }
 
   // ---- messages in
   S.receber = (ev, m, de, pag) => {
@@ -129,13 +133,14 @@ export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mud
     const n = agora(), pulo = ultimoTick != null && n - ultimoTick > TEMPO.CONGELOU; ultimoTick = n;
     if (pulo) { ultimoAnf = n; for (const i in visto) visto[i] = n; if (naRede && entrando && !souAnf()) oi(); } // the page was frozen: judge nobody by our own absence
     if (!entrando || !naRede || ausente || aviso === 'outra-aba') return;
+    repetir(n);
     if (souAnf()) {
       const sumidos = st.s.filter(c => c.i !== eu && c.on && n - (visto[c.i] ?? n) > TEMPO.SUMIU); for (const c of st.s) visto[c.i] ??= n;
       if (sumidos.length) oficial(() => { for (const c of sumidos) { c.on = 0; saiu[c.i] = n; } avaliar(); });
       if (st.p) { const a = JSON.stringify(st.p); avaliar(); if (JSON.stringify(st.p) !== a) oficial(() => {}); }
       if (st.m && sala() > st.m.t0 + st.m.d) oficial(() => { st.m = null; });
       if (st.m && st.m.j.filter(i => { const c = cadeira(i); return c && (c.on || n - (saiu[i] ??= n) < TEMPO.SOZINHO); }).length < 2) oficial(() => { st.m = null; });
-      if (n - ultimaBatida >= TEMPO.BATIDA) batida(); return;
+      if (n - ultimaBatida >= (st.p || (st.m && sala() < st.m.t0) ? 1000 : TEMPO.BATIDA)) batida(); return; // while people decide, a lost state must not cost anybody the match
     }
     if (!sentei && n - ultimoOi >= TEMPO.OI && aviso !== 'versao') oi();
     if (sentei) {

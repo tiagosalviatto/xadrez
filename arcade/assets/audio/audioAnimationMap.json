@@ -200,6 +200,25 @@
         1.05
       ],
       "pitchMode": "random"
+    },
+    "munch": {
+      "moment": "Snake eats a fruit, frame the bulge starts",
+      "where": "jogos/cobrinhas.js",
+      "pitch": [
+        0.94,
+        1.1
+      ],
+      "pitchMode": "random",
+      "noRepeat": true
+    },
+    "bead_burst": {
+      "moment": "Snake pops into beads",
+      "where": "jogos/cobrinhas.js",
+      "pitch": [
+        0.95,
+        1.06
+      ],
+      "pitchMode": "random"
     }
   }
 }

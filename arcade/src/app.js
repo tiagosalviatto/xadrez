@@ -24,7 +24,7 @@ const comoSe = (j) => `<div class="gestos">${j.como.map(([g, t]) => `<div><svg v
 // ---------------------------------------------------------------- room
 async function ligar(cod, criar, guardado) {
   desligar(false); codigo = cod; const abrir = LOCAL ? (await import('./rede-local.js')).criarRedeLocal : criarRede;
-  const durs = url.get('dur') ? Object.fromEntries(CATALOGO.map(j => [j.g, Number(url.get('dur'))])) : DURACOES;
+  const durs = url.get('dur') ? Object.fromEntries(Object.keys(DURACOES).map(g => [g, Number(url.get('dur'))])) : DURACOES;
   sala = criarSala({ eu, pagina, nome, mascote: ler('mascote'), jogos: durs, agora: () => performance.now(), enviar: (e, m) => rede && rede.enviar(e, m), mudou: () => pintar(), log: (t) => console.log('[sala]', t) });
   rede = abrir({ codigo, eu, pagina, atraso: Number(url.get('atraso')) || 90, perda: Number(url.get('perda')) || 0, mudou: (e) => { if (sala) sala.rede(e === 'dentro'); }, receber: (e, m, de, pg) => { if (e === 'jg' || e === 'placar' || e === 'pede' || e === 'resumo') part && part.receber(e, m, de); else sala && sala.receber(e, m, de, pg); } });
   criar ? sala.criar() : sala.entrar(guardado); const q = new URLSearchParams(location.search); q.set('room', cod); history.replaceState(null, '', location.pathname + '?' + q); tela = ''; pintar();

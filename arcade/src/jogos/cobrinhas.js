@@ -59,7 +59,7 @@ export async function criar(ctx) {
     if (typeof key !== 'string' || key.length > 16 || !/^(L\d\.\d+\.\d|\d+\.\d+)$/.test(key) || !int(p) || p < 0 || p > NP) return; if (key[0] !== 'L' && Number(key.split('.')[0]) >= VAGAS) return;
     const o = donos.get(key); if (o && (o.p < p || (o.p === p && prefere(o.k, p) <= prefere(k, p)))) return; donos.set(key, { k, p });
     if (!o) { const s = cobras[k], f = itens.find(z => z.on && z.key === key); if (f && uAgora < p + 8) { const b = bocados[pb++ % 10], cor = CORES[f.tipo]; b.t = 0; b.tipo = f.tipo; b.x = wx(xis(f.cel)); b.z = wz(ze(f.cel)); b.y = f.y; b.k = k; chao.onda(f.cel, 3.2); for (let i = 0; i < 7; i++) { const a = R() * 6.28, v = 1.6 + R() * 2; jelly.solta(b.x, 0.5, b.z, Math.cos(a) * v, 3 + R() * 3, Math.sin(a) * v, 0.05 + R() * 0.06, i % 3 ? cor : 0xffffff, 0.6 + R() * 0.3); } }
-      if (uAgora < p + 8) { s.b.estica(5); if (s.nb === 10) { s.bojo.copyWithin(0, 1); s.nb--; } s.bojo[s.nb++] = uAgora; som('collect_chime', { de: s.i }); if (k === (me ? me.k : -1)) vibra(12); } }
+      if (uAgora < p + 8) { s.b.estica(5); if (s.nb === 10) { s.bojo.copyWithin(0, 1); s.nb--; } s.bojo[s.nb++] = uAgora; som('munch', { b: { id: s.i } }); som('collect_chime', { de: s.i }); if (k === (me ? me.k : -1)) vibra(12); } }
     recontar(); refaz(); ctx.placar();
   }
   function registraMorte(k, p, perda, cels) {
@@ -70,7 +70,7 @@ export async function criar(ctx) {
   // The snake turns into jelly beads and the head pops up in the air.
   function estoura(s) {
     const cor = [WHO[s.w].c, WHO[s.w].c, WHO[s.w].c2], c = s.corpo, n = c.n; for (let i = 0; i < n; i += 2) { const a = R() * 6.28, v = 0.6 + R() * 2.8; jelly.solta(c.cx[i], 0.4 + R() * 0.3, c.cz[i], Math.cos(a) * v, 3.4 + R() * 4.6, Math.sin(a) * v, 0.1 + R() * 0.17, cor[(i / 2 | 0) % 3], 1.2 + R() * 0.9); if (i % 7 === 0) chao.onda(celDe(c.cx[i], c.cz[i]), 1.6); }
-    chao.onda(celDe(s.hx, s.hz), -5); s.voo = 0; s.nb = 0; som('stumble_wobble', { b: { id: s.i } }); const dx = DX[s.dv], dz = DZ[s.dv]; if (Math.abs(s.hx + dx * 0.9) > W / 2 || Math.abs(s.hz + dz * 0.9) > H / 2) { chao.batida(s.hx + dx * 0.8, s.hz + dz * 0.8, dx, dz); som('bumper_bounce', { b: { id: s.i }, v: 5 }); } else som('bean_bump', { b: { id: s.i }, v: 4 });
+    chao.onda(celDe(s.hx, s.hz), -5); s.voo = 0; s.nb = 0; som('bead_burst', { b: { id: s.i } }); const dx = DX[s.dv], dz = DZ[s.dv]; if (Math.abs(s.hx + dx * 0.9) > W / 2 || Math.abs(s.hz + dz * 0.9) > H / 2) { chao.batida(s.hx + dx * 0.8, s.hz + dz * 0.8, dx, dz); som('bumper_bounce', { b: { id: s.i }, v: 5 }); } else som('bean_bump', { b: { id: s.i }, v: 4 });
     if (s === me) { vibra([50, 40, 70]); treme = 1; }
   }
   const celDe = (x, z) => { const a = Math.floor(x + W / 2), b = Math.floor(z + H / 2); return a < 0 || b < 0 || a >= W || b >= H ? -1 : b * W + a; };
