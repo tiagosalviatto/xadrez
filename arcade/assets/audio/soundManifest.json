@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "source": "arcade/testes/sons.mjs (synthesised stand-in; plinkfx was not available)",
+  "format": "wav 44.1 kHz mono 16-bit, loudness-matched, peak <= -1 dBFS",
+  "sounds": {
+    "jump_boing": {
+      "files": [
+        "sfx/jump_boing_01.wav",
+        "sfx/jump_boing_02.wav",
+        "sfx/jump_boing_03.wav",
+        "sfx/jump_boing_04.wav"
+      ],
+      "volume": 0.8,
+      "pitch": [
+        0.95,
+        1.08
+      ],
+      "cooldownMs": 60,
+      "durationMs": 420
+    },
+    "dive_whoosh": {
+      "files": [
+        "sfx/dive_whoosh_01.wav",
+        "sfx/dive_whoosh_02.wav"
+      ],
+      "volume": 0.7,
+      "pitch": [
+        1,
+        1.1
+      ],
+      "cooldownMs": 150,
+      "durationMs": 450
+    },
+    "land_squish": {
+      "files": [
+        "sfx/land_squish_01.wav",
+        "sfx/land_squish_02.wav",
+        "sfx/land_squish_03.wav",
+        "sfx/land_squish_04.wav"
+      ],
+      "volume": 0.8,
+      "pitch": [
+        0.9,
+        1.15
+      ],
+      "cooldownMs": 80,
+      "durationMs": 300
+    },
+    "footstep_bean": {
+      "files": [
+        "sfx/footstep_bean_01.wav",
+        "sfx/footstep_bean_02.wav",
+        "sfx/footstep_bean_03.wav",
+        "sfx/footstep_bean_04.wav"
+      ],
+      "volume": 0.35,
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "cooldownMs": 70,
+      "durationMs": 100
+    },
+    "bumper_bounce": {
+      "files": [
+        "sfx/bumper_bounce_01.wav",
+        "sfx/bumper_bounce_02.wav",
+        "sfx/bumper_bounce_03.wav",
+        "sfx/bumper_bounce_04.wav"
+      ],
+      "volume": 1,
+      "pitch": [
+        0.95,
+        1.25
+      ],
+      "cooldownMs": 100,
+      "durationMs": 600
+    },
+    "bean_bump": {
+      "files": [
+        "sfx/bean_bump_01.wav",
+        "sfx/bean_bump_02.wav",
+        "sfx/bean_bump_03.wav",
+        "sfx/bean_bump_04.wav"
+      ],
+      "volume": 0.65,
+      "pitch": [
+        0.85,
+        1.2
+      ],
+      "cooldownMs": 120,
+      "durationMs": 200
+    },
+    "stumble_wobble": {
+      "files": [
+        "sfx/stumble_wobble_01.wav",
+        "sfx/stumble_wobble_02.wav"
+      ],
+      "volume": 0.75,
+      "pitch": [
+        0.95,
+        1.06
+      ],
+      "cooldownMs": 500,
+      "durationMs": 850
+    },
+    "recover_pop": {
+      "files": [
+        "sfx/recover_pop_01.wav",
+        "sfx/recover_pop_02.wav",
+        "sfx/recover_pop_03.wav"
+      ],
+      "volume": 0.75,
+      "pitch": [
+        1,
+        1.12
+      ],
+      "cooldownMs": 150,
+      "durationMs": 160
+    },
+    "grab_squeak": {
+      "files": [
+        "sfx/grab_squeak_01.wav",
+        "sfx/grab_squeak_02.wav",
+        "sfx/grab_squeak_03.wav"
+      ],
+      "volume": 0.55,
+      "pitch": [
+        0.95,
+        1.1
+      ],
+      "cooldownMs": 120,
+      "durationMs": 180
+    },
+    "collect_chime": {
+      "files": [
+        "sfx/collect_chime.wav"
+      ],
+      "volume": 0.6,
+      "pitch": [
+        1,
+        1
+      ],
+      "cooldownMs": 30,
+      "durationMs": 700
+    },
+    "eliminated_honk": {
+      "files": [
+        "sfx/eliminated_honk.wav"
+      ],
+      "volume": 0.75,
+      "pitch": [
+        1,
+        1
+      ],
+      "cooldownMs": 1000,
+      "durationMs": 950
+    },
+    "qualified_fanfare": {
+      "files": [
+        "sfx/qualified_fanfare.wav"
+      ],
+      "volume": 0.8,
+      "pitch": [
+        1,
+        1
+      ],
+      "cooldownMs": 1000,
+      "durationMs": 1900
+    },
+    "ui_pop": {
+      "files": [
+        "sfx/ui_pop_01.wav",
+        "sfx/ui_pop_02.wav",
+        "sfx/ui_pop_03.wav"
+      ],
+      "volume": 0.5,
+      "pitch": [
+        0.96,
+        1.06
+      ],
+      "cooldownMs": 40,
+      "durationMs": 90
+    }
+  }
+}

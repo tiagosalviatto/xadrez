@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "css": "arcade/tema.css",
+  "note": "Files are the Latin subsets (Portuguese accents included). Licence: SIL OFL 1.1, texts beside the files.",
+  "tokens": { "white": "#FFFFFF", "sunshine": "#FFD04C", "plum": "#2B1255", "nametagPill": "rgba(43, 18, 85, 0.75)" },
+  "roles": {
+    "heroBanner": { "font": "Titan One", "file": "TitanOne-Regular.woff2", "weight": 400, "class": "t-banner", "modifier": "sol", "use": ["title logo", "countdown 3 2 1 JÁ!", "VITÓRIA!", "FIM!"], "style": { "case": "upper", "fill": ["white", "sunshine"], "stroke": "3px plum", "shadow": "0 5px 0 plum", "rotate": "-2deg" }, "animation": "bannerPopIn" },
+    "hud": { "font": "Lilita One", "file": "LilitaOne-Regular.woff2", "weight": 400, "class": "t-hud", "use": ["round timer", "scores", "room code", "accepted counter"], "style": { "radius": "999px", "numbers": "tabular where the font has them; fixed min width otherwise" } },
+    "button": { "font": "Fredoka", "file": "Fredoka-Bold.woff2", "weight": 700, "class": "t-botao", "variants": ["verde", "roxo", "claro"], "use": ["JOGAR", "BORA!", "game card titles (t-titulo)", "modal headers (t-titulo)"], "style": { "topHighlight": "inset 0 3px 0", "borderBottom": "5px solid" }, "animation": "buttonSquish" },
+    "subBanner": { "font": "Fredoka", "file": "Fredoka-SemiBold.woff2", "weight": 600, "class": "t-sub", "use": ["callouts", "sub-banners"] },
+    "nametag": { "font": "Nunito", "file": "Nunito-ExtraBold.woff2", "weight": 800, "class": "t-nome", "sizePx": [12, 16], "use": ["floating player names"], "style": { "background": "nametagPill", "radius": "999px" } },
+    "body": { "font": "Nunito", "file": "Nunito-Bold.woff2", "weight": 700, "class": "t-texto", "sizePx": [14, 18], "use": ["hints", "how to play", "settings"] }
+  },
+  "animations": {
+    "bannerPopIn": { "ms": 350, "scale": [0, 1.18, 0.94, 1], "cue": "qualified_fanfare | ui_pop" },
+    "buttonSquish": { "down": [1.08, 0.88], "release": [[0.95, 1.06], [1, 1]], "releaseMs": 220, "releaseClass": "solta", "cue": "ui_pop" }
+  }
+}

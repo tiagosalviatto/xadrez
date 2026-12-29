@@ -1,0 +1,6 @@
+// Static server for the tests (python's http.server refuses connections when several pages open at once).
+// node arcade/testes/servidor.mjs [port]  -> repo root on 127.0.0.1
+import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { resolve, extname, sep } from 'node:path'; import { fileURLToPath } from 'node:url';
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.wav': 'audio/wav' }, raiz = resolve(fileURLToPath(import.meta.url), '../../..');
+export const servir = (porta) => new Promise(ok => { const s = createServer(async (q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = resolve(raiz, '.' + p); if (!f.startsWith(raiz + sep)) { r.writeHead(403).end(); return; } try { const b = await readFile(f); r.writeHead(200, { 'content-type': T[extname(f)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); } }).listen(porta, '127.0.0.1', 512, () => ok(s)); });
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const p = Number(process.argv[2]) || 8138; await servir(p); console.log('http://127.0.0.1:' + p + '/arcade/'); }

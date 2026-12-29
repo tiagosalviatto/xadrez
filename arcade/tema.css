@@ -1,0 +1,20 @@
+/* tema.css: typography roles (assets/fonts/uiTypographyMap.json) and arcade UI pieces */
+@font-face{font-family:'Titan One';src:url(assets/fonts/TitanOne-Regular.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Lilita One';src:url(assets/fonts/LilitaOne-Regular.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Fredoka;font-weight:600;src:url(assets/fonts/Fredoka-SemiBold.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Fredoka;font-weight:700;src:url(assets/fonts/Fredoka-Bold.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Nunito;font-weight:700;src:url(assets/fonts/Nunito-Bold.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Nunito;font-weight:800;src:url(assets/fonts/Nunito-ExtraBold.woff2) format('woff2');font-display:swap}
+:root{--ameixa:#2b1255;--sol:#ffd04c;--rosa:#ff4f9a;--menta:#1fd6a0;--roxo:#7a45f0;--papel:#fff6fb;--lilas:#efe5ff;--suave:#66548a;color-scheme:light}
+.t-banner{font:400 56px/1 'Titan One',Fredoka,sans-serif;text-transform:uppercase;color:#fff;-webkit-text-stroke:6px var(--ameixa);paint-order:stroke fill;text-shadow:0 5px 0 var(--ameixa);rotate:-2deg;animation:bannerPopIn .35s both}
+.t-banner.sol{color:var(--sol)}
+.t-hud{font:400 22px/1 'Lilita One',Fredoka,sans-serif;border-radius:999px;background:#fff;color:var(--ameixa);padding:7px 14px;display:inline-block;white-space:nowrap;box-shadow:0 4px 0 #2b125533}
+.t-titulo{font:700 26px/1.08 Fredoka,sans-serif;color:var(--ameixa);margin:0}.t-sub{font:600 18px/1.2 Fredoka,sans-serif}.t-texto{font:700 16px/1.35 Nunito,sans-serif}
+.t-nome{font:800 13px/1 Nunito,sans-serif;color:#fff;background:rgba(43,18,85,.75);border-radius:999px;padding:4px 9px;white-space:nowrap}
+.t-botao{font:700 22px/1 Fredoka,sans-serif;color:#fff;background:var(--rosa);border:0;border-bottom:5px solid #d12a75;border-radius:28px;min-height:58px;padding:0 26px;width:100%;box-shadow:inset 0 3px 0 #ffffff70,0 8px 18px #2b125533;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.t-botao.verde{background:#12b586;border-color:#0b8562}.t-botao.roxo{background:var(--roxo);border-color:#5426bd}.t-botao.claro{background:#fff;color:#5426bd;border-color:#d9ccff}.t-botao:disabled{opacity:.5}
+.t-botao:active{transform:scale(1.08,.88)}.t-botao.solta{animation:buttonSquish .22s}
+:focus-visible{outline:4px solid var(--ameixa);outline-offset:3px}
+@keyframes bannerPopIn{0%{scale:0}45%{scale:1.18}75%{scale:.94}100%{scale:1}}
+@keyframes buttonSquish{0%{transform:scale(1.08,.88)}50%{transform:scale(.95,1.06)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.t-banner,.t-botao.solta{animation:none}.t-botao:active{transform:none}}
