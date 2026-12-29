@@ -1,22 +1,179 @@
 {
   "version": 1,
   "player": "arcade/src/audio.js",
-  "howItWorks": "arena.js and app.js call som(cue, data) on the exact frame below. audio.js reads this file for the playback rule. data.v is the scaling input; data.b is the mascot (others play at othersVolume).",
+  "howItWorks": "arena.js and app.js call som(cue, data) on the exact frame below. audio.js reads this file for the playback rule. data.v is the scaling input; data.b is the mascot (others play at othersVolume). data.tom multiplies the pitch (combos).",
   "othersVolume": 0.45,
   "maxVoices": 14,
   "cues": {
-    "footstep_bean": { "moment": "Foot plant: the run phase crosses a multiple of PI (body at its lowest point)", "gate": "grounded, horizontalSpeed > 0.5, not stumbling", "where": "arena.js passo()", "input": "horizontalSpeed", "from": 0.5, "to": 4.6, "volume": [0.3, 1], "pitch": [0.88, 1.12], "pitchMode": "random", "noRepeat": true, "ownOnly": true },
-    "jump_boing": { "moment": "Frame 0 of the jump impulse, same frame as the vertical stretch", "where": "arena.js pular()", "pitch": [0.95, 1.08], "pitchMode": "random", "noRepeat": true, "interrupts": ["footstep_bean"] },
-    "dive_whoosh": { "moment": "Dive input while airborne, frame the upright spring locks", "where": null, "status": "ready, waiting: the game has no dive action yet", "pitch": [1.0, 1.1], "pitchMode": "random" },
-    "land_squish": { "moment": "First physics tick with grounded false -> true, same tick as the landing squash", "where": "arena.js passo()", "input": "abs(verticalVelocity)", "from": 2.5, "to": 9, "volume": [0.3, 1], "pitch": [0.9, 1.15], "pitchMode": "scaled", "minInput": 2.5, "noRepeat": true },
-    "bumper_bounce": { "moment": "Collision frame with the inflatable ring, start of the 45 ms hitstop", "where": "arena.js passo()", "input": "knockbackImpulse", "from": 2, "to": 6, "pitch": [0.95, 1.25], "pitchMode": "scaled", "noRepeat": true },
-    "bean_bump": { "moment": "Contact between two mascots with relative speed above a graze (0.2)", "where": "arena.js passo()", "input": "relativeSpeed", "from": 0.2, "to": 5, "volume": [0.4, 1], "pitch": [0.85, 1.2], "pitchMode": "random", "noRepeat": true },
-    "stumble_wobble": { "moment": "Impulse above AJUSTE.recover: enters the stumble state", "where": "arena.js bater()", "pitch": [0.95, 1.06], "pitchMode": "random" },
-    "recover_pop": { "moment": "Stumble ends: frame of the upward recovery hop", "where": "arena.js passo()", "pitch": [1.0, 1.12], "pitchMode": "random" },
-    "grab_squeak": { "moment": "Hands attach to a ledge or another mascot; on release play with data.release = true (0.8x pitch)", "where": null, "status": "ready, waiting: the game has no grab action yet", "pitch": [0.95, 1.1], "pitchMode": "random", "releasePitch": 0.8 },
-    "collect_chime": { "moment": "Star overlap, frame it disappears", "where": "app.js marca()", "pitchMode": "combo", "comboSemitones": [0, 2, 4, 7, 9, 12], "comboWindowMs": 4000 },
-    "qualified_fanfare": { "moment": "Victory banner first frame (bannerPopIn)", "where": "app.js final()" },
-    "eliminated_honk": { "moment": "Defeat banner first frame", "where": "app.js final()" },
-    "ui_pop": { "moment": "Button press; each 3, 2, 1 and JÁ!", "where": "app.js", "pitch": [0.96, 1.06], "pitchMode": "random" }
+    "footstep_bean": {
+      "moment": "Foot plant: the run phase crosses a multiple of PI (body at its lowest point)",
+      "gate": "grounded, horizontalSpeed > 0.5, not stumbling",
+      "where": "arena.js passo()",
+      "input": "horizontalSpeed",
+      "from": 0.5,
+      "to": 4.6,
+      "volume": [
+        0.3,
+        1
+      ],
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "pitchMode": "random",
+      "noRepeat": true,
+      "ownOnly": true
+    },
+    "jump_boing": {
+      "moment": "Frame 0 of the jump impulse, same frame as the vertical stretch",
+      "where": "arena.js pular()",
+      "pitch": [
+        0.95,
+        1.08
+      ],
+      "pitchMode": "random",
+      "noRepeat": true,
+      "interrupts": [
+        "footstep_bean"
+      ]
+    },
+    "dive_whoosh": {
+      "moment": "Dive input while airborne, frame the upright spring locks",
+      "where": null,
+      "status": "ready, waiting: the game has no dive action yet",
+      "pitch": [
+        1.0,
+        1.1
+      ],
+      "pitchMode": "random"
+    },
+    "land_squish": {
+      "moment": "First physics tick with grounded false -> true, same tick as the landing squash",
+      "where": "arena.js passo()",
+      "input": "abs(verticalVelocity)",
+      "from": 2.5,
+      "to": 9,
+      "volume": [
+        0.3,
+        1
+      ],
+      "pitch": [
+        0.9,
+        1.15
+      ],
+      "pitchMode": "scaled",
+      "minInput": 2.5,
+      "noRepeat": true
+    },
+    "bumper_bounce": {
+      "moment": "Collision frame with the inflatable ring, start of the 45 ms hitstop",
+      "where": "arena.js passo()",
+      "input": "knockbackImpulse",
+      "from": 2,
+      "to": 6,
+      "pitch": [
+        0.95,
+        1.25
+      ],
+      "pitchMode": "scaled",
+      "noRepeat": true
+    },
+    "bean_bump": {
+      "moment": "Contact between two mascots with relative speed above a graze (0.2)",
+      "where": "arena.js passo()",
+      "input": "relativeSpeed",
+      "from": 0.2,
+      "to": 5,
+      "volume": [
+        0.4,
+        1
+      ],
+      "pitch": [
+        0.85,
+        1.2
+      ],
+      "pitchMode": "random",
+      "noRepeat": true
+    },
+    "stumble_wobble": {
+      "moment": "Impulse above AJUSTE.recover: enters the stumble state",
+      "where": "arena.js bater()",
+      "pitch": [
+        0.95,
+        1.06
+      ],
+      "pitchMode": "random"
+    },
+    "recover_pop": {
+      "moment": "Stumble ends: frame of the upward recovery hop",
+      "where": "arena.js passo()",
+      "pitch": [
+        1.0,
+        1.12
+      ],
+      "pitchMode": "random"
+    },
+    "grab_squeak": {
+      "moment": "Hands attach to a ledge or another mascot; on release play with data.release = true (0.8x pitch)",
+      "where": null,
+      "status": "ready, waiting: the game has no grab action yet",
+      "pitch": [
+        0.95,
+        1.1
+      ],
+      "pitchMode": "random",
+      "releasePitch": 0.8
+    },
+    "collect_chime": {
+      "moment": "Star overlap, frame it disappears",
+      "where": "app.js marca()",
+      "pitchMode": "combo",
+      "comboSemitones": [
+        0,
+        2,
+        4,
+        7,
+        9,
+        12
+      ],
+      "comboWindowMs": 4000
+    },
+    "qualified_fanfare": {
+      "moment": "Victory banner first frame (bannerPopIn)",
+      "where": "app.js final()"
+    },
+    "eliminated_honk": {
+      "moment": "Defeat banner first frame",
+      "where": "app.js final()"
+    },
+    "ui_pop": {
+      "moment": "Button press; each 3, 2, 1 and JÁ!",
+      "where": "app.js",
+      "pitch": [
+        0.96,
+        1.06
+      ],
+      "pitchMode": "random"
+    },
+    "hammer_squeak": {
+      "moment": "Hammer touches the mole, frame of the squash",
+      "where": "jogos/martelada.js",
+      "pitch": [
+        0.97,
+        1.04
+      ],
+      "pitchMode": "random",
+      "noRepeat": true
+    },
+    "paint_splat": {
+      "moment": "Paint balloon bursts, first frame of the blot; ink bomb",
+      "where": "jogos/tinta.js, jogos/martelada.js",
+      "pitch": [
+        0.94,
+        1.08
+      ],
+      "pitchMode": "random",
+      "noRepeat": true
+    }
   }
 }

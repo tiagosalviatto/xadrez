@@ -181,6 +181,35 @@
       ],
       "cooldownMs": 40,
       "durationMs": 90
+    },
+    "hammer_squeak": {
+      "files": [
+        "sfx/hammer_squeak_01.wav",
+        "sfx/hammer_squeak_02.wav",
+        "sfx/hammer_squeak_03.wav",
+        "sfx/hammer_squeak_04.wav"
+      ],
+      "volume": 0.85,
+      "pitch": [
+        0.97,
+        1.04
+      ],
+      "cooldownMs": 40,
+      "durationMs": 320
+    },
+    "paint_splat": {
+      "files": [
+        "sfx/paint_splat_01.wav",
+        "sfx/paint_splat_02.wav",
+        "sfx/paint_splat_03.wav"
+      ],
+      "volume": 0.8,
+      "pitch": [
+        0.94,
+        1.08
+      ],
+      "cooldownMs": 80,
+      "durationMs": 450
     }
   }
 }
