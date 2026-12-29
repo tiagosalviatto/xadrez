@@ -111,7 +111,7 @@ function comecar(m) {
   part = criarPartida({ m, eu, sala, rede: () => rede || { enviar() {} }, arena, som, vibra, faixa, tela: telaJogo, rosto, esc, robo: url.has('robo'), aoFim(p, seco) {
     if (part !== p) return; part = null; terminada = p.k; const q = a0.quadros.slice().sort((a, b) => a - b), at = p.atrasos.slice().sort((a, b) => a - b), pc = (l, k) => +(l[Math.floor(l.length * k)] ?? -1).toFixed(1);
     gravar('ultima', { em: new Date().toISOString(), jogo: p.g, jogadores: m.j.length, atrasoP50: pc(at, 0.5), atrasoP95: pc(at, 0.95), quadroP50: pc(q, 0.5), quadroP95: pc(q, 0.95), quedas: rede ? rede.quedas : 0 });
-    if (p.erro) toast('Esse jogo não abriu'); if (p.resultado && !seco) { ultimo = p.resultado; folha = 'resultado'; placar.registrar({ k: p.k, g: p.g, sala: codigo, v: VERSAO, j: ultimo.r.map(x => ({ i: x.i, n: x.n, w: x.w, p: x.p })) }, sala && sala.anfitriao); placar.esquecer(); if (sala && sala.estado) setTimeout(() => sala && placar.atualizar(sala.estado.s.map(c => c.i)).then(() => pintar()), 900); }
+    if (p.erro) toast('Esse jogo não abriu'); if (p.resultado && !seco) { ultimo = p.resultado; folha = 'resultado'; placar.registrar({ k: codigo + '-' + p.k, g: p.g, sala: codigo, v: VERSAO, j: ultimo.r.map(x => ({ i: x.i, n: x.n, w: x.w, p: x.p })) }, sala && sala.anfitriao); placar.esquecer(); if (sala && sala.estado) setTimeout(() => sala && placar.atualizar(sala.estado.s.map(c => c.i)).then(() => pintar()), 900); }
     tela = ''; if (!seco) pintar();
   } });
 }

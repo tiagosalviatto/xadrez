@@ -21,8 +21,8 @@ async function logo() {
 function bolota() {
   const G = new THREE.Group(), my = -0.135, mr = 0.205, mouth = (x, y) => Math.max(Math.hypot(x, (y - my) * 0.92) - mr, y - my - 0.7 * x * x);
   const skin = blend([[ell(0, -0.16, 0, 0.60, 0.56, 0.52), 0], [ell(0, -0.95, -0.05, 1.12, 0.62, 0.62), 0.42], [ell(-0.37, -0.22, 0.24, 0.21, 0.18, 0.19), 0.26], [ell(0.37, -0.22, 0.24, 0.21, 0.18, 0.19), 0.26], [ell(-0.36, 0.345, 0, 0.155, 0.155, 0.12), 0.09], [ell(0.36, 0.345, 0, 0.155, 0.155, 0.12), 0.09]]);
-  const f = (x, y, z) => { const d = skin(x, y, z); if (z < 0.1) return d; const c = Math.max(mouth(x, y) * 0.9 + 0.45 * Math.max(0, -d), 0.30 - z), k = 0.04, h = Math.max(k - Math.abs(d + c), 0) / k; return Math.max(d, -c) + h * h * k / 4; };
-  G.add(mesh(netMesh(f, [-1.4, -1.45, -0.6], [1.4, 0.62, 0.8], 0.0115), soft(0xff3f92, { c2: 0x6a0c3a, pat: `aa(-(max(length(vec2(vO.x,(vO.y-(${my}))*.92))-${mr},vO.y-(${my})-.7*vO.x*vO.x)+.022))*step(.1,vO.z)`, sheen: 0, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.24, sss: 0.30, rim: 0.10 })));
+  const f = (x, y, z) => { const d = skin(x, y, z); if (z < -0.05) return d; const c = Math.max(mouth(x, y) * 0.9 + 0.45 * Math.max(0, -d), 0.02 - z), k = 0.04, h = Math.max(k - Math.abs(d + c), 0) / k; return Math.max(d, -c) + h * h * k / 4; };
+  G.add(mesh(netMesh(f, [-1.4, -1.45, -0.6], [1.4, 0.62, 0.8], 0.0115), soft(0xff3f92, { c2: 0x6a0c3a, pat: `aa(-(max(length(vec2(vO.x,(vO.y-(${my}))*.92))-${mr},vO.y-(${my})-.7*vO.x*vO.x)+.022))*step(-.05,vO.z)`, sheen: 0, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.24, sss: 0.30, rim: 0.10 })));
   const at = (x, y) => { let z = 1; for (let i = 0; i < 80; i++) z -= skin(x, y, z) * 0.7; return [V(x, y, z), grad(skin, x, y, z)]; }, Sg = new THREE.SphereGeometry(1, 64, 48);
   const stick = (m, x, y, out, a, b, c, rz = 0) => { const [p, n] = at(x, y), o = mesh(Sg, m); o.position.copy(p).addScaledVector(n, out); o.lookAt(o.position.clone().add(n)); o.rotateZ(rz); o.scale.set(a, b, c); o.castShadow = false; G.add(o); };
   const ink = gloss(PAL.ink, { envMapIntensity: 0.3, specularIntensity: 0.4, clearcoat: 0.3 }), wh = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -37,16 +37,16 @@ function colchao(c = 0xfff04e, c2 = 0xffce1f) {
 const S = {
   icone() { const v = q.get('v') || 'ambos', z = +(q.get('z') || 1); if (v !== 'fundo') add(bolota()); if (v !== 'frente') add(colchao(...(q.get('cor') ? q.get('cor').split(',').map(Number) : []))); cam.fov = 2 * Math.atan(z / 6) * 180 / Math.PI; cam.position.set(0, 0.25, 6); cam.lookAt(0, 0.0, 0); cam.updateProjectionMatrix(); light = { size: 2.6, keyPos: [-6, 13, 8], env: 0.42 }; post = { tilt: 0, rad: 0.16, bloom: 0.12, ao: 0.75 }; },
   async capa() {
-    sky(scene, 0x4fc0ff, 0xffd3ec); const g = add(await logo()); g.scale.setScalar(1.0); g.position.set(0, 1.12, -0.35); g.rotation.x = -0.03;
+    sky(scene, 0x4fc0ff, 0xffd3ec); const g = add(await logo()); g.scale.setScalar(1.07); g.position.set(0, 1.13, -0.35); g.rotation.x = -0.03;
     const st = (r, h, y, c, o) => { const m = add(mesh(tube(new THREE.LineCurve3(V(0, y, 0), V(0, y + h, 0.0001)), (t) => r * Math.pow(1 - Math.pow(Math.abs(t * 2 - 1), 5), 0.2), 60, 120), soft(c, o))); m.position.z = -0.4; };
-    st(4.3, 0.7, -2.65, 0xffffff, { c2: PAL.pink, pat: 'aa(sin(atan(vO.x,vO.z)*20.))' }); st(3.8, 0.16, -2.02, 0xffd3e6);
+    st(4.3, 0.7, -2.50, 0xffffff, { c2: PAL.pink, pat: 'aa(sin(atan(vO.x,vO.z)*20.))' }); st(3.8, 0.16, -1.87, 0xffd3e6);
     const put = (w, o, x, y, z, ry, rz, s = 0.95) => { const m = add(mascot(w, o)); m.position.set(x, y, z); m.rotation.set(0, ry, rz); m.scale.multiplyScalar(s); };
-    put('onda', { arms: [[-0.82, 1.10, 0.1], [0.84, 0.55, 0.2]], mood: 'ri' }, -2.62, -1.90, 0.35, 0.28, 0.10, 0.9);
-    put('bolota', { arms: [[-0.66, 1.36, 0.16], [0.66, 1.36, 0.16]], legs: [[-0.34, 0.16, 0.12], [0.36, 0.2, -0.02]], mood: 'feliz', sq: 1.03 }, -0.88, -1.62, 0.75, 0.10, 0.07);
-    put('faisca', { arms: [[-0.80, 0.55, 0.2], [0.80, 1.16, 0.1]] }, 0.98, -1.88, 0.75, -0.10, -0.05);
-    put('broto', { arms: [[-0.80, 0.60, 0.25], [0.80, 1.0, 0.2]], sq: 0.94, mood: 'ri' }, 2.68, -1.88, 0.35, -0.28, -0.08, 0.92);
-    const cf = puff(0.10, 0.025, 0.07, 0.012, 3), cs = [PAL.pink, PAL.sun, PAL.sky, PAL.mint, PAL.violet, 0xffffff]; for (let i = 0; i < 110; i++) { const m = mesh(cf, soft(cs[i % 6]), (R() - 0.5) * 9, -1.6 + R() * 4.2, -2.6 + R() * 1.7); m.rotation.set(R() * 6, R() * 6, R() * 6); add(m); }
-    for (const [x, y, z, w] of [[-5.2, -2.3, -5, 6], [5.4, -2.0, -6, 7], [-6.5, 3.1, -14, 5], [6.8, 3.2, -15, 6]]) { const c = cloud(R, w); c.position.set(x, y, z); add(c); }
+    put('onda', { arms: [[-0.82, 1.10, 0.1], [0.84, 0.55, 0.2]], mood: 'ri' }, -2.66, -1.74, 0.35, 0.28, 0.10, 0.9);
+    put('bolota', { arms: [[-0.66, 1.36, 0.16], [0.66, 1.36, 0.16]], legs: [[-0.34, 0.16, 0.12], [0.36, 0.2, -0.02]], mood: 'feliz', sq: 1.03 }, -0.92, -1.44, 0.75, 0.10, 0.07);
+    put('faisca', { arms: [[-0.80, 0.55, 0.2], [0.80, 1.16, 0.1]] }, 0.92, -1.73, 0.75, -0.10, -0.05);
+    put('broto', { arms: [[-0.80, 0.60, 0.25], [0.80, 1.0, 0.2]], sq: 0.94, mood: 'ri' }, 2.72, -1.74, 0.35, -0.28, -0.08, 0.92);
+    const cf = puff(0.10, 0.025, 0.07, 0.012, 3), cs = [PAL.pink, PAL.sun, PAL.sky, PAL.mint, PAL.violet, 0xffffff]; for (let i = 0; i < 110; i++) { const m = mesh(cf, soft(cs[i % 6]), (R() - 0.5) * 9, -1.6 + R() * 4.2, -2.6 + R() * 1.7); m.rotation.set(R() * 6, R() * 6, R() * 6); m.castShadow = false; add(m); }
+    for (const [x, y, z, w] of [[-5.2, -2.3, -5, 6], [5.4, -2.0, -6, 7]]) { const c = cloud(R, w); c.position.set(x, y, z); add(c); }
     cam.fov = 18; const d = 2.02 / Math.tan(9 * Math.PI / 180); cam.position.set(0, 0.9, d); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); light = { size: 6, keyPos: [-6, 13, 11] }; post = { tilt: 0, rad: 0.3, bloom: 0.2 };
   },
   async logo() { const g = add(await logo()); cam.fov = 14; const d = (g.userData.total + 0.42) / 2 / Math.tan(7 * Math.PI / 180) / (W / H); cam.position.set(0, d * 0.10, d); cam.lookAt(0, -0.02, 0); cam.updateProjectionMatrix(); light = { size: 4, keyPos: [-5, 11, 12] }; post = { tilt: 0, rad: 0.12, bloom: 0.12, ao: 0.9 }; },
