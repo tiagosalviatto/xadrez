@@ -84,12 +84,12 @@ export async function criar(ctx) {
   }
 
   // ---------------------------------------------------------------- what the shot shows
-  function batida() { const f = Math.hypot(jog.t.x, jog.t.z) / 25000, a = Math.atan2(jog.t.z, jog.t.x); mira.a = a; golpe = 1; som('bean_bump', { v: 1 + f * 5 }); T.bater(0, Math.cos(a), Math.sin(a), 4 + f * 9); const b = povo[jog.t.j]; if (b) { b.empurra(Math.cos(a), Math.sin(a), 4 + f * 4); b.aperta(2); } }
+  function batida() { const f = Math.hypot(jog.t.x, jog.t.z) / 25000, a = Math.atan2(jog.t.z, jog.t.x); mira.a = a; golpe = 1; som('ball_clack', { v: 2 + f * 6 }); T.bater(0, Math.cos(a), Math.sin(a), 4 + f * 9); const b = povo[jog.t.j]; if (b) { b.empurra(Math.cos(a), Math.sin(a), 4 + f * 4); b.aperta(2); } }
   function evento(e, mudo) {
-    if (e.k === 'b') { if (mudo) return; T.bater(e.i, e.nx, e.nz, e.v); T.bater(e.j, e.nx, e.nz, e.v); if (e.v > 0.8) som('bean_bump', { v: e.v * 0.45 }); if (e.v > 9) vibra(8); }
+    if (e.k === 'b') { if (mudo) return; T.bater(e.i, e.nx, e.nz, e.v); T.bater(e.j, e.nx, e.nz, e.v); if (e.v > 0.8) som('ball_clack', { v: e.v }); if (e.v > 9) vibra(8); }
     else if (e.k === 't') { if (mudo) return; T.bater(e.i, e.nx, e.nz, e.v); T.dente(e.s, e.x, e.z, e.v); if (e.v > 1.5) som('bumper_bounce', { v: 1.5 + e.v * 0.4 }); }
     else {
-      const b = bolas[e.i], f = M.furos[e.f]; b.cai = { t: 0, x: e.x, z: e.z, f, v: Math.hypot(e.vx, e.vz) }; if (mudo) { b.on = e.i === 0; b.cai = null; } else { T.engole(e.f, b.cai.v); som('land_squish', { v: 8 }); }
+      const b = bolas[e.i], f = M.furos[e.f]; b.cai = { t: 0, x: e.x, z: e.z, f, v: Math.hypot(e.vx, e.vz) }; if (mudo) { b.on = e.i === 0; b.cai = null; } else { T.engole(e.f, b.cai.v); som('pocket_gulp'); }
       if (!e.i) { if (!mudo) { som('stumble_wobble', {}); const p = povo[jog.t.j]; if (p) { p.stun = 0.9; p.aperta(5); } if (jog.t.j === eus) vibra([30, 40, 30]); } return; }
       caiu.add(e.i); if (mudo) return; const k = dono[e.i]; som('collect_chime', { de: gente[k].i }); T.festim(f.x, 0.5, f.z, corDe(k), 14); if (k === eus) vibra(25); salta(povo[k], 6); if (jog && k !== jog.t.j) povo[jog.t.j].empurra(0, 1, 3); ctx.placar();
     }
@@ -158,7 +158,7 @@ export async function criar(ctx) {
       if (!d || typeof d !== 'object') return; const k = gente.findIndex(c => c.i === de); if (k < 0) return; if (d.t) vemTacada(d.t, de); if (d.e) vemEstado(d.e); if (d.h) salta(povo[k]);
       if (Array.isArray(d.a) && d.a.every(int) && d.a.length === 5 && !jog && d.a[0] === est.n && k === est.v && k !== eus) { mira.alvoA = d.a[1] / 1000; mira.alvoF = prende(d.a[2] / 100, 0, 1); if (est.m && Math.abs(d.a[3]) < M.X * 1000 && Math.abs(d.a[4]) < M.Z * 1000) { if (Math.hypot(d.a[3] - mira.x, d.a[4] - mira.z) > 5) bolas[0].y = Math.max(0.6, bolas[0].y); mira.x = d.a[3]; mira.z = d.a[4]; } }
     },
-    pontos, texto: (id) => (q === 3 ? String(pontos(id)) : pontos(id) + '/' + total(dono, gente.findIndex(c => c.i === id))), // three pills on one line have no room for "/4"
+    pontos, texto: (id) => pontos(id) + '/' + total(dono, gente.findIndex(c => c.i === id)),
     aoAcabar() { fechado = true; if (joga && (ctx.anfitriao() || minhaTacada === versao())) ctx.enviar(jog ? { t: jog.t } : { e: est }); ctx.placar(); },
     festa(ids) {
       foiFim = true; const zf = 2.5, L = povo.filter(b => ids.includes(gente[b.k].i)); L.forEach((b, i) => { const x = (i - (L.length - 1) / 2) * 1.7; voa(b, x, zf, 0, 3); b.voo.T = 0.75; bolas.forEach(o => { if (o.on && est.b[o.i]) { const dx = o.x - x, dz = o.z - zf, l = Math.hypot(dx, dz) || 1; if (l < 1.25) { const k = 1.25 / l; est.b[o.i] = [mil(prende(x + dx * k, -M.X + RB, M.X - RB)), mil(prende(zf + dz * k, -M.Z + RB, M.Z - RB))]; if (!o.i) { mira.x = est.b[0][0]; mira.z = est.b[0][1]; } } } }); });

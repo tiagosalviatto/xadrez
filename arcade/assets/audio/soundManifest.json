@@ -197,6 +197,34 @@
       "cooldownMs": 40,
       "durationMs": 320
     },
+    "ball_clack": {
+      "files": [
+        "sfx/ball_clack_01.wav",
+        "sfx/ball_clack_02.wav",
+        "sfx/ball_clack_03.wav",
+        "sfx/ball_clack_04.wav"
+      ],
+      "volume": 0.7,
+      "pitch": [
+        0.95,
+        1.08
+      ],
+      "cooldownMs": 25,
+      "durationMs": 120
+    },
+    "pocket_gulp": {
+      "files": [
+        "sfx/pocket_gulp_01.wav",
+        "sfx/pocket_gulp_02.wav"
+      ],
+      "volume": 0.85,
+      "pitch": [
+        0.96,
+        1.05
+      ],
+      "cooldownMs": 100,
+      "durationMs": 500
+    },
     "paint_splat": {
       "files": [
         "sfx/paint_splat_01.wav",

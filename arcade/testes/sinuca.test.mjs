@@ -1,5 +1,5 @@
 // node arcade/src/jogos/sinuca-teste.mjs : physics and rules of the pool game, thousands of shots, plus the length of whole matches.
-import { mesa, comeco, simular, regra, ideias, veloc, feitas, total, mil, RB, VMAX } from './sinuca-fisica.js';
+import { mesa, comeco, simular, regra, ideias, veloc, feitas, total, mil, RB, VMAX } from '../src/jogos/sinuca-fisica.js';
 const rng = (a) => () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 let falhas = 0; const ok = (c, t) => { console.log((c ? '  ok   ' : ' FALHA ') + t); if (!c) falhas++; };
 for (const q of [2, 3, 4]) {
