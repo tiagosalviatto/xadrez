@@ -6,7 +6,7 @@
 <script type="module">
 import { criarArena, NIVEIS } from './src/arena.js'; import { VERSAO } from './src/config.js';
 const $ = (i) => document.getElementById(i), espera = (ms) => new Promise(r => setTimeout(r, ms)), rapido = Number(new URLSearchParams(location.search).get('s')) || 7;
-$('b').disabled = true; const t0 = performance.now(), a = await criarArena($('arena')); $('b').disabled = false; a.modo('jogo', [0.04, 0.66]); ['bolota', 'faisca', 'onda', 'broto'].forEach((w, i) => { const b = a.por('d' + i, w, i); b.auto = true; }); const montar = Math.round(performance.now() - t0); let mede = false;
+$('b').disabled = true; const t0 = performance.now(), a = await criarArena($('arena'), { adapta: false }); $('b').disabled = false; a.modo('jogo', [0.04, 0.66]); ['bolota', 'faisca', 'onda', 'broto'].forEach((w, i) => { const b = a.por('d' + i, w, i); b.auto = true; }); const montar = Math.round(performance.now() - t0); let mede = false;
 setInterval(() => { for (const b of a.bolas.values()) { const q = Math.random() * 6.283; b.dx = Math.cos(q) * 0.8 - b.x * 0.15; b.dz = Math.sin(q) * 0.8 - b.z * 0.15; if (Math.random() < 0.4) a.pular(b.id); } }, 900);
 const LE = { leve: 'Leve', medio: 'Com sombra de contato e brilho', completo: 'Igual às imagens' }; let texto = '';
 document.addEventListener('visibilitychange', () => { if (document.hidden) mede = 'saiu'; });

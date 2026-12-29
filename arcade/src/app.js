@@ -11,7 +11,7 @@ const placar = criarPlacar({ ler, gravar, local: LOCAL });
 let nome = ler('nome') || '', sala = null, rede = null, codigo = null, tela = '', folha = null, part = null, wake = null, ultimo = null, terminada = '';
 
 // The interface never waits for the 3D: the stage loads after the first paint and joins in when ready.
-let arena = null; const cena = { nivel: ler('nivel') || 'leve', evento: (n, d) => { som(n, d); if (d.b && d.b.id === eu) { if (n === 'bumper_bounce' || n === 'bean_bump') vibra(18); if (n === 'stumble_wobble') vibra([30, 40, 30]); } } };
+let arena = null; const cena = { adapta: !url.has('robo'), nivel: ler('nivel') || 'leve', evento: (n, d) => { som(n, d); if (d.b && d.b.id === eu) { if (n === 'bumper_bounce' || n === 'bean_bump') vibra(18); if (n === 'stumble_wobble') vibra([30, 40, 30]); } } };
 setTimeout(async () => { try { let m; for (let i = 0; !m; i++) try { m = await import('./arena.js' + (i ? '?t=' + i : '')); } catch (e) { if (i > 4) throw e; await new Promise(k => setTimeout(k, 500 * 2 ** i)); } arena = await m.criarArena($('#arena'), cena); arena.dono(eu); tela = ''; pintar(); document.body.dataset.palco = 'pronto'; } catch (e) { console.error(e); toast('Este navegador não abriu o 3D'); } }, 60);
 const link = () => location.origin + location.pathname.replace(/index\.html$/, '') + '?room=' + codigo;
 let toastT; const toast = (t) => { $('#toast').textContent = t; $('#toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), 2400); };
@@ -97,7 +97,7 @@ function desenhaQr() { const c = $('#qr'); if (!c) return; const q = qrcode(0, '
 function faixa(t, sub = '', sol = true, ms = 0) { const f = $('#faixa'); f.innerHTML = t ? `<div class="t-banner ${sol ? 'sol' : ''}">${t}</div>${sub ? `<div class="t-sub">${sub}</div>` : ''}` : ''; const e = f.firstChild; if (ms) setTimeout(() => { if (f.firstChild === e) f.innerHTML = ''; }, ms); }
 const telaJogo = {
   get hud() { return $('#hud'); }, pt: new Map(),
-  montar(j, gente, joga) { folha = null; sobre('', ''); this.pt.clear(); this.info = j; this.gente = gente; this.joga = joga; this.inst = null; ui('jogo' + Math.random(), `<div id="hud"></div><div class="placar n${gente.length}">${gente.map(c => `<span class="t-hud" data-de="${c.k}"><img src="${rosto(c.w)}" alt="">${gente.length < 4 ? `<small>${c.i === eu ? 'Você' : esc(c.n)}</small>` : ''}<span class="pt">0</span></span>`).join('')}</div><span class="t-hud relogio" id="rel" hidden></span>`); },
+  montar(j, gente, joga) { folha = null; sobre('', ''); this.pt.clear(); this.info = j; this.gente = gente; this.joga = joga; this.inst = null; ui('jogo' + Math.random(), `<div id="hud"></div><div class="placar n${gente.length}">${gente.map(c => `<span class="t-hud" data-de="${c.k}"><img src="${rosto(c.w)}" alt="">${gente.length < 3 ? `<small>${c.i === eu ? 'Você' : esc(c.n)}</small>` : ''}<span class="pt">0</span></span>`).join('')}</div><span class="t-hud relogio" id="rel" hidden></span>`); },
   ponto(c, v) { const s = String(v); if (this.pt.get(c.i) === s) return; const e = document.querySelector(`.placar [data-de="${c.k}"] .pt`); if (!e) return; this.pt.set(c.i, s); e.textContent = s; e.classList.remove('pula'); void e.offsetWidth; e.classList.add('pula'); },
   relogio(ms) { const s = Math.ceil(ms / 1000), t = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), e = $('#rel'); if (e && e.textContent !== t) { e.textContent = t; e.classList.toggle('fim', s <= 5 && s > 0); } },
   instrucao(on, m) {
@@ -110,7 +110,7 @@ function comecar(m) {
   ultimo = null; const a0 = arena; a0.quadros.length = 0;
   part = criarPartida({ m, eu, sala, rede: () => rede || { enviar() {} }, arena, som, vibra, faixa, tela: telaJogo, rosto, esc, robo: url.has('robo'), aoFim(p, seco) {
     if (part !== p) return; part = null; terminada = p.k; const q = a0.quadros.slice().sort((a, b) => a - b), at = p.atrasos.slice().sort((a, b) => a - b), pc = (l, k) => +(l[Math.floor(l.length * k)] ?? -1).toFixed(1);
-    gravar('ultima', { em: new Date().toISOString(), jogo: p.g, jogadores: m.j.length, atrasoP50: pc(at, 0.5), atrasoP95: pc(at, 0.95), quadroP50: pc(q, 0.5), quadroP95: pc(q, 0.95), quedas: rede ? rede.quedas : 0 });
+    gravar('ultima', { em: new Date().toISOString(), jogo: p.g, jogadores: m.j.length, atrasoP50: pc(at, 0.5), atrasoP95: pc(at, 0.95), quadroP50: pc(q, 0.5), quadroP95: pc(q, 0.95), quedas: rede ? rede.quedas : 0, dpr: +a0.dpr.toFixed(2) });
     if (p.erro) toast('Esse jogo não abriu'); if (p.resultado && !seco) { ultimo = p.resultado; folha = 'resultado'; placar.registrar({ k: codigo + '-' + p.k, g: p.g, sala: codigo, v: VERSAO, j: ultimo.r.map(x => ({ i: x.i, n: x.n, w: x.w, p: x.p })) }, sala && sala.anfitriao); placar.esquecer(); if (sala && sala.estado) setTimeout(() => sala && placar.atualizar(sala.estado.s.map(c => c.i)).then(() => pintar()), 900); }
     tela = ''; if (!seco) pintar();
   } });

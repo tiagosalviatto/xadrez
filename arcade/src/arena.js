@@ -9,7 +9,7 @@ export const PALCO = { 1: { raio: 3.2, larg: 6.1 }, 2: { raio: 3.2, larg: 6.1 },
 const VAGAS = { 1: [[0, 0.7]], 2: [[-1.0, 0.6], [1.0, 0.6]], 3: [[0, 0.95], [-1.75, 0], [1.75, 0]], 4: [[-0.95, 0.75], [0.95, 0.75], [-2.55, -0.35], [2.55, -0.35]] }; // lobby spots by group size
 export const NIVEIS = { leve: null, medio: { ao: 8, rep: 2, foco: 1, msaa: 4 }, completo: { ao: 24, rep: 7, foco: 48, msaa: 4 } };
 
-export async function criarArena(cv, { nivel = 'leve', evento = () => {} } = {}) {
+export async function criarArena(cv, { nivel = 'leve', evento = () => {}, adapta = true } = {}) {
   const pasta = new URL('../assets/malhas/', import.meta.url), [mNuvem, ...mB] = await Promise.all(['nuvem', ...Object.keys(WHO)].map(n => lerMalha(new URL(n + '.bin', pasta)))), malhas = Object.fromEntries(Object.keys(WHO).map((w, i) => [w, mB[i]]));
   const P = AJUSTE, R = rng(5), r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
   r.shadowMap.enabled = true; let raio = RAIO, turma = 4; const piso = new THREE.Group(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 0.5, 400);
@@ -86,9 +86,9 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {} } = {})
   }
 
   // ---- drawing
-  let W = 0, H = 0, vivo = true, pausa = false, acc = 0, ult = 0, pos = null, niv = nivel, area = [0, 1], extra = null, jogoAtual = null, quadroFixo = null; const quadros = [];
+  let W = 0, H = 0, vivo = true, pausa = false, acc = 0, ult = 0, pos = null, niv = nivel, area = [0, 1], extra = null, jogoAtual = null, quadroFixo = null, tetoDpr = 2, lentos = 0, vistos = 0; const quadros = [];
   function ajusta() {
-    W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return; const dpr = Math.min(2, devicePixelRatio || 1); r.setPixelRatio(dpr); r.setSize(W, H, false); if (pos) { pos.solta(); pos = null; }
+    W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return; const dpr = Math.min(tetoDpr, devicePixelRatio || 1); r.setPixelRatio(dpr); r.setSize(W, H, false); if (pos) { pos.solta(); pos = null; }
     r.toneMapping = NIVEIS[niv] ? THREE.NoToneMapping : THREE.NeutralToneMapping; if (NIVEIS[niv]) pos = new Post(r, Math.round(W * dpr), Math.round(H * dpr), NIVEIS[niv]);
     cam.aspect = W / H; if (quadroFixo) return enquadrar(); const el = modo === 'sala' ? 0.3 : 0.98, larg = modo === 'sala' ? PALCO[turma].larg : raio * 2 + 2.2, t = Math.tan(14 * Math.PI / 180), d = Math.max(modo === 'sala' ? 11 : 17, larg / 2 / t / cam.aspect); cam.position.set(0, Math.sin(el) * d + 0.8, Math.cos(el) * d); cam.lookAt(0, modo === 'sala' ? 0.9 : 0.2, 0); cam.updateProjectionMatrix();
     cam.projectionMatrix.elements[9] = (area[0] + area[1]) - 1; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); // area = visible band (fractions from the top)
@@ -119,7 +119,9 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {} } = {})
   const ro = new ResizeObserver(ajusta); ro.observe(cv);
   function quadro(t) {
     if (!vivo) return; requestAnimationFrame(quadro); if (pausa || document.hidden || !W) { ult = t; return; }
-    const bruto = t - ult, dt = Math.min(0.1, bruto / 1000 || 0); ult = t; if (bruto > 0 && bruto < 1000) { quadros.push(bruto); if (quadros.length > 1200) quadros.shift(); } acc += dt; while (acc > 1 / 120) { if (jogoAtual) for (const b of jogoAtual.masc) { b.ovx ??= b.vx; b.ovz ??= b.vz; molas(b, 1 / 120, b.ovx, b.ovz); b.ovx = b.vx; b.ovz = b.vz; } else passo(1 / 120); acc -= 1 / 120; } if (extra) extra(t, dt); if (jogoAtual) for (const b of jogoAtual.masc) posar(b);
+    const bruto = t - ult, dt = Math.min(0.1, bruto / 1000 || 0); ult = t; if (bruto > 0 && bruto < 1000) { quadros.push(bruto); if (quadros.length > 1200) quadros.shift(); }
+    // Slow phone: every 90 frames, if a third took over 22 ms, draw fewer pixels (2 -> 1.6 -> 1.3 -> 1).
+    if (adapta && bruto > 0 && bruto < 250) { vistos++; if (bruto > 22) lentos++; if (vistos >= 90) { if (lentos > 30 && Math.min(tetoDpr, devicePixelRatio || 1) > 1) { tetoDpr = Math.max(1, Math.min(tetoDpr, devicePixelRatio || 1) * 0.8); ajusta(); } vistos = lentos = 0; } } acc += dt; while (acc > 1 / 120) { if (jogoAtual) for (const b of jogoAtual.masc) { b.ovx ??= b.vx; b.ovz ??= b.vz; molas(b, 1 / 120, b.ovx, b.ovz); b.ovx = b.vx; b.ovz = b.vz; } else passo(1 / 120); acc -= 1 / 120; } if (extra) extra(t, dt); if (jogoAtual) for (const b of jogoAtual.masc) posar(b);
     for (const b of bolas.values()) posar(b);
     if (pos) pos.render(scene, cam, { tilt: niv === 'completo' ? 0.6 : 0, rad: 0.45 }); else { r.setRenderTarget(null); r.render(scene, cam); }
   }
@@ -127,7 +129,7 @@ export async function criarArena(cv, { nivel = 'leve', evento = () => {} } = {})
   for (const w of Object.keys(WHO)) { const c = corpo(w); scene.add(c.g, c.blob); } ajusta(); cv.style.opacity = 0; await r.compileAsync(scene, cam); for (const w of Object.keys(WHO)) scene.remove(prontos[w].g, prontos[w].blob);
   cv.style.opacity = 1; requestAnimationFrame(quadro); const v3 = V(0, 0, 0);
   return {
-    turma(n) { n = Math.min(4, Math.max(1, n)); if (n === turma) return; turma = n; raio = PALCO[n].raio; const e = (raio + 0.95) / (RAIO + 0.95); piso.scale.set(e, 1, e); ajusta(); }, get raio() { return raio; },
+    turma(n) { n = Math.min(4, Math.max(1, n)); if (n === turma) return; turma = n; raio = PALCO[n].raio; const e = (raio + 0.95) / (RAIO + 0.95); piso.scale.set(e, 1, e); ajusta(); }, get raio() { return raio; }, get dpr() { return Math.min(tetoDpr, devicePixelRatio || 1); },
     palcoDeJogo, THREE, cena: scene, por, tirar, bolas, quadros, ajusta, pular: (id) => { const b = bolas.get(id); if (b) pular(b); },
     ids: () => [...bolas.keys()], modo(m, faixa = [0, 1]) { modo = m; area = faixa; for (const b of bolas.values()) { b.alvo = null; b.dx = b.dz = 0; } ajusta(); }, dono(id) { meu = id; }, pausar(p) { pausa = p; }, cadaQuadro(f) { extra = f; },
     nivel(n) { niv = n; ajusta(); }, get nivelAtual() { return niv; }, tela(b, alto = 2.35) { v3.set(b.x, b.y + alto * b.s, b.z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; },
