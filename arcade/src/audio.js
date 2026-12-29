@@ -13,7 +13,7 @@ export function criarAudio({ eu, ligado = true }) {
   let mot = null; function motor({ v = 0, forca = 1 }) {
     if (!ctx || !man || ctx.state !== 'running') return; const s = man.motor, b = buf.get(s.files[0]), t = ctx.currentTime; if (!(b instanceof AudioBuffer)) return;
     if (!mot) { const f = ctx.createBufferSource(), g = ctx.createGain(); f.buffer = b; f.loop = true; g.gain.value = 0; f.connect(g); g.connect(saida); f.start(); mot = { f, g, em: 0, ver: setInterval(() => { if (performance.now() - mot.em > 180) { const m = mot; mot = null; clearInterval(m.ver); m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.06); setTimeout(() => { m.f.stop(); m.g.disconnect(); }, 500); } }, 120) }; }
-    mot.em = performance.now(); v = Math.max(0, Math.min(1.2, v)); mot.f.playbackRate.setTargetAtTime(0.8 + 1.5 * v, t, 0.08); mot.g.gain.setTargetAtTime(s.volume * (0.55 + 0.3 * v + 0.15 * forca), t, 0.06); contagem.motor = 1;
+    mot.em = performance.now(); v = Math.max(0, Math.min(1.2, v)); mot.f.playbackRate.setTargetAtTime(1 + 2.2 * v, t, 0.08); mot.g.gain.setTargetAtTime(s.volume * (0.55 + 0.3 * v + 0.15 * forca), t, 0.06); contagem.motor = 1;
   }
   function tocar(nome, d = {}) {
     if (nome === 'motor') return motor(d);

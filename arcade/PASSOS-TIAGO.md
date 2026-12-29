@@ -1,6 +1,6 @@
-# Passos do Tiago (versão 0.4)
+# Passos do Tiago (versão 0.5)
 
-Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início mostra **v0.4**; se mostrar outra, feche e abra de novo, **nos dois celulares**). O app do Android não precisa ser reinstalado.
+Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início mostra **v0.5**; se mostrar outra, feche e abra de novo, **nos dois celulares**). O app do Android não precisa ser reinstalado.
 
 ## 1. iPhone em tela cheia (uma vez por iPhone, 1 min)
 
@@ -30,6 +30,6 @@ Toque no seu personagem: pula. Toque no ar: cambalhota. Arraste: pega na mão; s
 
 ## 4. Decisões suas
 
-- **Sons.** São todos do plinkfx, mas ele também gera os sons por código, não são gravações. Se algum soar artificial, me diga qual.
+- **Sons.** Agora são todos gravações reais ([lista e autores](assets/audio/CREDITOS.md)). Diga qual cansa, está alto ou não combina. Escute com atenção o motor da corrida, a flecha e o martelo.
 - **Nome.** "Inflados" continua provisório.
 - **Medir.** Toque na versão, no rodapé → **Começar** → **Copiar resultado**, no Poco e no iPhone.

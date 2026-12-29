@@ -1,0 +1,11 @@
+// node arcade/testes/decodifica.mjs <in dir with .mp3> <out dir>   mp3 -> mono 44.1 kHz float32 (.f32), using Chrome as the decoder (no ffmpeg here).
+import { spawn } from 'node:child_process'; import { readFileSync, writeFileSync, readdirSync, mkdirSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+const [de, para] = process.argv.slice(2), port = 9300 + Math.floor(Math.random() * 600), W = (ms) => new Promise(r => setTimeout(r, ms)); mkdirSync(para, { recursive: true });
+const ch = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'dec-')), '--no-first-run', '--disable-extensions', 'about:blank'], { stdio: 'ignore' }); setTimeout(() => { ch.kill(); process.exit(1); }, 90000);
+let l; for (let i = 0; i < 80 && !l; i++) { await W(250); try { l = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page'); } catch { /* starting */ } }
+const ws = new WebSocket(l.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const P = {}; ws.onmessage = (e) => { const m = JSON.parse(e.data); P[m.id]?.(m.result); }; const ev = (expression) => new Promise(r => { P[++id] = r; ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
+for (const f of readdirSync(de).filter(f => f.endsWith('.mp3'))) {
+  const r = await ev(`(async()=>{const b=Uint8Array.from(atob('${readFileSync(join(de, f)).toString('base64')}'),c=>c.charCodeAt(0)).buffer,a=await new OfflineAudioContext(1,1,44100).decodeAudioData(b),n=a.length,o=new Float32Array(n);for(let c=0;c<a.numberOfChannels;c++){const d=a.getChannelData(c);for(let i=0;i<n;i++)o[i]+=d[i]/a.numberOfChannels}const u=new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)})()`);
+  if (!r.result?.value) { console.log('FALHA', f, r.exceptionDetails?.exception?.description); continue; } writeFileSync(join(para, f.replace('.mp3', '.f32')), Buffer.from(r.result.value, 'base64'));
+}
+ch.kill(); process.exit(0);

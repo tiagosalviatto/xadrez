@@ -30,6 +30,6 @@ Página estática, sem build: `/arcade/`. Usa `../vendor` e o mesmo Supabase do 
 ## Gerados
 
 - `node arcade/testes/assar.mjs`: malhas dos mascotes (`assets/malhas`)
-- `node arcade/testes/sons.mjs <pasta com node_modules/plinkfx>`: sons e `soundManifest.json`, do catálogo plinkfx 0.3.0 (CC0). Para trocar um som, mude o nome na tabela `C`
+- Sons: gravações CC0 do Freesound (`assets/audio/CREDITOS.md`). `baixa-gravacoes.mjs` baixa, `decodifica.mjs` abre e `gravacoes.py` corta e iguala o volume
 
 Fontes: Titan One, Lilita One, Fredoka e Nunito, todas SIL OFL 1.1 (textos em `assets/fonts`). Parâmetros de teste na URL: `?hz=` (envios por segundo) e `?eu=2` (segunda pessoa no mesmo navegador).
