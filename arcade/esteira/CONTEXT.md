@@ -23,6 +23,6 @@
 | 1 | Batalha naval | `naval` | no ar (0.7) |
 | 2 | Piões (Spin War) | `piao` | no ar (0.8) |
 | 3 | Basquete | `basquete` | no ar (0.9) |
-| 4 | Vôlei de praia | `volei` | 02 |
-| 5 | Futebol de botão | `botao` | 01 pronto |
+| 4 | Vôlei de praia | `volei` | no ar (1.0) |
+| 5 | Futebol de botão | `botao` | 02 |
 | 6 | Capotagem (Crash It) | `capota` | 01 pronto |

@@ -29,3 +29,6 @@
 - Bom ganha de mediano uns 75 a 80%, não 97%. O lance do recém-recarregado não pode apagar o que ele já tinha (`testes/recarrega.mjs`).
 - Cena com 4 pessoas: até 250 mil triângulos e 60 chamadas de desenho. A capa mostra a ação de perto, sem céu vazio.
 - `restaurar` e `receber` limitam tamanho, número e tempo do que chega.
+- Guiar e golpear no mesmo dedo: o golpe é o traço rápido que termina com o dedo saindo, vale de qualquer distância, fica guardado e aparece na tela. Traço sem soltar é direção.
+- Com 4, meça a espera de cada pessoa entre dois toques: mais de 10 s é raro, mais de 15 s é defeito.
+- Movimento que decide lance anda em passo fixo, com a hora do toque: senão o celular lento ganha.

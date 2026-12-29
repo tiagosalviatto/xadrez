@@ -13,3 +13,7 @@
 | Basquete | rede de cesta: "chuá" seco, meio segundo | `suction_thwop` + `collect_chime` |
 | Basquete | bola no aro inflável (toim curto e oco) | `bumper_bounce` |
 | Basquete | bola pegando fogo (fuuush curto) | `turbo_boost` |
+| Vôlei | tapa em bola de praia (tum oco e leve) | `bumper_bounce` |
+| Vôlei | cortada (tapa forte com ar) | `bean_bump` + `throw_toss` |
+| Vôlei | bola ou barriga caindo na areia (fuf seco) | `land_squish` |
+| Vôlei | ondas mansas, em laço, bem baixo | nada |
