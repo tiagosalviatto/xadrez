@@ -1,12 +1,13 @@
-# Passos do Tiago (versão 0.7)
+# Passos do Tiago (versão 0.8)
 
-Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início mostra **v0.7**; se mostrar outra, feche e abra de novo, **nos dois celulares**). O app do Android não precisa ser reinstalado.
+Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início mostra **v0.8**; se mostrar outra, feche e abra de novo, **nos dois celulares**). O app do Android não precisa ser reinstalado.
 
 ## Jogos novos
 
 | Jogo | Entrou na | O que me dizer |
 |---|---|---|
 | Batalha naval | 0.7 | a partida tem o tamanho certo? Com 3 ou 4, dá para ler o radar? A mira que sai ao soltar o dedo é boa? |
+| Piões | 0.8 | a batida parece forte e na hora? O pião obedece ao dedo? |
 
 ## 1. iPhone em tela cheia (uma vez por iPhone, 1 min)
 

@@ -21,8 +21,8 @@
 | # | Jogo | id | Etapa |
 |---|---|---|---|
 | 1 | Batalha naval | `naval` | no ar (0.7) |
-| 2 | Piões (Spin War) | `piao` | 02 |
-| 3 | Basquete | `basquete` | 01 pronto |
+| 2 | Piões (Spin War) | `piao` | no ar (0.8) |
+| 3 | Basquete | `basquete` | 02 |
 | 4 | Vôlei de praia | `volei` | 01 pronto |
 | 5 | Futebol de botão | `botao` | 01 pronto |
 | 6 | Capotagem (Crash It) | `capota` | 01 pronto |

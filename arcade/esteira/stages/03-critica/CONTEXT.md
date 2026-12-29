@@ -7,6 +7,7 @@ O crítico é novo: não lê o relato da construção.
 |---|---|---|
 | Plano | `../01-conceito/output/<jogo>.md` | a promessa |
 | Regras da casa | `../../_config/*.md` | a régua |
+| Regras do crítico | `references/regras-do-critico.md` | limites e o que atacar |
 | Código | `../../../src/jogos/<jogo>*.js` | o que existe |
 
 ## Processo

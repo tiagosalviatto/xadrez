@@ -1,0 +1,28 @@
+# Regras do construtor
+
+## Limites
+- Mexa só em: `src/jogos/<jogo>*.js`, `testes/<jogo>*.mjs`, `img/jogos/<jogo>.jpg`, a sua linha em `src/catalogo.js` e no mapa `quer` de `testes/jogo.mjs`, `_config/sons-desejados.md`, o seu relato.
+- Defeito em código comum: relate. Conserto mínimo e necessário pode, se relatar.
+- Sem commit, push ou stash: outra pessoa pode estar publicando desta mesma pasta.
+- Nada de baixar, instalar, sintetizar som ou falar com serviço de fora.
+- Código comentado em inglês, curto; linhas legíveis. Tela em português, mínima.
+
+## Este PC
+- Windows com Git Bash. O node demora 1 a 2 s para abrir: junte checagens. Comando longo vai para segundo plano ou em partes de menos de 2 min.
+- No máximo 2 baterias de Chrome ao mesmo tempo. Com mais, falha o "som da contagem": é sobrecarga, repita sozinho. Feche só o que você abriu.
+- Uso nos cabeçalhos de `testes/jogo.mjs` e `testes/treino.mjs`. Toque de verdade por CDP: veja `testes/piao-dedo.mjs`.
+
+## O que os outros jogos ensinaram
+- Meça primeiro, enfeite depois: regra e números passam no node antes da arte.
+- Simule gente, não só robô: 2 a 6 s para pensar em jogo de turno, 250 ms de reação em jogo ao vivo. O relógio quase nunca pode decidir (menos de 5%).
+- Tática chata (parado, girando, só no gás) precisa perder. Teste cada uma.
+- O dedo mira ao encostar e age ao soltar, quando a escolha é precisa. Alvo de 48 px em 393 de largura e 46 em 360.
+- "É a minha vez?" se responde em meio segundo, sem ler. Cor de jogador só quando é dele.
+- Use a tela: o campo ocupa a largura, as peças são grandes, o vazio é erro.
+- Nada que apareceu pode voltar atrás: enfeite a espera (balançar, rolar) até o fato ser confirmado.
+- O "Já!" cobre o centro por 0,7 s: nada decisivo antes de 0,9 s.
+- Eliminado precisa de algo para fazer ou volta em segundos.
+- Quem abandonou não pode ganhar. Celular a 20 quadros não pode ter vantagem.
+- No fim, deixe ver o último lance por 1,5 s antes de `ctx.acabar()`.
+- Robô: `h` 1 ganha de 0,45 uns 70%; 0,45 ganha de 0 uns 70%.
+- `restaurar` e `receber` limitam tamanho, número e tempo do que chega.

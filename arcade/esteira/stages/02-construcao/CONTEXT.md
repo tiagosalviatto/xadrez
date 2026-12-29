@@ -6,6 +6,7 @@
 | Plano | `../01-conceito/output/<jogo>.md` | o que construir |
 | Regras da casa | `../../_config/*.md` | como tem que parecer e responder |
 | Contrato técnico | `../../../src/jogos/CONTRATO.md` | a interface |
+| Regras do construtor | `references/regras-do-construtor.md` | limites, este PC, lições |
 | Exemplo da mesma receita | coluna Exemplo de `_config/rede.md` | código que já passou |
 
 ## Processo

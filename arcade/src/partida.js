@@ -50,7 +50,7 @@ export function criarPartida({ m, eu, sala, rede, arena, som, vibra, faixa, tela
     receber(ev, x, de) {
       if (morta || x.k !== m.k) return; if (ev === 'placar') { if (sala.estado && de === sala.estado.h && x.p && typeof x.p === 'object') { oficial = x.p; if (!acabou) terminar(); } return; }
       if (ev === 'pede') { const outro = sala.estado && de === sala.estado.h && (sala.estado.s.find(c => c.on && c.i !== de && m.j.includes(c.i)) || {}).i === eu; if ((sala.anfitriao || outro) && jogo && jogo.resumo) rede().enviar('resumo', { k: m.k, c: Math.round(sala.relogio), to: de, d: jogo.resumo() }); return; }
-      if (ev === 'resumo') { if (x.to === eu && jogo && jogo.restaurar) { falta = false; try { jogo.restaurar(x.d, sala.relogio - x.c); } catch (e) { console.error(e); } ctx.placar(); } return; }
+      if (ev === 'resumo') { if (x.to === eu && falta && x.d && Number.isFinite(x.c) && jogo && jogo.restaurar) { falta = false; try { jogo.restaurar(x.d, sala.relogio - x.c); } catch (e) { console.error(e); } ctx.placar(); } return; }
       if (de === eu || !m.j.includes(de) || !Number.isFinite(x.c)) return; const a = Math.max(0, sala.relogio - x.c); atrasos.push(a); if (atrasos.length > 900) atrasos.shift(); if (!jogo) { if (fila.length < 200) fila.push([de, x]); return; } try { jogo.receber(de, x.d, a); } catch (e) { console.error(e); } // a broken message never stops the match
     },
     fim(seco) { if (morta) return; morta = true; limpar.forEach(f => f()); arena.cadaQuadro(null); try { jogo && jogo.fim(); } catch (e) { console.error(e); } faixa(''); tela.instrucao(false); if (!seco) sala.encerrar(m.k); aoFim(P, seco); },

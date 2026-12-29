@@ -6,3 +6,7 @@
 | Batalha naval | bomba caindo na água (tchibum com respingo) | `paint_splat` |
 | Batalha naval | barco afundando (bolhas, glub glub) | `pocket_gulp` |
 | Batalha naval | assobio da bomba caindo, 1 s, bem baixo | nada |
+| Piões | zumbido de pião girando, em laço, que sobe com a velocidade | nada |
+| Piões | dois piões de plástico batendo (toc seco com chiado curto) | `bean_bump` + `bumper_bounce` + `ball_clack` |
+| Piões | bacia inflável murchando (ar saindo, 1 s) | `stumble_wobble` + `dive_whoosh` |
+| Piões | queda na nuvem (plof fofo) | `pocket_gulp` + `land_squish` |
