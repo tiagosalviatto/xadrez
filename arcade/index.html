@@ -5,10 +5,10 @@
 <script>/* iPhone, invited: without a manifest the home screen icon keeps this address, so it opens inside this room */
 if(!(/iPhone|iPod/.test(navigator.userAgent)&&/[?&]room=/.test(location.search)))document.write('<link rel="manifest" href="manifest.webmanifest">')</script><link rel="apple-touch-icon" href="img/marca/icone-180.png"><link rel="icon" href="img/marca/icone-192.png">
 <meta name="description" content="Mini games para 2 a 4 celulares"><meta property="og:title" content="Inflados"><meta property="og:description" content="Bora jogar?"><meta property="og:image" content="https://tiagosalviatto.github.io/xadrez/arcade/img/marca/capa.jpg"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="tema.css?v=11"><link rel="stylesheet" href="app.css?v=11">
+<link rel="stylesheet" href="tema.css?v=12"><link rel="stylesheet" href="app.css?v=12">
 <script type="importmap">{"imports":{"three":"../vendor/three-r185/three.module.min.js","three/addons/":"../vendor/three-r185/addons/"}}</script>
 </head><body data-tela="inicio">
 <canvas id="arena"></canvas><div id="nomes"></div><div id="ui" aria-live="polite"></div><div id="folha"></div><div id="faixa"></div><div id="toast" class="t-sub"></div>
 <script>/* the code did not arrive (weak network): reload by itself, at most 3 times */
 (function(){var k='arcade-tentou';function de(){try{var n=+sessionStorage.getItem(k)||0;if(window.__arcade||n>2)return;sessionStorage.setItem(k,n+1)}catch(e){return}location.reload()}addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')setTimeout(de,1500)},true);setTimeout(de,12000)})()</script>
-<script src="../vendor/qrcode.js"></script><script type="module" src="src/app.js?v=11"></script></body></html>
+<script src="../vendor/qrcode.js"></script><script type="module" src="src/app.js?v=12"></script></body></html>

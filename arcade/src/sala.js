@@ -12,7 +12,7 @@
 //   t term · r revision · h host id · s seats [{i id, n name, w mascot, p page nonce, on}]
 //   p proposal {k key, g game, b by, s accepted ids, x refused ids, f start deadline | null, e expiry} | null
 //   m match {k key, g game, j player ids, t0 start, d duration, ok ids that tapped "pronto"} | null
-export const PROTO = 7, LUGARES = 4;
+export const PROTO = 8, LUGARES = 4;
 export const MASCOTES = ['bolota', 'faisca', 'onda', 'broto'];
 export const TEMPO = {
   BATIDA: 4000,        // host state / player presence while nothing happens

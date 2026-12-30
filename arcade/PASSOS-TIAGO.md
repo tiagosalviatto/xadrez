@@ -1,12 +1,12 @@
-# Passos do Tiago (versão 1.1)
+# Passos do Tiago (versão 1.2)
 
-Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início mostra **v1.1**; se mostrar outra, feche e abra de novo, **nos dois celulares**). O app do Android não precisa ser reinstalado.
+Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início mostra **v1.2**; se mostrar outra, feche e abra de novo, **nos dois celulares**). O app do Android não precisa ser reinstalado.
 
 ## Jogos novos
 
 | Jogo | Entrou na | O que me dizer |
 |---|---|---|
-| Batalha naval | 0.7 | a partida tem o tamanho certo? Com 3 ou 4, dá para ler o radar? A mira que sai ao soltar o dedo é boa? |
+| Batalha naval | 0.7, mudou na 1.2 | com 3 e 4, cada ataque tem um alvo e cada acerto vale 1 ponto. Dá para ver quem ataca quem? A espera pela sua vez incomoda? |
 | Piões | 0.8, mudou na 1.1 | sem o anel, a seta basta? Com 3 ou 4, alguém ainda some da tigela? |
 | Basquete | 0.9, mudou na 1.1 | agora é corrida até 50: cesta vale 1, em chamas 2. Ficou mais disputado? A cesta está fácil ou difícil? |
 | Vôlei de praia | 1.0 | o deslize manda a bola para onde você mirou? Com 4, você espera demais pela bola? O mergulho é justo? |
