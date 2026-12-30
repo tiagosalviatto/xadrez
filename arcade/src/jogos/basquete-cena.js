@@ -34,7 +34,7 @@ export async function criarCena({ palco, gente, som, vibra, eu }) {
     const esc = k ? tam * 0.98 : 1; return { k, c, b, x, z, h, tam, esc, vy: 0, mao: V(x, h + ORELHA[c.w] * tam + R.BOLA * (k ? tam * 0.98 : 1) * 0.92 + 0.04, z), cor: new THREE.Color(WHO[c.w].c).lerp(new THREE.Color(0xffffff), k ? 0.28 : 0), ult: -1e9, seq: 0, calor: 0, oy: 0, voy: 0, ox: 0, dx: 0, vox: 0, festa: false, giro: rnd() * 6 };
   });
   const rostos = T.map(p => p.b.g.children.filter(o => !o.castShadow)), cara = (p, v) => { for (const o of rostos[p.k]) o.visible = v; }; for (const p of T) cara(p, false); // seen from behind: no faces to draw until the party
-  const voando = []; let tempo = 0, treme = 0, dobro = 0, pisca = 0, agacha = false; const c0 = [0, R.ARO_Y], c1 = [0, R.ARO_Y, 0], vel = [0, 0], ace = [0, 0];
+  const voando = []; let tempo = 0, treme = 0, dobro = 0, pisca = 0; const c0 = [0, R.ARO_Y], c1 = [0, R.ARO_Y], vel = [0, 0], ace = [0, 0];
   // ---- springs of the hoop: dip (x), roll (z); of the board; of each row of the net
   const mola = (k, d) => ({ p: 0, v: 0, passo(h, alvo = 0) { this.v += ((alvo - this.p) * k - d * this.v) * h; this.p += this.v * h; } }), mAx = mola(420, 9), mAz = mola(420, 9), mTx = mola(260, 8), mTz = mola(120, 6), mMx = mola(40, 3.2);
   const filas = Array.from({ length: P.FILAS + 1 }, () => ({ x: 0, y: 0, z: 0, s: 1, vx: 0, vy: 0, vz: 0, vs: 0 }));
@@ -58,8 +58,8 @@ export async function criarCena({ palco, gente, som, vibra, eu }) {
   /** A throw leaves. e = {i, v flight, quente}, f = room time now. Late news of the others starts at the hand and catches up before the hoop. */
   function lanca(k, e, f) {
     const p = T[k], v = e.v, tarde = f - v.t0, contato = v.ev[0] ? v.ev[0][0] : v.fim; if (tarde > v.fim + 200) return;
-    voando.push({ k, e, v, arde: e.quente || e.extra > 0, lag: Math.max(0, tarde), contato, prox: 0, vira: rnd() * 6, ax: V(-1, (rnd() - 0.5) * 0.5, 0).normalize(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, rnd() * 0.5 - 0.25, 0.15)), x: 0, y: 0, z: 0, brasa: 0, some: false }); if (voando.length > MAXB - q) voando.shift();
-    p.ult = f - Math.min(tarde, 120); if (p.b.y <= p.b.chao + 0.01) { p.vy = k ? 3 : 3.6; p.b.y += 0.02; } p.b.estica(5); p.pegou = false; som('throw_toss', { b: quem(k) }); if ((e.quente || e.extra > 0) && !k) som('dive_whoosh', { b: quem(k) });
+    voando.push({ k, e, v, arde: e.quente, lag: Math.max(0, tarde), contato, prox: 0, vira: rnd() * 6, ax: V(-1, (rnd() - 0.5) * 0.5, 0).normalize(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, rnd() * 0.5 - 0.25, 0.15)), x: 0, y: 0, z: 0, brasa: 0, some: false }); if (voando.length > MAXB - q) voando.shift();
+    p.ult = f - Math.min(tarde, 120); if (p.b.y <= p.b.chao + 0.01) { p.vy = k ? 3 : 3.6; p.b.y += 0.02; } p.b.estica(5); p.pegou = false; som('throw_toss', { b: quem(k) }); if (e.quente && !k) som('dive_whoosh', { b: quem(k) });
   }
   const pos = (o, ms, out) => { // where the ball of flight o is at ms after its throw
     const v = o.v, t = o.lag && ms < o.contato ? cl((ms - o.lag) / Math.max(60, o.contato - o.lag)) * o.contato : ms, u = cl(t / 1000 / R.PASSO, 0, v.n - 1.001), i = Math.floor(u), a = u - i, A = v.p, j = i * 3; out.set(mist(A[j], A[j + 3], a), mist(A[j + 1], A[j + 4], a), mist(A[j + 2], A[j + 5], a));
@@ -86,7 +86,7 @@ export async function criarCena({ palco, gente, som, vibra, eu }) {
     // ball in the hand: pops up, swings until it is steady, sinks with the finger
     const nasce = cl((desde - 60) / 130), h = dt / 2; for (let i = 0; i < 2; i++) { p.voy += (((p.k ? 0 : S.dedo.y) - p.oy) * 320 - 17 * p.voy) * h; p.oy += p.voy * h; p.vox += (((p.k ? 0 : S.dedo.x) - p.dx) * 240 - 16 * p.vox) * h; p.dx += p.vox * h; } const ginga = R.balanco(f - s.ult, s.ult); p.ox = p.dx + ginga * GINGA * p.esc; // the swing the rule counts, drawn as it is
     if (nasce > 0 && !p.pegou) { p.pegou = true; p.voy += 3.4; b.aperta(1.6); p.giro += 1.3; }
-    p.seq = s.seq; const alvo = s.seq >= R.QUENTE || s.virada ? 1 : s.seq * 0.22; if (alvo >= 1 && !p.aceso) { p.aceso = true; som('turbo_boost', { b: quem(p.k) }); if (!p.k) vibra([20, 20, 40]); solta(p.mao, 10, 4, PAL.sun); } else if (alvo < 1) p.aceso = false; p.calor += (alvo - p.calor) * Math.min(1, 12 * dt);
+    p.seq = s.seq; const alvo = s.seq >= R.QUENTE ? 1 : s.seq * 0.22; if (alvo >= 1 && !p.aceso) { p.aceso = true; som('turbo_boost', { b: quem(p.k) }); if (!p.k) vibra([20, 20, 40]); solta(p.mao, 10, 4, PAL.sun); } else if (alvo < 1) p.aceso = false; p.calor += (alvo - p.calor) * Math.min(1, 12 * dt);
     if (S.acabou || p.festa) p.guarda = Math.max(0, (p.guarda ?? 1) - dt * 5); else p.guarda = 1; const e = nasce * (1 + 0.35 * Math.sin(nasce * Math.PI)) * p.guarda;
     A2.set(p.mao.x + p.ox, p.mao.y + p.oy + (b.y - b.chao) * 0.8 + (b.s - 1) * ORELHA[p.c.w] * p.tam + Math.sin(tempo * 3 + p.k) * 0.02, p.mao.z); return e > 0.01 ? e : 0;
   }
@@ -100,7 +100,6 @@ export async function criarCena({ palco, gente, som, vibra, eu }) {
     quadro(dt, f, S) {
       tempo += dt; nb = nf = 0; dentro.length = 0; for (const g of fogos) g.m.visible = false; if (cam) VD.copy(cam.position).sub(alvo.position).normalize();
       R.cesta(Math.max(0, f), S.D, c1); const vx = dt > 0 ? (c1[0] - c0[0]) / dt : 0, vy = dt > 0 ? (c1[1] - c0[1]) / dt : 0; ace[0] = cl(dt > 0 ? (vx - vel[0]) / dt : 0, -30, 30); vel[0] = vx; vel[1] = vy; c0[0] = c1[0]; c0[1] = c1[1];
-      if (c1[2] > 0.05 && !agacha) { agacha = true; som('grab_squeak', {}); } else if (!c1[2] && agacha) { agacha = false; if (f < S.D) som('dive_whoosh', {}); }
       // balls in flight
       for (let i = voando.length - 1; i >= 0; i--) {
         const o = voando[i], ms = f - o.v.t0, vida = Math.min(o.v.morre, o.v.fim + (o.v.caiu ? (o.k ? 420 : 560) : o.k ? 650 : 1000)); if (ms > vida || ms < -400) { voando.splice(i, 1); continue; }
@@ -115,9 +114,9 @@ export async function criarCena({ palco, gente, som, vibra, eu }) {
       for (const p of T) { const e = pessoa(p, dt, f, S); if (e) { EU.set(0.45 + p.oy * 0.8, 0.25 + p.giro, -p.ox * 1.2); QM.setFromEuler(EU); poe(A2, e * p.esc, p.cor, QM); if (p.calor > 0.05) { n1.copy(A2); LD.set(p.vox * 0.05, 1, 0); v1.copy(LD); fogo(n1, Math.min(1, p.calor * 1.0) * p.esc * e, v1, p.calor * (p.k ? 0.45 : 0.9)); if (p.aceso && rnd() < dt * (p.k ? 4 : 9)) brasa(A2.x + (rnd() - 0.5) * 0.7, A2.y + 0.3, A2.z - 0.2, (rnd() - 0.5), 1.8, 0, 0.12, 0.45, rnd() < 0.5 ? 0xffd21f : 0xff8a1f); } } }
       malha.count = nb; malha.instanceMatrix.needsUpdate = true; malha.instanceColor.needsUpdate = true;
       // hoop, board, mast, net
-      anda(dt, dentro); const ag = c1[2] * c1[2]; alvo.position.set(c1[0], c1[1] - 0.13 * ag, R.ARO_Z); alvo.scale.set(1 + 0.05 * ag, 1 - 0.07 * ag, 1); aro.G.rotation.set(mAx.p * 0.12, 0, mAz.p * 0.12); tab.G.rotation.set(mTx.p * 0.12, 0, mTz.p * 0.6 + mTx.p * 0); mastro.uni.uB.value.set(c1[0], alvo.position.y - R.ARO_Y, mMx.p + ag * 0.16 * Math.sin(tempo * 40));
-      // last seconds: evening falls, the board blinks and the hoop turns gold
-      const quer = f >= R.marcos(S.D).dobro ? 1 : 0; dobro += (quer - dobro) * Math.min(1, 3.5 * dt); noite.visible = dobro > 0.01; noite.material.uniforms.k.value = dobro * 0.96; luz.color.copy(antes.c).lerp(K.set(0xffc08a), dobro * 0.75); luz.intensity = antes.i * (1 - 0.12 * dobro); aro.uni.uQ.value = tab.uni.uQ.value = dobro; pisca = Math.max(0, pisca - dt * 1.6);
+      anda(dt, dentro); alvo.position.set(c1[0], c1[1], R.ARO_Z); aro.G.rotation.set(mAx.p * 0.12, 0, mAz.p * 0.12); tab.G.rotation.set(mTx.p * 0.12, 0, mTz.p * 0.6 + mTx.p * 0); mastro.uni.uB.value.set(c1[0], alvo.position.y - R.ARO_Y, mMx.p);
+      // somebody is ten points from the end: evening falls, the board blinks and the hoop turns gold
+      const quer = S.reta ? 1 : 0; dobro += (quer - dobro) * Math.min(1, 3.5 * dt); noite.visible = dobro > 0.01; noite.material.uniforms.k.value = dobro * 0.96; luz.color.copy(antes.c).lerp(K.set(0xffc08a), dobro * 0.75); luz.intensity = antes.i * (1 - 0.12 * dobro); aro.uni.uQ.value = tab.uni.uQ.value = dobro; pisca = Math.max(0, pisca - dt * 1.6);
       for (let i = 0; i < P.LUZES; i++) { const corre = (Math.floor(tempo * (quer ? 9 : 5)) + i) % 3 === 0, on = quer || pisca > 0 ? corre : i % 2 === 0; tab.luz.setColorAt(i, K.set(on ? 0xffe14a : quer ? 0xff5a9e : 0xffffff)); } tab.luz.instanceColor.needsUpdate = true;
       estrelas.passo(dt); brasas.passo(dt); estrelas.m.visible = tempo < soltas.e; brasas.m.visible = tempo < soltas.b; treme *= Math.exp(-10 * dt); G.position.set(Math.sin(tempo * 71) * treme, Math.cos(tempo * 83) * treme, 0);
     },

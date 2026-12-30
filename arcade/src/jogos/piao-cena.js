@@ -47,7 +47,7 @@ export async function criarCena({ palco, jogadores, eus, q, som, vibra }) {
       giro: k, vg: 15, caiuEm: 0, olha: 0, tonto: 0, beira: 0, sopro: 0, zuniu: 0, para: 0, fora: 0, rodada: -1, chegou: false, espia: null, pula: 0 };
   });
   if (eus >= 0) T.uni.uC.value.set(J[eus].cor);
-  let k = 1, vk = 0, mole = 0, tempo = 0, murchou = false, perto = 1, treme = 0, tro = null, ic = 0, vazia = false; const tr = V(0, 0, 0);
+  const rumo = { x: 0, y: -1 }; let k = 1, vk = 0, mole = 0, tempo = 0, murchou = false, perto = 1, treme = 0, tro = null, ic = 0, vazia = false; const tr = V(0, 0, 0);
   /** Height and slope of the skin at distance r from the middle, for a bowl of radius Rn. */
   const altura = (r, Rn) => { const f = FUNDO * Rn / R0, d = r - Rn; return d <= 0 ? f * (r / Rn) ** CURVA : f + 0.17 * (1 - ((d - 0.25) / 0.25) ** 2) - Math.max(0, d - 0.25) * 1.2; };
   const ladeira = (r, Rn) => (r < Rn ? Math.atan(CURVA * FUNDO / R0 * (r / Rn) ** (CURVA - 1)) : 0);
@@ -108,7 +108,6 @@ export async function criarCena({ palco, jogadores, eus, q, som, vibra }) {
   function umPiao(p, dt, S) {
     const { s, n, f } = S, b = p.k * R.P, modo = s[R.MODO], on = s[b + R.VIVO] === 1, [x, z] = S.ve(p.k), Rk = R0 * k, sombra = T.uni.uS.value[p.k];
     if (p.rodada !== s[R.RODADA]) { p.rodada = s[R.RODADA]; volta(p); p.x = x; p.z = z; }
-    if (s[b + R.CAIU] === -2) { p.lugar.visible = p.vento.m.visible = false; sombra.w = 0; p.fora = 2; return; } // left the match
     if (on && p.fora) { volta(p); p.chegou = true; p.y = Math.max(p.y, -1); } // the fall was taken back by a late command
     // Out by the rule, but a late command could still save it: it teeters on the rim until that is impossible. Then it falls for good.
     const fora = !on && s[b + R.CAIU] > 0; if (fora && !p.fora && n - s[b + R.CAIU] >= 4 && S.certo(s[b + R.CAIU])) cai(p, n); const caiu = n - p.caiuEm, segura = fora && !p.fora;
@@ -141,7 +140,8 @@ export async function criarCena({ palco, jogadores, eus, q, som, vibra }) {
   function enfeites(dt, S) {
     J.forEach((p, i) => { const { x, y, z } = p.lugar.position; for (let j = 0; j < 3; j++) { const a = tempo * 7 + j * 2.094; O.position.set(x + Math.cos(a) * 0.8, y + 2.25 + Math.sin(a * 2) * 0.05, z + Math.sin(a) * 0.8); O.rotation.set(-0.5, a, 0); O.scale.setScalar(p.fora ? 0 : p.tonto); O.updateMatrix(); tontas.setMatrixAt(i * 3 + j, O.matrix); } }); tontas.instanceMatrix.needsUpdate = true; // stars around a dizzy head
     for (const c of clar) if (c.m.visible && (c.uni.e.value += dt / 0.24) >= 1) c.m.visible = false;
-    if (eus >= 0) { const p = J[eus], mk = T.uni.uM.value, d = T.uni.uD.value, u = Math.min(1, 24 * dt); mk.set(p.x, p.z, 1.42, mk.w + ((p.chegou && !p.fora ? 1 : 0) - mk.w) * Math.min(1, 14 * dt)); d.x += (S.manche.x - d.x) * u; d.y += (S.manche.z - d.y) * u; }
+    if (eus >= 0) { const p = J[eus], mk = T.uni.uM.value, d = T.uni.uD.value, u = Math.min(1, 24 * dt); mk.set(p.x, p.z, 1.42, mk.w + ((p.chegou && !p.fora ? 1 : 0) - mk.w) * Math.min(1, 14 * dt));
+      const l = Math.hypot(S.manche.x, S.manche.z); if (l > 0.05) { rumo.x = S.manche.x / l; rumo.y = S.manche.z / l; } const f = Math.max(l, 0.12); d.x += (rumo.x * f - d.x) * u; d.y += (rumo.y * f - d.y) * u; } // the arrow stays, small, when the finger rests: it says which top is mine
     if (tro) { // star of the round over the winner's head
       tro.t += dt; const { x, y, z } = J[tro.k].lugar.position, u = lim(tro.t / 0.32, 0, 1) - 1, some = lim((tro.t - 0.75) / 0.2, 0, 1); trofeu.visible = tro.t < 0.95;
       trofeu.scale.setScalar(Math.max(0.001, (1 + 2.2 * u ** 3 + 1.2 * u ** 2) * (1 - some))); trofeu.position.set(x, y + 3.5, z); trofeu.rotation.set(-0.45, Math.sin(tro.t * 5) * 0.5, 0); if (tro.t > 1) tro = null;

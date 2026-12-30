@@ -40,7 +40,7 @@ function treinar() {
   const s = sala = criarSala({ eu, pagina, nome: nome || 'Você', mascote: meu, jogos: durs, agora: c.agora, enviar: (e, m) => rede && rede.enviar(e, m), mudou: () => pintar() }); s.solo = robo;
   const t = treino = criarTreino({ id: robo, mascote: outroMascote(meu), jogos: durs, agora: c.agora, cv: $('#arena'), nivel, receber: (e, m, de, pg) => { if (sala === s) recebe(e, m, de, pg); } }); t.relogio = c; rede = t.rede; s.rede(true); s.criar(); t.comeca(eu, pagina); tela = ''; pintar();
 }
-function recebe(e, m, de, pg) { if (e === 'br') { if (!part && sala && sala.estado && sala.estado.s.some(c => c.i === de && c.on)) brinca.receber(de, m); } else if (e === 'jg' || e === 'placar' || e === 'pede' || e === 'resumo') part && part.receber(e, m, de); else sala && sala.receber(e, m, de, pg); }
+function recebe(e, m, de, pg) { if (sala && (e === 'jg' || e === 'br')) sala.ouvi(de, pg); if (e === 'br') { if (!part && sala && sala.estado && sala.estado.s.some(c => c.i === de && c.on)) brinca.receber(de, m); } else if (e === 'jg' || e === 'placar' || e === 'pede' || e === 'resumo') part && part.receber(e, m, de); else sala && sala.receber(e, m, de, pg); }
 function desligar(sair = true) {
   if (treino) { treino.fim(); treino.relogio.fim(); treino = null; }
   if (part) part.fim(true); if (sala && sair) { const solo = sala.solo; sala.sair(); if (!solo) gravar('sala', null); } const r = rede; rede = null; if (r) sair ? setTimeout(r.fechar, 250) : r.fechar(); sala = null; codigo = null; folha = null; ultimo = null; nativo.calar(); juntos = '';

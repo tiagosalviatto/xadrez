@@ -1,4 +1,4 @@
-// basquete.js: basketball. Everybody flicks endless balls at one hoop for 45 s. Room, finger, labels, messages.
+// basquete.js: basketball. Everybody flicks endless balls at one hoop; the first with 50 points wins. Room, finger, labels, messages.
 // Files: basquete-regra.js (hoop, flight, points, computer; pure), basquete-cena.js (what moves), basquete-pecas.js (shapes).
 // Each phone sends only its own throws [ms, aim, strength]; every phone works out the same flights, bounces and points from them.
 // The time of a throw is its name: lists merge in any order, so nothing is lost when a page reloads and goes on throwing.
@@ -11,8 +11,8 @@ export async function criar(ctx) {
   for (const c of gente) { if (usados.has(c.w)) c.w = Object.keys(WHO).find(w => !gente.some(o => o.w === w)) || c.w; usados.add(c.w); } gente.sort((a, b) => (b.i === eu) - (a.i === eu) || a.k - b.k);
   const jog = new Map(ctx.jogadores.map(c => [c.i, R.criarJogador(D)])), meu = jog.get(eu), relogios = [], GUARDA = 'arcade-basquete-ritmo';
   let guardado = 0; try { if (!cego) guardado = Number(localStorage.getItem(GUARDA)); } catch { /* private mode */ } const pulso = R.criarPulso(guardado || R.RITMO), habito = R.criarHabito();
-  let mudou = false, totais = null; const conta = () => { if (mudou || !totais) { mudou = false; totais = R.virada([...jog.values()]); } }; // same order of players on every phone
-  let acabou = false, fimEm = 0, festeja = false, vistos = '', volta = 0, dobrou = false, tique = 6;
+  let mudou = true, chega = Infinity; const conta = () => { if (mudou) { mudou = false; chega = R.chegada([...jog.values()]); } }; // chega: when somebody had 50
+  let acabou = false, fimEm = 0, festeja = false, vistos = '', volta = 0, reta = false, tique = 6;
 
   // ---------------------------------------------------------------- stage
   const palco = cego ? null : arena.palcoDeJogo(); let cena = null, tags = [], pops = [];
@@ -34,7 +34,7 @@ export async function criar(ctx) {
   let ultimo = -1e9, fila = null; const dedos = new Map(), cedo = new Set(), segue = { x: 0, y: 0 }, cv = document.getElementById('arena');
   /** x = where the line of the flick passes at the depth of the hoop; s = strength in thousandths. */
   function arremessa(x, s) {
-    if (!joga || acabou) return false; const t = Math.round(fase()); if (t < 0 || t > D) return false; if (t - ultimo < R.RECARGA) { fila = { x, s, em: performance.now() }; return false; } // too soon: it leaves as soon as the ball is in the hand
+    if (!joga || acabou) return false; const t = Math.round(fase()); if (t < 0 || t > Math.min(D, chega)) return false; if (t - ultimo < R.RECARGA) { fila = { x, s, em: performance.now() }; return false; } // too soon: it leaves as soon as the ball is in the hand
     const a = [t, R.mira(x), s]; if (!meu.poe(a)) return false; ultimo = t; fila = null; mudou = true; ctx.enviar({ l: [a] }); if (cena) { conta(); cena.lanca(0, meu.feitos.find(e => e.t === t), t); } return true;
   }
   /** Flick that started at (sx, sy) -> x at the depth of the hoop. */
@@ -57,7 +57,7 @@ export async function criar(ctx) {
     const J = jog.get(id); if (!J || !Array.isArray(l)) return; const novos = l.slice(0, 200).filter(a => J.poe(a)); if (!novos.length) return; mudou = true; if (!mostra || !cena) return;
     conta(); const f = fase(); for (const a of novos) { const e = J.feitos.find(e => e.t === a[0]); if (e && f < e.em + 200) cena.lanca(gente.findIndex(c => c.i === id), e, f); }
   }
-  const pontos = (id) => { conta(); return jog.get(id)?.pontos(acabou ? Infinity : fase()) ?? 0; }, tudo = () => ({ l: meu.lista });
+  const pontos = (id) => { conta(); return jog.get(id)?.pontos(acabou ? chega : Math.min(chega, fase())) ?? 0; }, tudo = () => ({ l: meu.lista });
   function repete() { // the last throws, and in turns an older stretch: whatever was lost comes back within seconds
     const L = meu.lista; if (!L.length) return; const ini = repete.par ? volta : Math.max(0, L.length - LOTE); if (ctx.enviarFluxo({ l: L.slice(ini, ini + LOTE) }, 'r', 1.4)) { repete.par = !repete.par; if (repete.par) volta = volta + LOTE < L.length ? volta + LOTE : 0; }
   }
@@ -67,15 +67,16 @@ export async function criar(ctx) {
     jog, cena, palco, arremessa, alvoDe,
     quadro(dt, f) {
       if (joga && !acabou && f > 0) { repete(); if (fila && performance.now() - fila.em < 400 && f - ultimo >= R.RECARGA) arremessa(fila.x, fila.s); }
-      conta(); const P = gente.map(c => jog.get(c.i).pontos(f)), topo = Math.max(...P), t = P.join(); if (t !== vistos) { vistos = t; ctx.placar(); }
-      if (cego) return; const m = R.marcos(D), resta = D - f;
-      if (f >= m.dobro && !dobrou && !acabou) { dobrou = true; if (resta > D * 0.1) { ctx.faixa('Dobro!', '', true, 750); som('turbo_boost', {}); vibra([30, 40, 60]); } } if (f > 0 && resta > 0 && Math.ceil(resta / 1000) < tique) { tique = Math.ceil(resta / 1000); if (tique <= 5) som('count_tick', {}); }
-      cena.quadro(dt, f, { D, acabou, dedo: segue, pessoas: gente.map((c, k) => { const J = jog.get(c.i); return { seq: J.sequencia(f), ult: J.ultimo, virada: f >= m.dobro && R.ganho(topo - P[k]) > 0 }; }) }); for (const [k, e] of cena.avisos.splice(0)) { const q = jog.get(gente[k].i).feitos.find(x => x.t === e.t) || e; if (q.pts) pop(k, q.pts + q.extra); } anima(dt); if (festeja) cena.festa(dt);
+      conta(); const P = gente.map(c => jog.get(c.i).pontos(Math.min(chega, f))), topo = Math.max(...P), t = P.join(); if (t !== vistos) { vistos = t; ctx.placar(); }
+      if (f > chega + 260 && !acabou) ctx.acabar();
+      if (cego) return; const resta = D - f;
+      if (topo >= R.ALVO * 0.8 && !reta && !acabou) { reta = true; som('turbo_boost', {}); vibra([20, 30, 40]); } if (f > 0 && resta > 0 && Math.ceil(resta / 1000) < tique) { tique = Math.ceil(resta / 1000); if (tique <= 5) som('count_tick', {}); }
+      cena.quadro(dt, f, { D, acabou, reta, dedo: segue, pessoas: gente.map((c, k) => { const J = jog.get(c.i); return { seq: J.sequencia(f), ult: J.ultimo }; }) }); for (const [k, e] of cena.avisos.splice(0)) { const q = jog.get(gente[k].i).feitos.find(x => x.t === e.t) || e; if (q.pts && q.em <= chega) pop(k, q.pts); } anima(dt); if (festeja) cena.festa(dt);
       if (f < 3200) { const o = f > -2600 && f < 900 ? '1' : '0'; tags.forEach((e, k) => { if (e.style.opacity !== o) e.style.opacity = o; const p = cena.T[k], [x, y] = (k === 3 ? palco.naTela(p.x, p.mao.y + 0.8, p.z) : palco.naTela(p.x, k ? p.h * 0.5 : 0.32, p.z + (k ? 0.95 : 0.6))); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; }); }
     },
     receber(de, d) { if (d && typeof d === 'object' && de !== eu) junta(de, d.l, true); },
     pontos,
-    texto(id) { conta(); const f = fase(); return String(jog.get(id)?.pontos(fimEm && performance.now() - fimEm > 1050 ? Infinity : f) ?? 0); }, // the label waits for the ball to fall, also after the whistle
+    texto(id) { conta(); const f = fase(); return String(jog.get(id)?.pontos(Math.min(chega, fimEm && performance.now() - fimEm > 1050 ? Infinity : f)) ?? 0); }, // the label waits for the ball to fall, also after the whistle
     aoAcabar() { acabou = true; fimEm = performance.now(); dedos.clear(); guia(); if (joga) { ctx.enviar(tudo()); relogios.push(setTimeout(() => ctx.enviar(tudo()), 140), setTimeout(() => ctx.enviar(tudo()), 300)); } if (!cego) try { localStorage.setItem(GUARDA, pulso.v.toFixed(3)); } catch { /* private mode */ } ctx.placar(); },
     festa(ids) { festeja = true; if (cena) cena.comemora(gente.map((c, k) => (ids.includes(c.i) ? k : -1)).filter(k => k >= 0)); },
     resumo: () => gente.map(c => [c.i, jog.get(c.i).lista]),

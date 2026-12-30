@@ -69,3 +69,12 @@ test('tortura: 60 salas com perda de 10% e quedas aleatórias sempre convergem',
     f.forEach(x => { if (!x.viva) { x.viva = true; x.s.mostrar(); } if (!x.rede) { x.rede = true; x.s.rede(true); } }); w.anda(45000); const bem = () => f.filter(x => x.s.anfitriao).length === 1 && f.every(x => x.s.estado.h === f[0].s.estado.h && x.s.estado.s.length === 4 && x.s.estado.s.every(c => c.on)); for (let i = 0; i < 60 && !bem(); i++) w.anda(250); // a lost message heals on the next beat
     assert.equal(f.filter(x => x.s.anfitriao).length, 1, 'anfitriões, semente ' + k); assert.ok(f.every(x => x.s.estado.h === f[0].s.estado.h && x.s.estado.s.length === 4 && x.s.estado.s.every(c => c.on)), 'semente ' + k + ' ' + JSON.stringify(f.map(x => x.s.estado))); }
 });
+test('quem está jogando não é dado como ausente quando só os avisos lentos se perdem', () => {
+  const [w, a, b, c] = cheia(3); const joga = (de, para, ms) => { for (let i = 0; i < ms; i += 200) { w.anda(200); para.forEach(p => p.s.ouvi(de.id, de.pag)); } };
+  const antes = b.s.estado.t, r = a.s.receber; a.s.receber = () => {}; joga(b, [a], 15000); assert.equal(a.s.estado.s.find(x => x.i === 'bia').on, 1); assert.equal(a.s.estado.s.find(x => x.i === 'caio').on, 0); // caio said nothing at all
+  joga(c, [a], 600); assert.equal(a.s.estado.s.find(x => x.i === 'caio').on, 1); a.s.receber = r; w.anda(3000); iguais(a, b, c); assert.equal(b.s.estado.t, antes);
+  const rb = b.s.receber, rc = c.s.receber; b.s.receber = c.s.receber = () => {}; joga(a, [b, c], 16000); b.s.receber = rb; c.s.receber = rc; w.anda(3000); umAnf(a, b, c); assert.equal(b.s.estado.h, 'ana'); // nobody takes the room over from a host who is playing
+});
+test('tela bloqueada não volta a contar como presente por uma mensagem atrasada', () => {
+  const [w, a, b] = cheia(3); b.s.esconder(); b.viva = false; w.anda(400); a.s.ouvi('bia', 'p1'); assert.equal(a.s.estado.s.find(x => x.i === 'bia').on, 0);
+});

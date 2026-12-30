@@ -65,11 +65,11 @@ export function passo(s, q, cmds, n) {
     s[b + VIVO] = 0; s[b + CAIU] = n; s[QUEDA] = n; if (n - s[b + EM] > 200) s[b + POR] = -1;
   }
   if (modo === JOGO) {
-    const c = vivos(s, q); if (c > 1) return; s[VENCEU] = -1; for (let k = 0; k < q; k++) if (s[k * P + VIVO]) s[VENCEU] = k;
+    const c = vivos(s, q); if (c > 1) return; s[VENCEU] = -1; for (let k = 0; k < q; k++) if (s[k * P + VIVO] && !cmds[k][2]) s[VENCEU] = k; // nobody wins a round while away
     if (s[VENCEU] >= 0) s[PTS + s[VENCEU]]++; s[MODO] = s[VENCEU] >= 0 && s[PTS + s[VENCEU]] >= ALVO[q] ? FIM : FESTA; s[DESDE] = n;
   } else if (modo === FESTA && n - s[DESDE] >= (s[VENCEU] < 0 ? TICKS.ninguem : TICKS.festa)) {
-    s[MODO] = CAINDO; s[DESDE] = n; s[RODADA]++; s[QUEDA] = -1; let aqui = 0; for (let k = 0; k < q; k++) if (!cmds[k][2]) aqui++;
-    for (let k = 0; k < q; k++) { poe(s, q, k); if (cmds[k][2] && aqui > 1) { s[k * P + VIVO] = 0; s[k * P + CAIU] = -2; s[k * P] = 40; } } // whoever left sits out
+    s[MODO] = CAINDO; s[DESDE] = n; s[RODADA]++; s[QUEDA] = -1;
+    for (let k = 0; k < q; k++) poe(s, q, k); // everybody, always: a phone the room lost sight of for a second must not vanish. Its top just stands still
   }
 }
 
@@ -107,7 +107,7 @@ export function abre(L, q, base, n = 1e6) {
   for (let k = 0; k < q; k++) { if (!entre(L[6 + k], 0, ALVO[q])) return null; s[PTS + k] = L[6 + k]; }
   for (let k = 0; k < q; k++) {
     const v = L.slice(6 + q + k * P, 6 + q + k * P + P); if (!v.slice(0, 2).every(x => entre(x, -1e6, 1e6)) || !v.slice(2, 4).every(x => entre(x, -4e5, 4e5))) return null;
-    if (!entre(v[TONTO], 0, 60) || !entre(v[VIVO], 0, 1) || !entre(v[CAIU], -2, n) || !entre(v[POR], -1, q - 1) || !entre(v[EM], -1e6, n)) return null;
+    if (!entre(v[TONTO], 0, 60) || !entre(v[VIVO], 0, 1) || !entre(v[CAIU], -1, n) || !entre(v[POR], -1, q - 1) || !entre(v[EM], -1e6, n)) return null;
     for (let i = 0; i < P; i++) s[k * P + i] = i < 4 ? v[i] / 1e4 : v[i];
   }
   return s;

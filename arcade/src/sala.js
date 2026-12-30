@@ -12,7 +12,7 @@
 //   t term · r revision · h host id · s seats [{i id, n name, w mascot, p page nonce, on}]
 //   p proposal {k key, g game, b by, s accepted ids, x refused ids, f start deadline | null, e expiry} | null
 //   m match {k key, g game, j player ids, t0 start, d duration, ok ids that tapped "pronto"} | null
-export const PROTO = 6, LUGARES = 4;
+export const PROTO = 7, LUGARES = 4;
 export const MASCOTES = ['bolota', 'faisca', 'onda', 'broto'];
 export const TEMPO = {
   BATIDA: 4000,        // host state / player presence while nothing happens
@@ -135,6 +135,12 @@ export function criarSala({ eu, pagina, nome, mascote, enviar, agora, jogos, mud
     if (ev === 'aqui') ecos[de] = [m.a, n];
     else if (ev === 'rel') enviar('rem', { to: de, tp: pag, a: m.a, c: sala() });
     else pedido(de, ev, m);
+  };
+
+  /** Any message of a match is a sign of life too: somebody who is playing is here, even if a few of the slow ones ('aqui', 'sala') got lost. */
+  S.ouvi = (de, pag) => {
+    if (!st || !entrando || ausente || de === eu) return; const n = agora(); if (!souAnf()) { if (de === st.h) ultimoAnf = n; return; }
+    const c = cadeira(de); if (!c || c.p !== pag) return; visto[de] = n; if (!c.on && n - (saiu[de] ?? -1e9) > 1500) oficial(() => { c.on = 1; delete saiu[de]; }); // right after 'passo' the last messages are still landing
   };
 
   // ---- time passing (call ~4x per second, never from requestAnimationFrame)

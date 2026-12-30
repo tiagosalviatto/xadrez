@@ -7,22 +7,19 @@ export const BOLA = 0.46, ARO = 0.925, TUBO = 0.13;          // radius of the ba
 export const MAO = 2.45, ARO_Y = 5.1, ARO_Z = -7;        // where the ball leaves; middle of the hoop at rest
 export const TAB = { z: ARO_Z - 1.35, larg: 1.75, baixo: -0.42, alto: 2.15, r: 0.17 }; // board: middle of its thickness, half width, bottom and top measured from the hoop
 export const PASSO = 1 / 120, VOO = 0.86;                // seconds: one step of a stored flight; from the hand to the hoop
-export const RECARGA = 250, QUENTE = 3;                  // ms until the next ball; baskets in a row that light the ball
+export const RECARGA = 600, QUENTE = 3, FOGO = 7;        // ms until the next ball; baskets in a row that light the ball; how many burning balls each fire gives
+export const ALVO = 50, CESTA = 1;                       // points that end the match; a basket. Burning, it is worth double. Ten in a row and the fire is spent
 const G = 33, REDE = 1.5, MAXIMO = 3.4;                  // gravity; length of the net; longest flight, s
 
 // ---------------------------------------------------------------- hoop
-/** Moments of the match, ms: the hoop starts to walk, starts to dash from place to place, everything counts double. */
-export const marcos = (D) => ({ anda: D / 3, sobe: D * 2 / 3, dobro: Math.max(D * 0.5, D - 10000) });
-const LADO = 1.65, W1 = 2 * Math.PI / 5.2;
-const PONTOS = [[0.95, 0.5], [-0.85, 0.85], [0.75, 0.05], [1.6, 0.75], [-0.3, 0.35], [-1.6, 0.8], [0.5, 0]]; // last third: it stands still at each of these, then dashes to the next. x, height
-export const PARA = 1650, CORRE = 430, AVISA = 260; // ms standing, dashing, and crouching before the dash
-const passeio = (a) => LADO * Math.min(1, a / 1800) * Math.sin(a / 1000 * W1);
-/** Middle of the hoop at `t` ms of a match of D ms: writes x, y in o; o[2] = 0..1 how much it crouches for the next dash. */
+/** Moments of the match, ms: the hoop starts to walk; it walks faster and goes up and down. */
+export const marcos = (D) => ({ anda: Math.min(12000, D / 3), sobe: Math.min(30000, D * 2 / 3) });
+const LADO = 1.65, W1 = 2 * Math.PI / 5.2, W2 = 2 * Math.PI / 4.2 - W1, SOBE = 0.42, EMBALA = 8; // W2: what the pace gains in EMBALA seconds
+/** Middle of the hoop at `t` ms of a match of D ms: writes x, y in o. Always one smooth walk: whoever reads it can hit it. */
 export function cesta(t, D, o = [0, 0]) {
-  const m = marcos(D), a = Math.min(t, D) - m.anda, b = Math.min(t, D) - m.sobe; o[0] = 0; o[1] = ARO_Y; o[2] = 0; // it stops with the clock
-  if (b <= 0) { if (a > 0) o[0] = quase(passeio(a)); return o; }
-  const ciclo = PARA + CORRE, n = Math.floor(b / ciclo), r = b - n * ciclo, de = n ? PONTOS[(n - 1) % PONTOS.length] : [passeio(m.sobe - m.anda), 0], ate = PONTOS[n % PONTOS.length], u = cl(r / CORRE, 0, 1), k = u * u * (3 - 2 * u);
-  o[0] = quase(de[0] + (ate[0] - de[0]) * k); o[1] = ARO_Y + quase(de[1] + (ate[1] - de[1]) * k); o[2] = t < D ? cl((r - ciclo + AVISA) / AVISA, 0, 1) : 0; return o;
+  const m = marcos(D), a = (Math.min(t, D) - m.anda) / 1000, b = (Math.min(t, D) - m.sobe) / 1000; o[0] = 0; o[1] = ARO_Y; if (a <= 0) return o; // it stops with the clock
+  const fase = a * W1 + (b > 0 ? W2 * (b < EMBALA ? b * b / (2 * EMBALA) : b - EMBALA / 2) : 0); o[0] = quase(LADO * Math.min(1, a / 1.8) * Math.sin(fase));
+  if (b > 0) o[1] = ARO_Y + quase(SOBE * (1 - Math.cos(b * W1 * 0.8))); return o;
 }
 
 // ---------------------------------------------------------------- gesture
@@ -56,21 +53,25 @@ export const mira = (x) => Math.round(cl(x, -6, 6) * 1000);
 export const forca = (v, pulso) => { const e = Math.log(v / pulso), d = Math.max(0, Math.abs(e) - 0.05); return Math.round((e < 0 ? -Math.min(0.85, 1.2 * d / (1 + 0.6 * d)) : Math.min(2.6, 1.5 * d)) * 1000); };
 
 // ---------------------------------------------------------------- flight
-// Help, the same for everybody at every moment: an error up to PERTO is left alone, the rest is pulled back to the edge of the hoop, where the bounce decides.
-const PERTO = 0.55, LONGE = 1.4, RESTO = 0.15, BALANCO = 3.6;
-const ajuda = (e) => { const a = Math.abs(e); return Math.sign(e) * (a < PERTO ? a : a < LONGE ? PERTO + (a - PERTO) * RESTO : a - (LONGE - PERTO) * (1 - RESTO)); };
+// The aim decides, never the bounce: within CERTO of the middle it goes in, always; beyond it, never. The flight is still real physics: see voa().
+export const CERTO = 0.85; const BALANCO = 3.6;
 export const FIRME = 650; // ms after a throw until the next ball is steady
 /** Swing of a new ball, `pausa` ms after the throw before (made at ms `tq`): -1..1, to the side, dying away. The scene draws exactly this and the ball leaves with it. */
 export const balanco = (pausa, tq) => (pausa >= FIRME ? 0 : (tq & 1 ? 1 : -1) * (1 - pausa / FIRME) ** 0.8 * Math.cos((pausa - 270) / 320 * Math.PI) * cl((pausa - 60) / 40, 0, 1));
 const CARONA = 0.4; // share of the hoop's walk during the flight that the throw follows by itself
 const TIPOS = { aro: 1, tabela: 2, cesta: 3, chao: 4 };
 export { TIPOS };
-/** Flies one throw. Returns { n, p: xyz per PASSO, ev: [[ms after the throw, kind, strength, x, y, z]], caiu: ms or 0, limpo, fim: ms when it was decided, morre: ms of the last sample } */
-export function voa([t0, mx, mf], D, sai = 0) { // sai: swing of the ball when it left, -1..1
+/** One throw. A good aim that the hoop would spit out flies a bit closer to the middle; a bad one that a lucky bounce would save flies a bit wider. */
+export function voa(a, D, sai = 0) {
+  const e = erro(a, D, sai), l = Math.hypot(e[0], e[1]), dentro = l <= CERTO; let k = dentro ? 0.62 : Math.max(1, 1.12 / l), v; // inside: always a small error on the way to the hoop, so it still brushes the rim now and then
+  for (let i = 0; i < 24; i++) { v = voo(a, D, sai, (e[0] + (dentro ? 0 : (e[0] < 0 ? -0.08 : 0.08) * i)) * k, e[1] * k); if (!!v.caiu === dentro) break; k = dentro ? k * 0.7 : k + 0.14 / l; } return v;
+}
+/** How far from the middle of the hoop the throw goes, to the side and in depth. */
+function erro([t0, mx, mf], D, sai) { const c0 = cesta(t0, D), c1 = cesta(t0 + VOO * 1000, D); return [mx / 1000 + CARONA * (c1[0] - c0[0]) - c1[0] + quase(sai) * BALANCO, mf / 1000]; }
+/** Flies it. Returns { n, p: xyz per PASSO, ev: [[ms after the throw, kind, strength, x, y, z]], caiu: ms or 0, limpo, fim: ms when it was decided, morre: ms of the last sample } */
+function voo([t0], D, sai, ex, ez) { // sai: swing of the ball when it left, -1..1
   const c0 = cesta(t0, D), c1 = cesta(t0 + VOO * 1000, D), T = VOO;
-  let ex = mx / 1000 + CARONA * (c1[0] - c0[0]) - c1[0], ez = mf / 1000, ey = (c0[1] - c1[1]) * (1 - CARONA) * 0.6;
- ex = ajuda(ex) + quase(sai) * BALANCO; ez = ajuda(ez);
-  const X = c1[0] + ex, Y = c1[1] + ey, Z = ARO_Z - ez; let x = 0, y = MAO, z = 0, vx = X / T, vy = (Y - MAO) / T + G * T / 2, vz = Z / T;
+  const X = c1[0] + ex, Y = c1[1], Z = ARO_Z - ez; let x = 0, y = MAO, z = 0, vx = X / T, vy = (Y - MAO) / T + G * T / 2, vz = Z / T;
   const p = [x, y, z], ev = [], SUB = 2, h = PASSO / SUB, c = [0, 0], d = [0, 0]; let caiu = 0, limpo = true, fim = 0, n = 1, mudoAro = -1, mudoTab = -1, quiques = 0; cesta(t0, D, c);
   for (let s = 0; n * PASSO < MAXIMO; n++) {
     for (let q = 0; q < SUB; q++) {
@@ -102,43 +103,40 @@ export function voa([t0, mx, mf], D, sai = 0) { // sai: swing of the ball when i
 // ---------------------------------------------------------------- score
 /** All the throws of one person, in order of time. The time is the name of a throw: the same set gives the same points, in any order of arrival. */
 export function criarJogador(D) {
-  const L = [], voos = new Map(), m = marcos(D); let feitos = [], sujo = false; // voos: flights already worked out, by time
+  const L = [], voos = new Map(); let feitos = [], marcas = [], sujo = false, chega = Infinity; // voos: flights already worked out, by time; marcas: [ms, baskets in a row]; chega: when this person had 50
   function conta() { // plays the throws again in order
-    sujo = false; feitos = []; let seq = 0; const espera = [], fecha = (ate) => { espera.sort((a, b) => a.em - b.em || a.t - b.t); while (espera.length && espera[0].em <= ate) { const e = espera.shift(); seq = e.v.caiu ? seq + 1 : 0; e.seq = seq; } };
+    sujo = false; feitos = []; marcas = []; let seq = 0, fogo = 0; const espera = [], marca = (t) => marcas.push([t, seq]);
+    const fecha = (ate) => { espera.sort((a, b) => a.em - b.em || a.t - b.t); while (espera.length && espera[0].em <= ate) { const e = espera.shift(); if (!e.v.caiu) seq = fogo = 0; else if (!e.quente) seq++; marca(e.em); } };
     L.forEach((a, i) => {
       fecha(a[0]); const tq = i ? L[i - 1][0] : -1e5, sai = balanco(a[0] - tq, tq); let v = voos.get(a[0]); if (!v || v.sai !== sai) { v = voa(a, D, sai); v.sai = sai; voos.set(a[0], v); }
-      const quente = seq >= QUENTE, dobro = a[0] + v.caiu >= m.dobro, e = { i, t: a[0], v, em: a[0] + v.fim, quente, dobro, pts: v.caiu ? ((v.limpo ? 3 : 2) + (quente ? 1 : 0)) * (dobro ? 2 : 1) : 0, extra: 0, seq: 0 }; feitos.push(e); espera.push(e);
+      const quente = seq >= QUENTE; if (quente && ++fogo >= FOGO) { seq = fogo = 0; marca(a[0]); } // the fire is spent: three more to light it again
+      const e = { i, t: a[0], v, em: a[0] + v.fim, quente, pts: v.caiu ? CESTA * (quente ? 2 : 1) : 0 }; feitos.push(e); espera.push(e);
     }); fecha(Infinity);
+    let s = 0; chega = Infinity; for (const e of feitos.filter(e => e.pts).sort((a, b) => a.em - b.em)) if ((s += e.pts) >= ALVO) { chega = e.em; break; }
   }
   const J = {
-    lista: L, get feitos() { if (sujo) conta(); return feitos; }, get ultimo() { return L.length ? L.at(-1)[0] : -1e9; },
+    lista: L, get feitos() { if (sujo) conta(); return feitos; }, get chega() { return J.feitos && chega; }, get ultimo() { return L.length ? L.at(-1)[0] : -1e9; },
     /** Takes a throw if it is well formed, in time and not on top of another one. */
     poe(a) {
       if (!Array.isArray(a) || a.length !== 3 || !a.every(Number.isInteger) || a[0] < 0 || a[0] > D || Math.abs(a[1]) > 6000 || Math.abs(a[2]) > 2600) return false; let i = L.length; while (i && L[i - 1][0] > a[0]) i--;
       if ((i && a[0] - L[i - 1][0] < RECARGA - 10) || (i < L.length && L[i][0] - a[0] < RECARGA - 10)) return false; L.splice(i, 0, a.slice()); sujo = true; return true;
     },
     /** Points of what has already fallen at `t`. */
-    pontos(t = Infinity) { let s = 0; for (const e of J.feitos) if (e.em <= t) s += e.pts + e.extra; return s; },
-    /** Baskets in a row at `t`. */
-    sequencia(t) { let q = 0, em = -1; for (const e of J.feitos) if (e.em <= t && e.em >= em) { em = e.em; q = e.seq; } return q; },
+    pontos(t = Infinity) { let s = 0; for (const e of J.feitos) if (e.em <= t) s += e.pts; return Math.min(ALVO, s); },
+/** Baskets in a row at `t`. */
+    sequencia(t) { let s = 0; for (const m of (J.feitos, marcas)) if (m[0] <= t) s = m[1]; return s; },
   };
   return J;
 }
-
-/** The last seconds are the comeback: a basket of somebody who is behind at that moment is worth more, the further behind the more. It fades as they catch up, so nobody gains by waiting behind.
- *  Js = the throws of everybody, in the same order on every phone. Writes `extra` in each basket. */
-export const ganho = (atras) => (atras > 0 ? Math.min(9, Math.ceil(atras / 3.5)) : 0);
-export function virada(Js) {
-  const T = Js.map(() => 0), todos = Js.flatMap((J, k) => J.feitos.filter(e => e.pts).map(e => [e, k])).sort((a, b) => a[0].em - b[0].em || a[1] - b[1]);
-  for (const [e, k] of todos) { e.extra = e.dobro ? ganho(Math.max(...T) - T[k]) : 0; T[k] += e.pts + e.extra; } return T;
-}
+/** The moment the first of them had 50: the end of the match, the same on every phone. A flight is known long before it falls. */
+export const chegada = (Js) => Math.min(...Js.map(J => J.chega));
 
 // ---------------------------------------------------------------- computer
 const gauss = (R) => { let s = 0; for (let i = 0; i < 6; i++) s += R(); return (s - 3) * 1.41; };
 /** One decision, called about 8 times a second. mem = its own memory. Returns null or { x: world aim, v: speed } in the units of a finger. */
 export function pensa(t, D, h, mem, R = Math.random) {
   mem.em ??= 500 + R() * 500; if (t < mem.em) return null; const c = [0, 0], atras = 300 - 140 * h; cesta(t - atras, D, c); const d = cesta(t, D), rumo = (d[0] - c[0]) / atras * 1000;
-  mem.dia ??= gauss(R); const e = cl(1.25 - 0.4 * h - mem.dia * 0.3, 0.45, 2); mem.em = t + (1200 - 230 * h - mem.dia * 70) * (0.8 + R() * 0.45); // dia: some days everything goes in, others nothing
+  mem.dia ??= gauss(R); const e = cl(1.25 - 0.4 * h - mem.dia * 0.3, 0.45, 2); mem.em = t + (1080 - 230 * h - mem.dia * 70) * (0.8 + R() * 0.45); // dia: some days everything goes in, others nothing
   mem.vies = (mem.vies ?? gauss(R)) * 0.8 + gauss(R) * 0.5; // errors come in waves, like a person's
   return { x: c[0] + rumo * (0.05 + 0.2 * h) + (gauss(R) * 0.6 + mem.vies * 0.35) * e, v: RITMO * Math.exp((gauss(R) * 0.3 + mem.vies * 0.05) * e) };
 }

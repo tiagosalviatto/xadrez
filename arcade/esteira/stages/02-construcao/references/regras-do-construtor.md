@@ -32,3 +32,7 @@
 - Guiar e golpear no mesmo dedo: o golpe é o traço rápido que termina com o dedo saindo, vale de qualquer distância, fica guardado e aparece na tela. Traço sem soltar é direção.
 - Com 4, meça a espera de cada pessoa entre dois toques: mais de 10 s é raro, mais de 15 s é defeito.
 - Movimento que decide lance anda em passo fixo, com a hora do toque: senão o celular lento ganha.
+- Ausência de um instante nunca esconde ninguém: celular pisca, principalmente com 3 e 4. Fica parado, à vista. Teste com `PISCA=1` em `testes/jogo.mjs piao 3`.
+- Resultado de lance é da mira, não do quique. Meça a chance de acerto por tamanho do erro: ela cai de uma vez, sem faixa de sorteio no meio.
+- Regra de ponto cabe numa frase. Bônus de quem está atrás foi reprovado pelo Tiago.
+- Com 3 ou 4, cada ação tem um alvo visível: quem, em quem. "Todos contra todos ao mesmo tempo" pareceu aleatório.

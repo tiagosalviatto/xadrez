@@ -26,7 +26,7 @@ export function tigela(R) {
   const pts = [...dentro, ...fora.slice(1)], g = new THREE.LatheGeometry(pts, 120), n = g.attributes.position.count, aT = new Float32Array(n); for (let i = 0; i < n; i++) aT[i] = i % pts.length > 32 ? 1 : 0; g.setAttribute('aT', new THREE.BufferAttribute(aT, 1));
   g.index.array.reverse(); g.computeVertexNormals(); { const N = g.attributes.normal, L = pts.length; for (let i = 0; i < L; i++) { const a = i, b = n - L + i, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; for (const j of [a, b]) N.setXYZ(j, x / l, y / l, z / l); } }
   const uni = { k: { value: 1 }, mole: { value: 0 }, t: { value: 0 }, quente: { value: 0 },
-    uS: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)) }, uM: { value: new THREE.Vector4(0, 0, 1, 0) }, uD: { value: new THREE.Vector2(0, 0) }, uC: { value: new THREE.Color(0xffffff) } }; // shadows: x, z, size, strength; my mark: x, z, size, strength; my pull; my colour
+    uS: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)) }, uM: { value: new THREE.Vector4(0, 0, 1, 0) }, uD: { value: new THREE.Vector2(0, -0.12) }, uC: { value: new THREE.Color(0xffffff) } }; // shadows: x, z, size, strength; my mark: x, z, size, strength; my pull; my colour
   const vertDecl = 'attribute float aT; varying float vT; varying vec2 vP; uniform float k,mole,t;', vert = `vT=aT; { float r=length(position.xz), a=atan(position.z,position.x); vec2 u=r>1e-4?position.xz/r:vec2(1.,0.); float R=${R.toFixed(3)};
     float borda=smoothstep(R*.72,R+.1,r)*step(${(D - 0.9).toFixed(2)},position.y); float nr=r<=R?r*k:R*k+(r-R);
     nr+=borda*mole*(.05*sin(a*17.+t*9.)+.05*sin(a*7.-t*5.)); transformed.xz=u*nr;
@@ -40,9 +40,9 @@ export function tigela(R) {
     c=mix(c,${BRANCO},aa(.012-abs(q-.83)));
     vec3 beico=mix(${hex(PAL.violet)},${BRANCO},aa(sin(a*14.)-.35)); vec3 bojo=mix(${hex(PAL.violet)},${hex(0x6f45e8)},aa(sin(a*14.)));
     if(vT>.5) c=mix(bojo,beico,aa(vO.y-${(D - 0.42).toFixed(2)})); if(vT<.5) c*=mix(${hex(0xb9a0f2)},vec3(1.),.25+.75*smoothstep(.05,.8,q))*mix(1.,.72,smoothstep(.955,1.,q));
-    { vec2 p=(vP-uM.xy)/uM.z; float l=length(uD), rr=length(p); vec2 d=l>.02?uD/l:vec2(1.,0.); vec2 e=vec2(dot(p,d),abs(dot(p,vec2(-d.y,d.x))));
+    { vec2 p=(vP-uM.xy)/uM.z; float l=length(uD); vec2 d=l>.02?uD/l:vec2(1.,0.); vec2 e=vec2(dot(p,d),abs(dot(p,vec2(-d.y,d.x))));
       float x0=1.3, x1=1.5+l*.85, dentroA=aa(e.x-x0)*aa((x1-e.x)*.52-e.y), foraA=aa(e.x-x0+.09)*aa((x1+.19-e.x)*.52-e.y); float on=step(.05,l), m=uM.w*step(vT,.5);
-      float anel=aa(.065-abs(rr-1.)), bordaA=aa(.13-abs(rr-1.)); c=mix(c,mix(uC*.62,uC,.25),max(bordaA,foraA*on)*m); c=mix(c,vec3(1.),max(anel,dentroA*on)*m); }
+      c=mix(c,mix(uC*.62,uC,.25),foraA*on*m); c=mix(c,vec3(1.),dentroA*on*m); }
     for(int i=0;i<4;i++){ float d=length(vP-uS[i].xy)/uS[i].z; c=mix(c,c*${hex(0x6a45c8)},uS[i].w*smoothstep(1.,.35,d)); } diffuseColor.rgb=c;` });
   const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
   m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customDepthMaterial.onBeforeCompile = (s) => { Object.assign(s.uniforms, uni); s.vertexShader = vertDecl + '\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vert); }; m.customDepthMaterial.customProgramCacheKey = () => 'tigela' + R;
