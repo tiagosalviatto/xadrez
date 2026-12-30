@@ -17,3 +17,9 @@
 | Vôlei | cortada (tapa forte com ar) | `bean_bump` + `throw_toss` |
 | Vôlei | bola ou barriga caindo na areia (fuf seco) | `land_squish` |
 | Vôlei | ondas mansas, em laço, bem baixo | nada |
+| Futebol de botão | peteleco em botão de plástico (tec seco com deslize na mesa) | `throw_toss` + `bean_bump` |
+| Futebol de botão | bola leve batendo no botão | `ball_clack` + `bumper_bounce` |
+| Futebol de botão | elástico esticando e soltando | `grab_squeak` |
+| Futebol de botão | rede estufando (chuá curto) | `suction_thwop` + `pocket_gulp` |
+| Futebol de botão | torcida pequena: "uuuh" no quase e "eee" no gol, 1 s | nada |
+| Futebol de botão | bola na trave (toim oco) | `ball_clack` + `bumper_bounce` |

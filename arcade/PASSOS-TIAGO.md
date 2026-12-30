@@ -1,6 +1,6 @@
-# Passos do Tiago (versão 1.2)
+# Passos do Tiago (versão 1.3)
 
-Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início mostra **v1.2**; se mostrar outra, feche e abra de novo, **nos dois celulares**). O app do Android não precisa ser reinstalado.
+Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início mostra **v1.3**; se mostrar outra, feche e abra de novo, **nos dois celulares**). O app do Android não precisa ser reinstalado.
 
 ## Jogos novos
 
@@ -10,6 +10,7 @@ Jogo: **https://tiagosalviatto.github.io/xadrez/arcade/** (o rodapé do início 
 | Piões | 0.8, mudou na 1.1 | sem o anel, a seta basta? Com 3 ou 4, alguém ainda some da tigela? |
 | Basquete | 0.9, mudou na 1.1 | agora é corrida até 50: cesta vale 1, em chamas 2. Ficou mais disputado? A cesta está fácil ou difícil? |
 | Vôlei de praia | 1.0 | o deslize manda a bola para onde você mirou? Com 4, você espera demais pela bola? O mergulho é justo? |
+| Futebol de botão | 1.3 | o botão sai na hora? A bola vai para onde a seta aponta? O goleiro obedece? Ficou corrido demais? |
 
 ## 1. iPhone em tela cheia (uma vez por iPhone, 1 min)
 

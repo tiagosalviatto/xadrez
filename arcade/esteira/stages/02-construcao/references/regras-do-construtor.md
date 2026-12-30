@@ -36,3 +36,5 @@
 - Resultado de lance é da mira, não do quique. Meça a chance de acerto por tamanho do erro: ela cai de uma vez, sem faixa de sorteio no meio.
 - Regra de ponto cabe numa frase. Bônus de quem está atrás foi reprovado pelo Tiago.
 - Com 3 ou 4, cada ação tem um alvo visível: quem, em quem. "Todos contra todos ao mesmo tempo" pareceu aleatório.
+- Com 3 e 4, turnos cansam e "todos juntos" vira sorteio: ao vivo, com recarga curta por pessoa, resolveu os dois (`botao`).
+- Seta ou mira na tela roda a física de verdade para a frente. Meça quantas vezes ela acerta.
