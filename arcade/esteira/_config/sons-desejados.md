@@ -23,3 +23,8 @@
 | Futebol de botão | rede estufando (chuá curto) | `suction_thwop` + `pocket_gulp` |
 | Futebol de botão | torcida pequena: "uuuh" no quase e "eee" no gol, 1 s | nada |
 | Futebol de botão | bola na trave (toim oco) | `ball_clack` + `bumper_bounce` |
+| Capotagem | cabeça enchendo como balão (borracha esticando, 0,5 s, subindo) | `grab_squeak` + `stumble_wobble` |
+| Capotagem | balão de festa estourando (pop seco e forte) | `bead_burst` + `paint_splat` |
+| Capotagem | motor de carrinho elétrico, em laço, que sobe com a velocidade | nada (o `motor` do kart cansa em 70 s) |
+| Capotagem | roda gorda caindo no vinil (boing grave e curto) | `land_squish` |
+| Capotagem | bolha de sabão estourando | `ui_pop` |

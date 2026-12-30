@@ -13,6 +13,7 @@ export const TODOS = [
   { g: 'basquete', n: 'Basquete', cor: '#ff8a1f', dur: 90000, objetivo: 'Chegue a 50 primeiro', como: [['lancar', 'Arremessar']] },
   { g: 'volei', n: 'Vôlei de praia', cor: '#12b9d6', dur: (n) => (n === 2 ? 110000 : 120000), objetivo: 'Não deixe cair na sua areia', como: [['arrastar', 'Correr'], ['lancar', 'Mirar e bater']] },
   { g: 'botao', n: 'Futebol de botão', cor: '#2fb457', dur: (n) => (n === 2 ? 210000 : 180000), objetivo: 'Faça 5 gols. Defenda o seu!', como: [['puxar', 'Chutar'], ['arrastar', 'Mover o goleiro']] },
+  { g: 'capota', n: 'Capotagem', cor: '#f0457e', dur: 150000, objetivo: 'Caia em cima da cabeça dos outros', como: [['pedais', 'Dirigir e girar'], ['salto', 'Pular']] },
 ];
 export const CATALOGO = TODOS.filter(j => !j.falta); // falta: not ready, hidden from the lobby
 export const jogoDe = (g) => TODOS.find(j => j.g === g) || TODOS[0];

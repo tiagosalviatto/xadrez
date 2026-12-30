@@ -25,4 +25,4 @@
 | 3 | Basquete | `basquete` | no ar (0.9) |
 | 4 | Vôlei de praia | `volei` | no ar (1.0) |
 | 5 | Futebol de botão | `botao` | no ar (1.3) |
-| 6 | Capotagem (Crash It) | `capota` | 02 |
+| 6 | Capotagem (Crash It) | `capota` | no ar (1.4) |

@@ -38,3 +38,5 @@
 - Com 3 ou 4, cada ação tem um alvo visível: quem, em quem. "Todos contra todos ao mesmo tempo" pareceu aleatório.
 - Com 3 e 4, turnos cansam e "todos juntos" vira sorteio: ao vivo, com recarga curta por pessoa, resolveu os dois (`botao`).
 - Seta ou mira na tela roda a física de verdade para a frente. Meça quantas vezes ela acerta.
+- Comentário `//` só no fim da linha de verdade: duas vezes ele engoliu o código que vinha depois (tremor da Capotagem, bola no gol do Futebol de botão). Rode `node testes/engolido.test.mjs`.
+- Tática de quem aperta tudo se mede com reação de gente (250 ms) e correndo atrás do mais perto, não só para um lado.
